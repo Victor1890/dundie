@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, File, UploadFile, Form
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional
 import torch
 import torchaudio
 import os
@@ -68,8 +68,8 @@ async def startup_event():
     
     try:
         generator = load_csm_1b_offline(
-            csm_path="../download-model/models/csm-1b",
-            llama_tokenizer_path=None,  # Auto-detect
+            csm_path="../models/csm-1b",
+            tokenizer_path=None,  # Auto-detect
             device=device
         )
         print("=" * 60)
@@ -81,7 +81,7 @@ async def startup_event():
         print(f"✗ Failed to load model: {e}")
         print("\nMake sure you have:")
         print("  1. Downloaded CSM model: python download_models.py")
-        print("  2. Llama tokenizer in LM Studio or ./local_models/Llama-3.2-1B")
+        print("  2. Llama tokenizer in LM Studio or ../models/gpt2")
         raise
 
 @app.get("/")

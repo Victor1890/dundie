@@ -64,3 +64,5 @@ Thumbs.db
 *.7z
 *.rar
 models/*
+output/*
+outputs/*

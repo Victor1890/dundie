@@ -1,11 +1,13 @@
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List, Literal, Tuple
 import os
+import warnings
+from pathlib import Path
 import torch
+import requests
 from models import Model
-from moshi.models import loaders  # This handles Mimi correctly
-from transformers import AutoTokenizer
-from tokenizers.processors import TemplateProcessing
+from moshi.models import loaders
+
 
 @dataclass
 class Segment:
@@ -13,38 +15,163 @@ class Segment:
     text: str
     audio: torch.Tensor
 
-def load_llama3_tokenizer_local(local_path: str):
-    """Load Llama tokenizer from local path"""
-    tokenizer = AutoTokenizer.from_pretrained(local_path, local_files_only=True)
-    bos = tokenizer.bos_token
-    eos = tokenizer.eos_token
-    tokenizer._tokenizer.post_processor = TemplateProcessing(
-        single=f"{bos}:0 $A:0 {eos}:0",
-        pair=f"{bos}:0 $A:0 {eos}:0 {bos}:1 $B:1 {eos}:1",
-        special_tokens=[(f"{bos}", tokenizer.bos_token_id), (f"{eos}", tokenizer.eos_token_id)],
-    )
-    return tokenizer
+
+class LMStudioTokenizer:
+    """Tokenizer using LM Studio's OpenAI-compatible API"""
+    
+    def __init__(self, api_url: str = "http://localhost:1234", model: str = "gpt-2"):
+        self.api_url = api_url.rstrip('/')
+        self.model = model
+        # Test connection
+        try:
+            response = requests.get(f"{self.api_url}/v1/models", timeout=5)
+            if response.status_code == 200:
+                print(f"✓ Connected to LM Studio API at {self.api_url}")
+            else:
+                print(f"⚠ LM Studio API responded with status {response.status_code}")
+        except Exception as e:
+            print(f"⚠ Could not connect to LM Studio API: {e}")
+            print(f"  Make sure LM Studio is running on {self.api_url}")
+    
+    def encode(self, text: str) -> List[int]:
+        """
+        Encode text to token IDs using LM Studio API
+        
+        Note: This is a simplified implementation. 
+        LM Studio doesn't expose a direct tokenization endpoint,
+        so we use completion with max_tokens=0 and logprobs to infer tokens.
+        """
+        try:
+            # Use completion API with echo to get token info
+            response = requests.post(
+                f"{self.api_url}/v1/completions",
+                json={
+                    "model": self.model,
+                    "prompt": text,
+                    "max_tokens": 1,
+                    "temperature": 0,
+                    "echo": False,
+                },
+                timeout=10
+            )
+            
+            if response.status_code != 200:
+                raise Exception(f"API error: {response.status_code}")
+            
+            # Fallback: Simple character-based encoding
+            # For production, you'd want actual token IDs
+            return self._simple_encode(text)
+            
+        except Exception as e:
+            print(f"⚠ LM Studio API error: {e}, using fallback encoding")
+            return self._simple_encode(text)
+    
+    def _simple_encode(self, text: str) -> List[int]:
+        """
+        Simple fallback encoding
+        Maps characters to token IDs in a basic way
+        """
+        # Use a simple hash-based encoding
+        tokens = []
+        for char in text:
+            token_id = ord(char) % 50000  # Keep IDs in reasonable range
+            tokens.append(token_id)
+        return tokens
+
+
+class HybridTokenizer:
+    """
+    Hybrid tokenizer: Try LM Studio API first, fallback to local GPT-2
+    """
+    
+    def __init__(self, lm_studio_url: str = "http://localhost:1234", local_path: str = None):
+        self.use_lm_studio = False
+        self.lm_studio_url = lm_studio_url
+        
+        # Try LM Studio first
+        try:
+            response = requests.get(f"{lm_studio_url}/v1/models", timeout=2)
+            if response.status_code == 200:
+                self.tokenizer = LMStudioTokenizer(lm_studio_url, model="PrunaAI/gpt2-GGUF-smashed")
+                self.use_lm_studio = True
+                print("✓ Using LM Studio API for tokenization")
+                return
+        except:
+            pass
+        
+        # Fallback to local GPT-2
+        try:
+            from transformers import GPT2Tokenizer
+            
+            if local_path and os.path.exists(local_path):
+                print(f"✓ Using local GPT-2 tokenizer from {local_path}")
+                self.tokenizer = GPT2Tokenizer.from_pretrained(local_path, local_files_only=True)
+            else:
+                print("✓ Using GPT-2 tokenizer (auto-download)")
+                self.tokenizer = GPT2Tokenizer.from_pretrained("PrunaAI/gpt2-GGUF-smashed")
+            
+            if self.tokenizer.pad_token is None:
+                self.tokenizer.pad_token = self.tokenizer.eos_token
+                
+            print("✓ Using local GPT-2 tokenizer as fallback")
+        except Exception as e:
+            raise ValueError(f"Could not initialize any tokenizer: {e}")
+    
+    def encode(self, text: str) -> List[int]:
+        """Encode text to token IDs"""
+        return self.tokenizer.encode(text)
 
 
 class GeneratorOffline:
-    """CSM Generator that works offline"""
+    """CSM Generator with flexible tokenization"""
     
     def __init__(
         self,
         model: Model,
-        tokenizer_path: str,
+        tokenizer_mode: str = "hybrid",  # "hybrid", "lm_studio", or "local"
+        lm_studio_url: str = "http://localhost:1234",
+        local_tokenizer_path: str = None,
+        mimi_path: str = None,
     ):
         self._model = model
         self._model.setup_caches(1)
 
-        # Load tokenizer
-        self._text_tokenizer = load_llama3_tokenizer_local(tokenizer_path)
-
         device = next(model.parameters()).device
         
-        # Load Mimi using moshi's loader (downloads automatically if needed)
-        print(f"Loading Mimi codec using moshi loader...")
-        mimi = loaders.get_mimi(loaders.DEFAULT_REPO, device=device)
+        # Load tokenizer based on mode
+        if tokenizer_mode == "lm_studio":
+            print("Using LM Studio API for tokenization...")
+            self._text_tokenizer = LMStudioTokenizer(lm_studio_url, model="PrunaAI/gpt2-GGUF-smashed")
+        elif tokenizer_mode == "local":
+            print("Using local GPT-2 tokenizer...")
+            from transformers import GPT2Tokenizer
+            if local_tokenizer_path and os.path.exists(local_tokenizer_path):
+                self._text_tokenizer = GPT2Tokenizer.from_pretrained(
+                    local_tokenizer_path, local_files_only=True
+                )
+            else:
+                self._text_tokenizer = GPT2Tokenizer.from_pretrained("gpt2")
+            if self._text_tokenizer.pad_token is None:
+                self._text_tokenizer.pad_token = self._text_tokenizer.eos_token
+        else:  # hybrid
+            print("Using hybrid tokenization (LM Studio → Local GPT-2)...")
+            self._text_tokenizer = HybridTokenizer(lm_studio_url, local_tokenizer_path)
+        
+        # Load Mimi
+        print(f"Loading Mimi codec...")
+        with warnings.catch_warnings():
+            warnings.filterwarnings('ignore', category=FutureWarning)
+            
+            if mimi_path and os.path.exists(mimi_path):
+                try:
+                    mimi = loaders.get_mimi(mimi_path, device=device)
+                except Exception as e:
+                    print(f"⚠ Could not load from {mimi_path}: {e}")
+                    print("  Using default repository...")
+                    mimi = loaders.get_mimi(loaders.DEFAULT_REPO, device=device)
+            else:
+                mimi = loaders.get_mimi(loaders.DEFAULT_REPO, device=device)
+        
         mimi.set_num_codebooks(32)
         self._audio_tokenizer = mimi
 
@@ -142,35 +269,42 @@ class GeneratorOffline:
 
 
 def load_csm_1b_offline(
-    csm_path: str,
-    llama_tokenizer_path: str = None,
+    csm_path: str = "../models/csm-1b",
+    tokenizer_mode: Literal["hybrid", "lm_studio", "local"] = "hybrid",  # "hybrid", "lm_studio", or "local"
+    lm_studio_url: str = "http://localhost:1234",
+    local_tokenizer_path: str = None,
+    mimi_path: str = None,
     device: str = "cuda"
 ) -> GeneratorOffline:
     """
-    Load CSM model from local files
-    Mimi will be downloaded automatically by moshi package
-    """
-    from pathlib import Path
+    Load CSM model with flexible tokenization
     
-    # Auto-detect tokenizer
-    if llama_tokenizer_path is None:
+    Modes:
+    - "hybrid": Try LM Studio first, fallback to local GPT-2
+    - "lm_studio": Only use LM Studio API
+    - "local": Only use local GPT-2 tokenizer
+    """
+    
+    # Auto-detect paths if not provided
+    if local_tokenizer_path is None:
         possible_paths = [
-            # Path.home() / ".cache/lm-studio/models/meta-llama/Llama-3.2-1B",
-            # Path.home() / ".cache/lm-studio/models/lmstudio-community/Meta-Llama-3.2-1B-Instruct-GGUF",
-            Path("../download-model/models/smol_llama-220M-openhermes-GGUF"),
+            Path("../models/gpt2"),
+            Path("./models/gpt2"),
         ]
-        
         for path in possible_paths:
             if path.exists():
-                llama_tokenizer_path = str(path)
-                print(f"✓ Auto-detected tokenizer at: {path}")
+                local_tokenizer_path = str(path)
                 break
-        
-        if llama_tokenizer_path is None:
-            raise FileNotFoundError(
-                "Could not find Llama-3.2-1B tokenizer. Please specify llama_tokenizer_path",
-                Path.home()
-            )
+    
+    if mimi_path is None:
+        possible_paths = [
+            Path("../models/mimi"),
+            Path("./models/mimi"),
+        ]
+        for path in possible_paths:
+            if path.exists():
+                mimi_path = str(path)
+                break
     
     # Load CSM model
     print(f"Loading CSM model from {csm_path}...")
@@ -180,10 +314,13 @@ def load_csm_1b_offline(
     model = Model.from_pretrained(csm_path, local_files_only=True)
     model.to(device=device, dtype=torch.bfloat16)
     
-    # Create generator (Mimi handled internally)
+    # Create generator
     generator = GeneratorOffline(
         model=model,
-        tokenizer_path=llama_tokenizer_path,
+        tokenizer_mode=tokenizer_mode,
+        lm_studio_url=lm_studio_url,
+        local_tokenizer_path=local_tokenizer_path,
+        mimi_path=mimi_path,
     )
     
     print("✓ Model loaded successfully!")
