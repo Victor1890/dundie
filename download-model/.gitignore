@@ -42,7 +42,9 @@ Thumbs.db
 
 # Environment variable files
 .env
-.env.*
+.env.development
+.env.production
+.env.test
 
 # Model checkpoints and large binaries (adjust as needed)
 *.ckpt
