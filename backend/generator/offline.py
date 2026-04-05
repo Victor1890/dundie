@@ -4,11 +4,29 @@ from typing import List, Literal, Optional
 import warnings
 from torch import Tuple
 import torch
-from generator.chat import LMStudioConversation
+from generator.conversation import LMStudioConversation
 from generator.schema import LMStudioPayload, Segment
 from generator.tokenizer import HybridTokenizer, LMStudioTokenizer, load_llama_tokenizer
 from models import Model
 from moshi.models import loaders
+
+class VoicePrompt:
+    """CSM built-in voice prompts"""
+    
+    PROMPTS = {
+        "conversational_a": {
+            "file": "conversational_a.wav",
+            "text": "like revising for an exam I'd have to try and like keep up the momentum",
+            "description": "Casual, conversational voice",
+            "speaker": 0,
+        },
+        "conversational_b": {
+            "file": "conversational_b.wav",
+            "text": "like a super Mario level. Like it's very like high detail.",
+            "description": "Animated, expressive voice",
+            "speaker": 1,
+        },
+    }
 
 class GeneratorOffline:
     """CSM Generator with flexible tokenization"""
@@ -84,7 +102,68 @@ class GeneratorOffline:
 
         self.sample_rate = mimi.sample_rate
         self.device = device
+        self.csm_prompts_path = Path(mimi_path).parent / "csm-1b" / "prompts"
+        
+        self._loaded_prompts = {}
+        self.current_voice_prompt = None
 
+    def set_voice_style(
+        self, 
+        voice_prompt: Optional[Literal["conversational_a", "conversational_b"]] = None
+    ):
+        """Set voice style for all future generations"""
+        if voice_prompt is None:
+            print("  🎤 Voice style reset to default")
+            self.current_voice_prompt = None
+            return
+        
+        if voice_prompt not in VoicePrompt.PROMPTS:
+            raise ValueError(f"Invalid voice prompt: {voice_prompt}")
+        
+        if voice_prompt not in self._loaded_prompts:
+            self._load_voice_prompt_audio(voice_prompt)
+        
+        self.current_voice_prompt = voice_prompt
+        prompt_info = VoicePrompt.PROMPTS[voice_prompt]
+        print(f"  🎤 Voice style: {voice_prompt}")
+        print(f"     {prompt_info['description']}")
+
+    def _load_voice_prompt_audio(self, prompt_name: str) -> Segment:
+        """Load voice prompt audio as style reference"""
+        import torchaudio
+        
+        if prompt_name in self._loaded_prompts:
+            return self._loaded_prompts[prompt_name]
+        
+        prompt_info = VoicePrompt.PROMPTS[prompt_name]
+        prompt_file = self.csm_prompts_path / prompt_info["file"]
+        
+        if not prompt_file.exists():
+            raise FileNotFoundError(f"Voice prompt not found: {prompt_file}")
+        
+        print(f"  📂 Loading voice style: {prompt_name}")
+        
+        audio_tensor, sample_rate = torchaudio.load(str(prompt_file))
+        audio_tensor = audio_tensor.squeeze(0)
+        
+        if sample_rate != self.sample_rate:
+            audio_tensor = torchaudio.functional.resample(
+                audio_tensor,
+                orig_freq=sample_rate,
+                new_freq=self.sample_rate
+            )
+        
+        segment = Segment(
+            speaker=prompt_info["speaker"],
+            text=prompt_info["text"],
+            audio=audio_tensor
+        )
+        
+        self._loaded_prompts[prompt_name] = segment
+        print(f"  ✓ Voice style loaded")
+        
+        return segment
+    
     def _tokenize_text_segment(self, prompt: str, speaker: int) -> Tuple[torch.Tensor, torch.Tensor]:
         text_with_speaker = f"[{speaker}]{prompt}"
         text_tokens = self._text_tokenizer.encode(text_with_speaker)
@@ -124,36 +203,23 @@ class GeneratorOffline:
         user_message: str,
         speaker: int = 0,
         system_prompt: Optional[str] = None,
-        context: List[Segment] = None,
+        voice_style: Optional[Literal["conversational_a", "conversational_b"]] = None,
         **generation_kwargs
     ) -> Tuple[str, torch.Tensor]:
-        """
-        Have a conversation with LM Studio and generate speech
-        
-        Returns:
-            (response_text, audio_tensor)
-        """
-        if self.conversation is None:
-            raise RuntimeError("Conversation engine not initialized. Enable it by setting enable_conversation=True when creating the generator.")
+        """Conversation + Speech generation"""
 
-        # Get text response from LM Studio
+        if self.conversation is None:
+            raise RuntimeError("Conversation not enabled")
+        
         response_text = self.conversation.chat(user_message, system_prompt)
         
-        # Generate speech for the response
         print(f"\n🎤 Generating speech...")
         audio = self.generate(
             prompt=response_text,
             speaker=speaker,
-            context=context or [],
+            voice_style=voice_style,
             **generation_kwargs
         )
-        
-        # Verify audio was generated
-        if audio is not None and len(audio) > 0:
-            duration_sec = len(audio) / self.sample_rate
-            print(f"✓ Generated {duration_sec:.2f}s of audio ({len(audio)} samples)")
-        else:
-            print("⚠ Warning: No audio generated!")
         
         return response_text, audio
 
@@ -163,6 +229,7 @@ class GeneratorOffline:
         prompt: str,
         speaker: int,
         context: List[Segment],
+        voice_style: Optional[Literal["conversational_a", "conversational_b"]] = None,
         max_audio_length_ms: float = 90_000,
         temperature: float = 0.9,
         topk: int = 50,
@@ -183,6 +250,15 @@ class GeneratorOffline:
         max_generation_len = int(max_audio_length_ms / 80)
         tokens, tokens_mask = [], []
         
+        # Add voice style prompt if specified
+        voice_to_use = voice_style if voice_style is not None else self.current_voice_prompt
+        if voice_to_use:
+            voice_segment = self._loaded_prompts.get(voice_to_use) or self._load_voice_prompt_audio(voice_to_use)
+            
+            segment_tokens, segment_tokens_mask = self._tokenize_segment(voice_segment)
+            tokens.append(segment_tokens)
+            tokens_mask.append(segment_tokens_mask)
+            
         # Process context
         if context:
             print(f"  Processing {len(context)} context segments...")

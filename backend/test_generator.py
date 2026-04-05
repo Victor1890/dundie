@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 os.environ["NO_TORCH_COMPILE"] = "1"
 
@@ -6,13 +7,13 @@ from generator import load_csm_1b_offline
 from generator.schema import LMStudioPayload
 import torch
 import torchaudio
+import datetime
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 # This will auto-download Mimi if needed
 generator = load_csm_1b_offline(
     csm_path="../models/csm-1b",
-    tokenizer_mode="hybrid",
     mimi_path="../models/mimi",
     lm_studio=LMStudioPayload(
         url="http://localhost:1234",
@@ -21,18 +22,11 @@ generator = load_csm_1b_offline(
     device=device
 )
 
-# text, audio = generator.chat_and_speak(
-#     user_message="Hello! Testing the chat and speak function.",
-#     speaker=0,
-#     system_prompt="You are a helpful assistant that responds to user messages with text and speech."
-# )
+Path("outputs").mkdir(exist_ok=True)
 
-# print(f"Generated text: {text}")
+generator.set_voice_style("conversational_a")
 
-# torchaudio.save("outputs/test_output.wav", audio.unsqueeze(0).cpu(), generator.sample_rate)
-# print("✓ Audio saved to outputs/test_output.wav")
-
-print("\nGenerating speech...")
+print("\nGenerating speech using conversational_a...")
 audio = generator.generate(
     prompt="Hello! Testing the fixed Mimi loader.",
     speaker=0,
@@ -40,5 +34,28 @@ audio = generator.generate(
     max_audio_length_ms=10000,
 )
 
-torchaudio.save("outputs/test_output.wav", audio.unsqueeze(0).cpu(), generator.sample_rate)
-print("✓ Audio saved to outputs/test_output.wav")
+output_file = f"test_output_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_a.wav"
+output_path = os.path.join("outputs", output_file)
+
+torchaudio.save(output_path, audio.unsqueeze(0).cpu(), generator.sample_rate)
+print(f"✓ Audio saved to {output_path}")
+
+print("=" * 60)
+
+print("\nSwitching to conversational_b voice style...")
+
+generator.set_voice_style("conversational_b")
+
+print("\nGenerating speech using conversational_b...")
+audio = generator.generate(
+    prompt="Hello! Testing the fixed Mimi loader.",
+    speaker=0,
+    context=[],
+    max_audio_length_ms=10000,
+)
+
+output_file = f"test_output_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_b.wav"
+output_path = os.path.join("outputs", output_file)
+
+torchaudio.save(output_path, audio.unsqueeze(0).cpu(), generator.sample_rate)
+print(f"✓ Audio saved to {output_path}")
