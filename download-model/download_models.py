@@ -9,10 +9,51 @@ hf_token = os.getenv("HF_TOKEN")
 if hf_token:
     login(token=hf_token)
 
-def download_csm_models(base_dir="../models"):
+def download_mimi_model(base_dir="../models"):
+    """
+    Download the Moshi-compatible Mimi checkpoint expected by generator_offline.py.
+
+    The runtime loader looks for:
+      ../models/mimi/model.safetensors
+    """
+    import shutil
+
+    base_path = Path(base_dir)
+    mimi_path = base_path / "mimi"
+    mimi_path.mkdir(parents=True, exist_ok=True)
+
+    repo_id = "kyutai/moshiko-pytorch-bf16"
+    source_filename = "tokenizer-e351c8d8-checkpoint125.safetensors"
+    target_file = mimi_path / "model.safetensors"
+
+    print("\n[4/4] Downloading Mimi codec...")
+    print("Size: ~100MB")
+
+    if target_file.exists():
+        print(f"✓ Mimi codec already exists at: {target_file}")
+        return target_file
+
+    if (mimi_path / "config.json").exists() or (mimi_path / "preprocessor_config.json").exists():
+        print("⚠ Existing Hugging Face Mimi files detected in ../models/mimi")
+        print("  They are not the same format expected by the Moshi loader.")
+        print("  The correct Moshi checkpoint will be saved as model.safetensors.")
+
+    try:
+        downloaded_file = hf_hub_download(
+            repo_id=repo_id,
+            filename=source_filename
+        )
+
+        shutil.copy2(downloaded_file, target_file)
+        print(f"✓ Mimi codec downloaded to: {target_file}")
+        return target_file
+    except Exception as e:
+        print(f"✗ Error downloading Mimi codec: {e}")
+        return None
+
+def download_models(base_dir="../models"):
     """
     Download all required models for CSM offline usage.
-    Uses GPT-2 tokenizer (minimal setup, no Llama needed!)
     """
     
     base_path = Path(base_dir)
@@ -43,76 +84,41 @@ def download_csm_models(base_dir="../models"):
             return False
     
     # 2. Download GPT-2 tokenizer (replaces Llama!)
-    print("\n[2/3] Downloading GPT-2 tokenizer...")
-    print("Size: ~1MB (very small!)")
+    # print("\n[2/3] Downloading GPT-2 tokenizer...")
+    # print("Size: ~1MB (very small!)")
     
-    gpt2_path = base_path / "gpt2"
-    if gpt2_path.exists():
-        print(f"✓ GPT-2 tokenizer already exists at: {gpt2_path}")
-    else:
-        try:
-            # Download GPT-2 tokenizer files
-            snapshot_download(
-                repo_id="gpt2",  # Changed from "huggingface/gpt2"
-                local_dir=str(gpt2_path),
-                local_dir_use_symlinks=False,
-                resume_download=True,
-            )
-            print(f"✓ GPT-2 tokenizer downloaded to: {gpt2_path}")
-        except Exception as e:
-            print(f"✗ Error downloading GPT-2: {e}")
-            print("  GPT-2 will auto-download on first use (~1MB)")
+    # gpt2_path = base_path / "gpt2"
+    # if gpt2_path.exists():
+    #     print(f"✓ GPT-2 tokenizer already exists at: {gpt2_path}")
+    # else:
+    #     try:
+    #         # Download GPT-2 tokenizer files
+    #         snapshot_download(
+    #             repo_id="gpt2",  # Changed from "huggingface/gpt2"
+    #             local_dir=str(gpt2_path),
+    #             local_dir_use_symlinks=False,
+    #             resume_download=True,
+    #         )
+    #         print(f"✓ GPT-2 tokenizer downloaded to: {gpt2_path}")
+    #     except Exception as e:
+    #         print(f"✗ Error downloading GPT-2: {e}")
+    #         print("  GPT-2 will auto-download on first use (~1MB)")
     
-    # 3. Download voice prompts (optional but recommended)
-    print("\n[3/3] Downloading voice prompts...")
-    print("Size: ~1MB")
-    try:
-        prompts_path = csm_path / "prompts"
-        prompts_path.mkdir(parents=True, exist_ok=True)
-        
-        # Check if prompts already exist
-        prompt_a = prompts_path / "conversational_a.wav"
-        prompt_b = prompts_path / "conversational_b.wav"
-        
-        if prompt_a.exists() and prompt_b.exists():
-            print(f"✓ Voice prompts already exist at: {prompts_path}")
-        else:
-            # Download conversational_a.wav
-            hf_hub_download(
-                repo_id="sesame/csm-1b",
-                filename="prompts/conversational_a.wav",
-                local_dir=str(csm_path),
-                local_dir_use_symlinks=False,
-                resume_download=True,
-            )
-            
-            # Download conversational_b.wav
-            hf_hub_download(
-                repo_id="sesame/csm-1b",
-                filename="prompts/conversational_b.wav",
-                local_dir=str(csm_path),
-                local_dir_use_symlinks=False,
-                resume_download=True,
-            )
-            print(f"✓ Voice prompts downloaded to: {prompts_path}")
-    except Exception as e:
-        print(f"✗ Error downloading prompts: {e}")
-        print("  (Prompts are optional, you can continue without them)")
+    mimi_file = download_mimi_model(base_dir)
+    if mimi_file is None:
+        return False
     
     print("\n" + "=" * 60)
     print("Download Complete!")
     print("=" * 60)
     print(f"\nModels saved to: {base_path.absolute()}")
-    print(f"\n📦 What was downloaded:")
+    print("\nWhat was downloaded:")
     print(f"  ✓ CSM-1B: {csm_path}")
-    print(f"  ✓ GPT-2 tokenizer: {gpt2_path}")
-    print(f"  ✓ Voice prompts: {prompts_path}")
-    print(f"\n📥 What will auto-download on first run:")
-    print(f"  - Mimi codec (~100MB) - handled by moshi package")
-    print(f"  - GPT-2 tokenizer (~1MB) - if not already cached")
+    # print(f"  ✓ GPT-2 tokenizer: {gpt2_path}")
+    print(f"  ✓ Mimi codec: {mimi_file}")
     print("\nNext steps:")
-    print("  1. Run: python test_minimal.py")
-    print("  2. Or run: python api_server.py")
+    print("  1. Run: python backend/test_generator.py")
+
     
     return True
 
@@ -187,7 +193,7 @@ def main():
     print("\n" + "=" * 60)
     input("Press ENTER to start downloading...")
     
-    success = download_csm_models()
+    success = download_models()
     
     if success:
         print("\n" + "=" * 60)
