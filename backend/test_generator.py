@@ -22,13 +22,15 @@ generator = load_csm_1b_offline(
     device=device
 )
 
+generator.set_debug(False)
+
 Path("outputs").mkdir(exist_ok=True)
 
 generator.set_voice_style("conversational_a")
 
 print("\nGenerating speech using conversational_a...")
 audio = generator.generate(
-    prompt="Hello! Testing the fixed Mimi loader.",
+    prompt="Hello! Testing CSM-1B and I'm using the conversational_a voice style.",
     speaker=0,
     context=[],
     max_audio_length_ms=10000,
@@ -48,7 +50,7 @@ generator.set_voice_style("conversational_b")
 
 print("\nGenerating speech using conversational_b...")
 audio = generator.generate(
-    prompt="Hello! Testing the fixed Mimi loader.",
+    prompt="Hello! Testing CSM-1B and I'm using the conversational_b voice style.",
     speaker=0,
     context=[],
     max_audio_length_ms=10000,

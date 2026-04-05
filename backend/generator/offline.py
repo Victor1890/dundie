@@ -107,6 +107,11 @@ class GeneratorOffline:
         self._loaded_prompts = {}
         self.current_voice_prompt = None
 
+    def set_debug(self, debug: bool):
+        """Enable or disable debug mode for detailed generation logs"""
+        self.debug = debug
+        print(f"Debug mode {'enabled' if debug else 'disabled'}")
+
     def set_voice_style(
         self, 
         voice_prompt: Optional[Literal["conversational_a", "conversational_b"]] = None
