@@ -1,7 +1,8 @@
 import os
 from typing import List
 import requests
-
+from transformers import AutoTokenizer
+from tokenizers.processors import TemplateProcessing
 
 class LMStudioTokenizer:
     """
@@ -155,3 +156,28 @@ class HybridTokenizer:
         """Encode text to token IDs"""
         return self.tokenizer.encode(text)
 
+
+def load_llama_tokenizer(tokenizer_path: str):
+    """
+    Load Llama-3.2-1B tokenizer from local directory
+    """
+    if not os.path.exists(tokenizer_path):
+        raise FileNotFoundError(
+            f"Llama tokenizer not found at {tokenizer_path}\n"
+            f"Please run: python download_llama_tokenizer.py"
+        )
+    
+    print(f"Loading Llama tokenizer from {tokenizer_path}...")
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_path, local_files_only=True)
+    
+    # Configure for CSM
+    bos = tokenizer.bos_token
+    eos = tokenizer.eos_token
+    tokenizer._tokenizer.post_processor = TemplateProcessing(
+        single=f"{bos}:0 $A:0 {eos}:0",
+        pair=f"{bos}:0 $A:0 {eos}:0 {bos}:1 $B:1 {eos}:1",
+        special_tokens=[(f"{bos}", tokenizer.bos_token_id), (f"{eos}", tokenizer.eos_token_id)],
+    )
+    
+    print("✓ Llama tokenizer loaded")
+    return tokenizer

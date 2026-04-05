@@ -32,8 +32,8 @@ def load_csm_1b_offline(
     # Auto-detect paths
     if local_tokenizer_path is None:
         possible_paths = [
-            Path("../models/gpt2"),
-            Path("./models/gpt2"),
+            Path("../models/Llama-3.2-1B"),
+            Path("./models/Llama-3.2-1B"),
         ]
         for path in possible_paths:
             if path.exists():
@@ -66,6 +66,8 @@ def load_csm_1b_offline(
         lm_studio=lm_studio,
         local_tokenizer_path=local_tokenizer_path,
         mimi_path=mimi_path,
+        debug=True,
+        enable_conversation=False
     )
     
     print("✓ Model loaded successfully!")

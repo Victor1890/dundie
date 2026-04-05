@@ -21,24 +21,24 @@ generator = load_csm_1b_offline(
     device=device
 )
 
-text, audio = generator.chat_and_speak(
-    user_message="Hello! Testing the chat and speak function.",
-    speaker=0,
-    system_prompt="You are a helpful assistant that responds to user messages with text and speech."
-)
-
-print(f"Generated text: {text}")
-
-torchaudio.save("outputs/test_output.wav", audio.unsqueeze(0).cpu(), generator.sample_rate)
-print("✓ Audio saved to outputs/test_output.wav")
-
-# print("\nGenerating speech...")
-# audio = generator.generate(
-#     prompt="Hello! Testing the fixed Mimi loader.",
+# text, audio = generator.chat_and_speak(
+#     user_message="Hello! Testing the chat and speak function.",
 #     speaker=0,
-#     context=[],
-#     max_audio_length_ms=10000,
+#     system_prompt="You are a helpful assistant that responds to user messages with text and speech."
 # )
+
+# print(f"Generated text: {text}")
 
 # torchaudio.save("outputs/test_output.wav", audio.unsqueeze(0).cpu(), generator.sample_rate)
 # print("✓ Audio saved to outputs/test_output.wav")
+
+print("\nGenerating speech...")
+audio = generator.generate(
+    prompt="Hello! Testing the fixed Mimi loader.",
+    speaker=0,
+    context=[],
+    max_audio_length_ms=10000,
+)
+
+torchaudio.save("outputs/test_output.wav", audio.unsqueeze(0).cpu(), generator.sample_rate)
+print("✓ Audio saved to outputs/test_output.wav")

@@ -2,12 +2,11 @@ import os
 from pathlib import Path
 from typing import List, Literal, Optional
 import warnings
-
 from torch import Tuple
 import torch
 from generator.chat import LMStudioConversation
 from generator.schema import LMStudioPayload, Segment
-from generator.tokenizer import HybridTokenizer, LMStudioTokenizer
+from generator.tokenizer import HybridTokenizer, LMStudioTokenizer, load_llama_tokenizer
 from models import Model
 from moshi.models import loaders
 
@@ -24,7 +23,10 @@ class GeneratorOffline:
         ),
         local_tokenizer_path: str = None,
         mimi_path: str = None,
+        debug: bool = True,
+        enable_conversation: bool = False
     ):
+        self.debug = debug
         self._model = model
         self._model.setup_caches(1)
 
@@ -33,37 +35,40 @@ class GeneratorOffline:
         # Load tokenizer based on mode
         print(f"Tokenizer mode: {tokenizer_mode}")
         
-        if tokenizer_mode == "lm_studio":
-            # LM Studio only (will fail if not available)
-            print("Using LM Studio API for tokenization...")
-            self._text_tokenizer = LMStudioTokenizer(lm_studio.url)
-            
-        elif tokenizer_mode == "local":
-            # Local GPT-2 only
-            print("Using local GPT-2 tokenizer...")
-            from transformers import GPT2Tokenizer
-            
-            if local_tokenizer_path and os.path.exists(local_tokenizer_path):
-                self._text_tokenizer = GPT2Tokenizer.from_pretrained(
-                    local_tokenizer_path, local_files_only=True
-                )
-            else:
-                self._text_tokenizer = GPT2Tokenizer.from_pretrained(lm_studio.model)
-            
-            if self._text_tokenizer.pad_token is None:
-                self._text_tokenizer.pad_token = self._text_tokenizer.eos_token
-                
-        else:  # hybrid (default)
-            # Try LM Studio, fallback to local
-            print("Using hybrid tokenization (LM Studio → Local GPT-2)...")
-            self._text_tokenizer = HybridTokenizer(lm_studio.url, local_tokenizer_path, lm_studio.model)
+        self._text_tokenizer = load_llama_tokenizer(local_tokenizer_path)
         
-        # Initialize conversation engine if enable
-        try:
-            self.conversation = LMStudioConversation(api_url=lm_studio.url, model=lm_studio.model)
-        except Exception as e:
-            print(f"⚠ LM Studio conversation engine not available: {e}")
-            self.conversation = None
+        # if tokenizer_mode == "lm_studio":
+        #     # LM Studio only (will fail if not available)
+        #     print("Using LM Studio API for tokenization...")
+        #     self._text_tokenizer = LMStudioTokenizer(lm_studio.url)
+            
+        # elif tokenizer_mode == "local":
+        #     # Local GPT-2 only
+        #     print("Using local GPT-2 tokenizer...")
+        #     from transformers import GPT2Tokenizer
+            
+        #     if local_tokenizer_path and os.path.exists(local_tokenizer_path):
+        #         self._text_tokenizer = GPT2Tokenizer.from_pretrained(
+        #             local_tokenizer_path, local_files_only=True
+        #         )
+        #     else:
+        #         self._text_tokenizer = GPT2Tokenizer.from_pretrained(lm_studio.model)
+            
+        #     if self._text_tokenizer.pad_token is None:
+        #         self._text_tokenizer.pad_token = self._text_tokenizer.eos_token
+                
+        # else:  # hybrid (default)
+        #     # Try LM Studio, fallback to local
+        #     print("Using hybrid tokenization (LM Studio → Local GPT-2)...")
+        #     self._text_tokenizer = HybridTokenizer(lm_studio.url, local_tokenizer_path, lm_studio.model)
+        
+        # Initialize conversation engine if enabled
+        if enable_conversation:
+            try:
+                self.conversation = LMStudioConversation(api_url=lm_studio.url, model=lm_studio.model)
+            except Exception as e:
+                print(f"⚠ LM Studio conversation engine not available: {e}")
+                self.conversation = None
         
         # Load Mimi
         print(f"Loading Mimi codec...")
@@ -71,6 +76,8 @@ class GeneratorOffline:
             warnings.filterwarnings('ignore', category=FutureWarning)
             mimi_path_safetensors = Path(mimi_path) / "model.safetensors"
             mimi = loaders.get_mimi(str(mimi_path_safetensors), device=device)
+            # mimi_weight = hf_hub_download(loaders.DEFAULT_REPO, loaders.MIMI_NAME)
+            # mimi = loaders.get_mimi(mimi_weight, device=device)
             
         mimi.set_num_codebooks(32)
         self._audio_tokenizer = mimi
@@ -126,11 +133,11 @@ class GeneratorOffline:
         Returns:
             (response_text, audio_tensor)
         """
+        if self.conversation is None:
+            raise RuntimeError("Conversation engine not initialized. Enable it by setting enable_conversation=True when creating the generator.")
 
         # Get text response from LM Studio
-        print(f"\n💬 User: {user_message}")
         response_text = self.conversation.chat(user_message, system_prompt)
-        print(f"🤖 Assistant: {response_text}")
         
         # Generate speech for the response
         print(f"\n🎤 Generating speech...")
@@ -162,10 +169,14 @@ class GeneratorOffline:
     ) -> torch.Tensor:
         """Generate speech audio from text"""
         
-        print(f"\n🔊 Starting speech generation...")
-        print(f"  Input text: '{prompt}'")
-        print(f"  Speaker: {speaker}")
-        print(f"  Max length: {max_audio_length_ms}ms")
+        print(f"\n{'='*60}")
+        print(f"🔊 SPEECH GENERATION DEBUG")
+        print(f"{'='*60}")
+        print(f"Input text: '{prompt}'")
+        print(f"Speaker: {speaker}")
+        print(f"Max length: {max_audio_length_ms}ms")
+        print(f"Temperature: {temperature}")
+        print(f"Top-k: {topk}")
         
         self._model.reset_caches()
 
@@ -188,7 +199,18 @@ class GeneratorOffline:
         prompt_tokens = torch.cat(tokens, dim=0).long().to(self.device)
         prompt_tokens_mask = torch.cat(tokens_mask, dim=0).bool().to(self.device)
 
-        print(f"  Total tokens: {prompt_tokens.shape[0]}")
+        if self.debug:
+            print(f"\n  🔍 DEBUG: Prompt preparation")
+            print(f"    Prompt tokens shape: {prompt_tokens.shape}")
+            print(f"    Prompt mask shape: {prompt_tokens_mask.shape}")
+            print(f"    Prompt tokens device: {prompt_tokens.device}")
+            print(f"    Prompt tokens dtype: {prompt_tokens.dtype}")
+            print(f"    First prompt token: {prompt_tokens[0]}")
+            print(f"    Last prompt token: {prompt_tokens[-1]}")
+            print(f"    Prompt tokens stats:")
+            print(f"      Min: {prompt_tokens.min().item()}")
+            print(f"      Max: {prompt_tokens.max().item()}")
+            print(f"      Unique values: {torch.unique(prompt_tokens).numel()}")
 
         samples = []
         curr_tokens = prompt_tokens.unsqueeze(0)
@@ -201,9 +223,16 @@ class GeneratorOffline:
         if curr_tokens.size(1) >= max_context_len:
             raise ValueError(f"Context too long: {curr_tokens.size(1)} tokens. Maximum is {max_context_len} tokens.")
 
-        print(f"  Generating up to {max_generation_len} audio frames...")
+        print(f"\n  🎵 Starting audio frame generation...")
+        print(f"    Max frames: {max_generation_len}")
         
         for i in range(max_generation_len):
+            if self.debug and i < 5:  # Debug first 5 frames
+                print(f"\n  🔍 DEBUG: Frame {i}")
+                print(f"    curr_tokens shape: {curr_tokens.shape}")
+                print(f"    curr_tokens_mask shape: {curr_tokens_mask.shape}")
+                print(f"    curr_pos: {curr_pos}")
+                
             sample = self._model.generate_frame(curr_tokens, curr_tokens_mask, curr_pos, temperature, topk)
             
             if torch.all(sample == 0):
