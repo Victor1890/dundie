@@ -42,7 +42,7 @@ export function ChatDisplay({
       {/* Header */}
       <div className="shrink-0 px-6 py-4 border-b border-[#282828]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-linear-to-br from-[#1DB954] to-[#1ed760] flex items-center justify-center shadow-lg">
+          <div className="w-10 h-10 rounded-full bg-linear-to-br from-avatar-color to-avatar-color flex items-center justify-center shadow-lg">
             <span className="text-sm font-bold text-black">
               {callerName.charAt(0).toUpperCase()}
             </span>
@@ -56,9 +56,11 @@ export function ChatDisplay({
             </p>
           </div>
           {isListening && (
-            <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1DB954]/10">
-              <span className="w-2 h-2 rounded-full bg-[#1DB954] animate-pulse" />
-              <span className="text-xs font-semibold text-[#1DB954]">Live</span>
+            <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-avatar-color/10">
+              <span className="w-2 h-2 rounded-full bg-avatar-color animate-pulse" />
+              <span className="text-xs font-semibold text-avatar-color">
+                Live
+              </span>
             </div>
           )}
         </div>
@@ -87,7 +89,7 @@ export function ChatDisplay({
                     "shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold",
                     isUser
                       ? "bg-[#282828] text-white"
-                      : "bg-linear-to-br from-[#1DB954] to-[#1ed760] text-black",
+                      : "bg-linear-to-br from-avatar-color to-[#1ed760] text-black",
                   )}
                 >
                   {isUser ? "Y" : callerName.charAt(0).toUpperCase()}
@@ -112,7 +114,7 @@ export function ChatDisplay({
                     className={cn(
                       "px-4 py-2.5 rounded-2xl text-sm leading-relaxed font-medium",
                       isUser
-                        ? "bg-[#1DB954] text-black rounded-tr-sm"
+                        ? "bg-avatar-color text-black rounded-tr-sm"
                         : "bg-[#282828] text-white rounded-tl-sm",
                     )}
                   >
@@ -140,7 +142,7 @@ export function ChatDisplay({
           {/* Live transcript while user is speaking */}
           {isListening && currentTranscript && (
             <div className="flex gap-3 flex-row-reverse animate-in fade-in duration-200">
-              <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-[#282828] text-white ring-2 ring-[#1DB954]">
+              <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-[#282828] text-white ring-2 ring-avatar-color">
                 Y
               </div>
               <div className="flex flex-col gap-1 max-w-[75%] items-end">
@@ -148,12 +150,12 @@ export function ChatDisplay({
                   <span className="text-xs font-medium text-[#b3b3b3]">
                     You
                   </span>
-                  <span className="text-xs text-[#1DB954] flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-[#1DB954] rounded-full animate-pulse" />
+                  <span className="text-xs text-avatar-color flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 bg-avatar-color rounded-full animate-pulse" />
                     Speaking
                   </span>
                 </div>
-                <div className="px-4 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed font-medium bg-[#1DB954]/80 text-black">
+                <div className="px-4 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed font-medium bg-avatar-color/80 text-black">
                   {currentTranscript}
                   <span className="inline-block w-0.5 h-4 bg-black ml-1 animate-pulse align-middle" />
                 </div>
@@ -164,13 +166,13 @@ export function ChatDisplay({
           {/* Listening indicator when no transcript yet */}
           {isListening && !currentTranscript && (
             <div className="flex gap-3 flex-row-reverse animate-in fade-in duration-200">
-              <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-[#282828] text-white ring-2 ring-[#1DB954]/50">
+              <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-[#282828] text-white ring-2 ring-avatar-color/50">
                 Y
               </div>
               <div className="flex flex-col gap-1 items-end">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#1DB954] flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-[#1DB954] rounded-full animate-pulse" />
+                  <span className="text-xs text-avatar-color flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 bg-avatar-color rounded-full animate-pulse" />
                     Listening...
                   </span>
                 </div>
