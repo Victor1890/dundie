@@ -1,65 +1,82 @@
-import Image from "next/image";
+import { cn } from "@/modules/ui/utils";
+import { AudioWaveform } from "lucide-react";
 
-export default function Home() {
+const ASSISTANT = {
+  name: "Melody",
+};
+
+export default function VoiceAvatarPage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="h-screen flex flex-col lg:flex-row">
+      {/* Voice/Call Interface Section */}
+      <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 relative">
+        {/* Header */}
+        <header className="absolute top-6 left-6 flex items-center gap-2 text-primary">
+          <AudioWaveform className="w-5 h-5" />
+          <span className="text-sm font-medium">Assistant-AI</span>
+        </header>
+
+        {/* Song Info */}
+        <div className="text-center mb-8">
+          <h1 className="text-2xl md:text-3xl font-semibold text-foreground">
+            {ASSISTANT.name}
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Avatar */}
+        {/* <VoiceAvatar isPlaying={isPlaying} artistName={SONG_INFO.artist} /> */}
+
+        {/* Lyrics Toggle */}
+        <button
+          // onClick={() => setShowLyrics(!showLyrics)}
+          className="mt-8 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-medium transition-all hover:bg-secondary/80 lg:hidden"
+        >
+          {/* {showLyrics ? "Hide Lyrics" : "Show Lyrics"} */}
+        </button>
+
+        {/* Controls */}
+        <div className="absolute bottom-6 left-6 right-6">
+          {/* <PlayerControls
+              isPlaying={isPlaying}
+              isMuted={isMuted}
+              onPlayPause={handlePlayPause}
+              onMute={handleMute}
+              onPrevious={handlePrevious}
+              onNext={handleNext}
+              currentTime={currentTime}
+              duration={SONG_INFO.duration}
+              onSeek={handleSeek}
+            /> */}
         </div>
-      </main>
+      </div>
+
+      {/* Lyrics Section */}
+      <div
+        className={cn(
+          "flex-1 bg-[--player-background] p-6 lg:p-12 overflow-y-auto transition-all",
+          // showLyrics ? "max-h-full opacity-100" : "max-h-0 opacity-0",
+        )}
+      >
+        <div className="h-full relative">
+          {/* Sync indicator */}
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">
+            <div className="flex items-center gap-2 px-4 py-2 bg-(--player-highlight)/90 backdrop-blur-sm rounded-full shadow-lg">
+              <div className="flex items-center gap-1">
+                <span className="w-0.5 h-3 bg-foreground rounded-full animate-pulse" />
+                <span className="w-0.5 h-4 bg-foreground rounded-full animate-pulse delay-75" />
+                <span className="w-0.5 h-2 bg-foreground rounded-full animate-pulse delay-150" />
+              </div>
+              <span className="text-sm font-medium text-foreground">Sync</span>
+            </div>
+          </div>
+
+          {/* <LyricsDisplay
+              lyrics={SAMPLE_LYRICS}
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+            /> */}
+        </div>
+      </div>
     </div>
   );
 }
