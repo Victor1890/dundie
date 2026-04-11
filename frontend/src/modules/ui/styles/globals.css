@@ -37,12 +37,6 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-
-  /* Custom player colors */
-  --player-bg: oklch(0.25 0.06 190);
-  --player-text: oklch(0.65 0.08 190);
-  --player-highlight: oklch(0.98 0 0);
-  --avatar-color: oklch(0.72 0.09 110);
 }
 
 .dark {
@@ -119,6 +113,12 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Custom player colors */
+  --color-player-bg: oklch(0.25 0.06 190);
+  --color-player-text: oklch(0.65 0.08 190);
+  --color-player-highlight: oklch(0.98 0 0);
+  --color-avatar-color: oklch(0.72 0.09 110);
 }
 
 @layer base {
