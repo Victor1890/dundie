@@ -4,44 +4,76 @@ import { cn } from "@/modules/ui/utils";
 import { VoiceAvatar } from "@/modules/voice-avatar/components/Avatar";
 import { ChatDisplay } from "@/modules/voice-avatar/components/ChatDisplay";
 import { CallControls } from "@/modules/voice-avatar/components/Controls";
+import { useSpeechRecognition } from "@/modules/voice-avatar/hooks";
+import { useVoiceChatStore } from "@/modules/voice-avatar/store";
 import { formatDuration } from "@/modules/voice-avatar/utils/format";
-import { AudioWaveform, User } from "lucide-react";
-import { useState } from "react";
+import { AudioWaveform, Phone, User } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 const ASSISTANT_NAME = "Maya";
 
-const MAYA_RESPONSES = [
-  "That's really interesting! Tell me more about that.",
-  "I understand what you mean. How does that make you feel?",
-  "I've been thinking about something similar lately.",
-  "That sounds like a great idea!",
-  "I appreciate you sharing that with me.",
-  "What made you think of that?",
-  "I couldn't agree more!",
-  "That's a unique perspective. I hadn't considered it that way.",
-];
-
 export default function VoiceAvatarPage() {
-  const [
-    {
-      isMuted,
-      isListening,
-      isSpeaking,
-      isCallActive,
-      showChat,
-      currentTranscript,
-      callDuration,
-    },
-    setController,
-  ] = useState({
-    isMuted: false,
-    isListening: false,
-    isSpeaking: false,
-    isCallActive: false,
-    showChat: false,
-    currentTranscript: "",
-    callDuration: 0,
-  });
+  const {
+    messages,
+    isMuted,
+    isListening,
+    isSpeaking,
+    isCallActive,
+    showChat,
+    currentTranscript,
+    callDuration,
+    toggleMute,
+    startCall,
+    endCall,
+    toggleChat,
+    incrementDuration,
+  } = useVoiceChatStore();
+
+  useSpeechRecognition();
+
+  // Call duration timer
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (isCallActive) {
+      timerRef.current = setInterval(() => {
+        incrementDuration();
+      }, 1000);
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, [isCallActive, incrementDuration]);
+
+  if (!isCallActive) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center gap-8 p-6">
+        <div className="text-center">
+          <h1 className="text-3xl md:text-4xl font-semibold text-foreground mb-2">
+            {ASSISTANT_NAME}
+          </h1>
+          <p className="text-muted-foreground">by sesame</p>
+        </div>
+
+        <VoiceAvatar isPlaying={false} />
+
+        <button
+          type="button"
+          onClick={startCall}
+          className="flex items-center gap-3 px-8 py-4 rounded-full bg-avatar-color text-black font-semibold text-lg transition-all hover:scale-105 hover:shadow-lg hover:shadow-avatar-color/25 active:scale-95"
+        >
+          <Phone className="w-5 h-5" />
+          Start Call
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col lg:flex-row">
@@ -74,9 +106,8 @@ export default function VoiceAvatarPage() {
 
         {/* Chat Toggle (mobile) */}
         <button
-          onClick={() =>
-            setController((prev) => ({ ...prev, showChat: !prev.showChat }))
-          }
+          type="button"
+          onClick={toggleChat}
           className="mt-8 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-medium transition-all hover:bg-secondary/80 lg:hidden"
         >
           {showChat ? "Hide Chat" : "Show Chat"}
@@ -87,12 +118,8 @@ export default function VoiceAvatarPage() {
           <CallControls
             isMuted={isMuted}
             isListening={isListening}
-            onMute={() =>
-              setController((prev) => ({ ...prev, isMuted: !prev.isMuted }))
-            }
-            onEndCall={() =>
-              setController((prev) => ({ ...prev, isCallActive: false }))
-            }
+            onMute={toggleMute}
+            onEndCall={endCall}
           />
         </div>
       </div>
@@ -142,15 +169,7 @@ export default function VoiceAvatarPage() {
           </div>
 
           <ChatDisplay
-            messages={[
-              {
-                id: "1",
-                text: "Hey Maya, how's it going?",
-                sender: "user",
-                timestamp: new Date(),
-                isTyping: false,
-              },
-            ]}
+            messages={messages}
             callerName={ASSISTANT_NAME}
             isListening={isListening && !isMuted}
             currentTranscript={currentTranscript}

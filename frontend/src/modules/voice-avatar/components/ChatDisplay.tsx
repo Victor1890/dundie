@@ -2,14 +2,7 @@
 
 import { cn } from "@/modules/ui/utils";
 import { useEffect, useRef } from "react";
-
-interface ChatMessage {
-  id: string;
-  text: string;
-  sender: "user" | "caller";
-  timestamp: Date;
-  isTyping?: boolean;
-}
+import type { ChatMessage } from "../types";
 
 interface ChatDisplayProps {
   messages: ChatMessage[];
