@@ -9,7 +9,7 @@ import {
   useSpeechRecognition,
 } from "@/modules/voice-avatar/hooks";
 import { voiceChatAvatarProvider } from "@/modules/voice-avatar/services/api";
-import { useVoiceChatStore } from "@/modules/voice-avatar/store";
+import { useVoiceChatStore } from "@/modules/voice-avatar/store/voiceChat.store";
 import { formatDuration } from "@/modules/voice-avatar/utils/format";
 import { AudioWaveform, Phone, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";

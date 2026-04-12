@@ -1,32 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useVoiceChatStore } from "../store";
-
-interface SpeechRecognitionEvent extends Event {
-    resultIndex: number;
-    results: SpeechRecognitionResultList;
-}
-
-interface SpeechRecognitionInstance extends EventTarget {
-    continuous: boolean;
-    interimResults: boolean;
-    lang: string;
-    start(): void;
-    stop(): void;
-    abort(): void;
-    onresult: ((event: SpeechRecognitionEvent) => void) | null;
-    onend: (() => void) | null;
-    onerror: ((event: Event & { error: string }) => void) | null;
-    onstart: (() => void) | null;
-}
-
-declare global {
-    interface Window {
-        SpeechRecognition: new () => SpeechRecognitionInstance;
-        webkitSpeechRecognition: new () => SpeechRecognitionInstance;
-    }
-}
+import { useVoiceChatStore } from "../store/voiceChat.store";
 
 export function useSpeechRecognition(onFinalTranscript: (text: string) => void) {
     const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
