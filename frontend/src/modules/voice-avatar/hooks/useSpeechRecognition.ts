@@ -28,9 +28,11 @@ declare global {
     }
 }
 
-export function useSpeechRecognition() {
+export function useSpeechRecognition(onFinalTranscript: (text: string) => void) {
     const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
     const isActiveRef = useRef(false);
+    const onFinalRef = useRef(onFinalTranscript);
+    onFinalRef.current = onFinalTranscript;
 
     const {
         isMuted,
@@ -38,7 +40,6 @@ export function useSpeechRecognition() {
         isListening,
         setIsListening,
         setCurrentTranscript,
-        addUserMessage,
     } = useVoiceChatStore();
 
     const stopRecognition = useCallback(() => {
@@ -96,7 +97,7 @@ export function useSpeechRecognition() {
             }
 
             if (finalTranscript) {
-                addUserMessage(finalTranscript.trim());
+                onFinalRef.current(finalTranscript.trim());
                 setCurrentTranscript("");
             }
         };
@@ -130,7 +131,7 @@ export function useSpeechRecognition() {
         } catch {
             console.error("Failed to start speech recognition");
         }
-    }, [setIsListening, setCurrentTranscript, addUserMessage]);
+    }, [setIsListening, setCurrentTranscript]);
 
     // Start/stop based on call state and mute
     useEffect(() => {

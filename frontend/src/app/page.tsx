@@ -4,11 +4,15 @@ import { cn } from "@/modules/ui/utils";
 import { VoiceAvatar } from "@/modules/voice-avatar/components/Avatar";
 import { ChatDisplay } from "@/modules/voice-avatar/components/ChatDisplay";
 import { CallControls } from "@/modules/voice-avatar/components/Controls";
-import { useSpeechRecognition } from "@/modules/voice-avatar/hooks";
+import {
+  useAudioPlayback,
+  useSpeechRecognition,
+} from "@/modules/voice-avatar/hooks";
+import { voiceChatAvatarProvider } from "@/modules/voice-avatar/services/api";
 import { useVoiceChatStore } from "@/modules/voice-avatar/store";
 import { formatDuration } from "@/modules/voice-avatar/utils/format";
 import { AudioWaveform, Phone, User } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 const ASSISTANT_NAME = "Maya";
 
@@ -22,17 +26,85 @@ export default function VoiceAvatarPage() {
     showChat,
     currentTranscript,
     callDuration,
+    addMessage,
+    removeMessage,
     toggleMute,
-    startCall,
-    endCall,
+    setIsCallActive,
+    setIsSpeaking,
     toggleChat,
     incrementDuration,
   } = useVoiceChatStore();
 
-  useSpeechRecognition();
-
-  // Call duration timer
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const { play: handlePlay, stop: handleStop } = useAudioPlayback({
+    handlePlay: () => setIsSpeaking(true),
+    handleEnd: () => setIsSpeaking(false),
+  });
+
+  // Handle final speech transcript → add user message, call API, play response
+  const handleFinalTranscript = useCallback(
+    (text: string) => {
+      // Add user message
+      addMessage({
+        id: `user-${Date.now()}`,
+        text,
+        sender: "user",
+        timestamp: new Date(),
+      });
+
+      // Show typing indicator
+      const typingId = `typing-${Date.now()}`;
+      addMessage({
+        id: typingId,
+        text: "",
+        sender: "caller",
+        timestamp: new Date(),
+        isTyping: true,
+      });
+
+      // Cancel previous in-flight request
+      abortRef.current?.abort();
+      abortRef.current = new AbortController();
+
+      voiceChatAvatarProvider
+        .sendMessage(text, { signal: abortRef.current.signal })
+        .then(({ text: responseText, audio }) => {
+          removeMessage(typingId);
+          addMessage({
+            id: `caller-${Date.now()}`,
+            text: responseText,
+            sender: "caller",
+            timestamp: new Date(),
+          });
+
+          if (audio.size > 0) {
+            handlePlay(audio);
+          }
+        })
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          console.error("Chat API error:", err);
+          removeMessage(typingId);
+        });
+    },
+    [addMessage, removeMessage, handlePlay],
+  );
+
+  useSpeechRecognition(handleFinalTranscript);
+
+  const handleStartCall = useCallback(() => {
+    voiceChatAvatarProvider.reset().catch(() => {});
+    setIsCallActive(true);
+  }, [setIsCallActive]);
+
+  const handleEndCall = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    handleStop();
+    setIsCallActive(false);
+  }, [setIsCallActive, handleStop]);
 
   useEffect(() => {
     if (isCallActive) {
@@ -65,8 +137,8 @@ export default function VoiceAvatarPage() {
 
         <button
           type="button"
-          onClick={startCall}
-          className="flex items-center gap-3 px-8 py-4 rounded-full bg-avatar-color text-black font-semibold text-lg transition-all hover:scale-105 hover:shadow-lg hover:shadow-avatar-color/25 active:scale-95"
+          onClick={handleStartCall}
+          className=" cursor-pointer flex items-center gap-3 px-8 py-4 rounded-full bg-avatar-color text-black font-semibold text-lg transition-all hover:scale-105 hover:shadow-lg hover:shadow-avatar-color/25 active:scale-95"
         >
           <Phone className="w-5 h-5" />
           Start Call
@@ -108,7 +180,7 @@ export default function VoiceAvatarPage() {
         <button
           type="button"
           onClick={toggleChat}
-          className="mt-8 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-medium transition-all hover:bg-secondary/80 lg:hidden"
+          className="cursor-pointer mt-8 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-medium transition-all hover:bg-secondary/80 lg:hidden"
         >
           {showChat ? "Hide Chat" : "Show Chat"}
         </button>
@@ -119,7 +191,7 @@ export default function VoiceAvatarPage() {
             isMuted={isMuted}
             isListening={isListening}
             onMute={toggleMute}
-            onEndCall={endCall}
+            onEndCall={handleEndCall}
           />
         </div>
       </div>
