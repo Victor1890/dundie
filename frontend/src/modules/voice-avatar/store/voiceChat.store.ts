@@ -1,8 +1,6 @@
 import { create } from "zustand";
-import type { ChatMessage } from "../types";
 
 interface VoiceChatState {
-    messages: ChatMessage[];
     isMuted: boolean;
     isListening: boolean;
     isSpeaking: boolean;
@@ -11,8 +9,6 @@ interface VoiceChatState {
     currentTranscript: string;
     callDuration: number;
 
-    addMessage: (message: ChatMessage) => void;
-    removeMessage: (id: string) => void;
     setCurrentTranscript: (transcript: string) => void;
     toggleMute: () => void;
     setIsListening: (listening: boolean) => void;
@@ -24,7 +20,6 @@ interface VoiceChatState {
 }
 
 export const useVoiceChatStore = create<VoiceChatState>((set) => ({
-    messages: [],
     isMuted: false,
     isListening: false,
     isSpeaking: false,
@@ -32,16 +27,6 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
     showChat: false,
     currentTranscript: "",
     callDuration: 0,
-
-    addMessage: (message) => {
-        set((state) => ({ messages: [...state.messages, message] }));
-    },
-
-    removeMessage: (id) => {
-        set((state) => ({
-            messages: state.messages.filter((m) => m.id !== id),
-        }));
-    },
 
     setCurrentTranscript: (transcript) => {
         set({ currentTranscript: transcript });
@@ -65,7 +50,6 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
                 isCallActive: true,
                 isListening: true,
                 callDuration: 0,
-                messages: [],
                 currentTranscript: "",
             });
         } else {
@@ -88,7 +72,6 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 
     reset: () => {
         set({
-            messages: [],
             isMuted: false,
             isListening: false,
             isSpeaking: false,

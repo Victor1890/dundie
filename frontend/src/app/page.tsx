@@ -9,6 +9,7 @@ import {
   useSpeechRecognition,
 } from "@/modules/voice-avatar/hooks";
 import { voiceChatAvatarProvider } from "@/modules/voice-avatar/services/api";
+import { useMessageStore } from "@/modules/voice-avatar/store";
 import { useVoiceChatStore } from "@/modules/voice-avatar/store/voiceChat.store";
 import { formatDuration } from "@/modules/voice-avatar/utils/format";
 import { AudioWaveform, Phone, User } from "lucide-react";
@@ -18,7 +19,6 @@ const ASSISTANT_NAME = "Maya";
 
 export default function VoiceAvatarPage() {
   const {
-    messages,
     isMuted,
     isListening,
     isSpeaking,
@@ -26,14 +26,14 @@ export default function VoiceAvatarPage() {
     showChat,
     currentTranscript,
     callDuration,
-    addMessage,
-    removeMessage,
     toggleMute,
     setIsCallActive,
     setIsSpeaking,
     toggleChat,
     incrementDuration,
   } = useVoiceChatStore();
+
+  const { messages, addMessage, removeMessage } = useMessageStore();
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -123,7 +123,7 @@ export default function VoiceAvatarPage() {
     };
   }, [isCallActive, incrementDuration]);
 
-  if (isSupported) {
+  if (!isSupported) {
     return (
       <div className="h-screen flex flex-col items-center justify-center gap-4 p-6">
         <h1 className="text-2xl font-semibold text-foreground">
