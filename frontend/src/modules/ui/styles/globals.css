@@ -128,6 +128,12 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  .layout-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: auto;
+  }
 }
 
 /* Hide scrollbar for lyrics */

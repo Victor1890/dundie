@@ -3,5 +3,9 @@ interface Props {
 }
 
 export function MainLayout({ children }: Readonly<Props>) {
-  return <main className="min-h-screen bg-background">{children}</main>;
+  return (
+    <main className="layout-container min-h-screen bg-background">
+      {children}
+    </main>
+  );
 }
