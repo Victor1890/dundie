@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { MainLayout } from "@/modules/ui/components/layout/main";
 import "@/modules/ui/styles/globals.css";
 import { cn } from "@/modules/ui/utils";
+import { RootProviders } from "./root-providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,8 +37,10 @@ export default function RootLayout({
       )}
       suppressHydrationWarning
     >
-      <body className="min-h-full">
-        <MainLayout>{children}</MainLayout>
+      <body className="h-screen flex flex-col overflow-hidden">
+        <RootProviders>
+          <MainLayout>{children}</MainLayout>
+        </RootProviders>
       </body>
     </html>
   );

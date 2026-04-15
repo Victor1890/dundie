@@ -127,19 +127,6 @@ export function VoiceAvatarPage() {
   return (
     <div className="h-screen flex flex-col lg:flex-row">
       <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 relative">
-        <header>
-          <div className="absolute top-6 left-6 flex items-center gap-2 text-primary">
-            <AudioWaveform className="w-5 h-5" />
-            <span className="text-sm font-medium">Research Preview</span>
-          </div>
-
-          <div className="absolute top-6 right-6">
-            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-              <User className="w-4 h-4 text-muted-foreground" />
-            </div>
-          </div>
-        </header>
-
         {/* Caller Info */}
         <div className="text-center mb-8">
           <h1 className="text-2xl md:text-3xl font-semibold text-foreground">
