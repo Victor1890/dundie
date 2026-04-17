@@ -9,6 +9,41 @@ hf_token = os.getenv("HF_TOKEN")
 if hf_token:
     login(token=hf_token)
 
+
+def download_llama_model(base_dir="../models"):
+    """
+    Download the full Llama-3.2-1B model required by CSM.
+    """
+    base_path = Path(base_dir)
+    llama_path = base_path / "Llama-3.2-1B"
+    llama_path.mkdir(parents=True, exist_ok=True)
+
+    print("\n[2/3] Downloading Llama-3.2-1B model...")
+    print("Size: ~2GB | Requires accepted license on Hugging Face")
+
+    # A quick completeness check for a prior successful download.
+    required_files = ["config.json", "tokenizer.json"]
+    has_required_files = all((llama_path / f).exists() for f in required_files)
+    has_model_weights = any(llama_path.glob("*.safetensors"))
+    if has_required_files and has_model_weights:
+        print(f"✓ Llama-3.2-1B already exists at: {llama_path}")
+        return llama_path
+
+    try:
+        snapshot_download(
+            repo_id="meta-llama/Llama-3.2-1B",
+            local_dir=str(llama_path),
+            local_dir_use_symlinks=False,
+            resume_download=True,
+        )
+        print(f"✓ Llama-3.2-1B downloaded to: {llama_path}")
+        return llama_path
+    except Exception as e:
+        print(f"✗ Error downloading Llama-3.2-1B: {e}")
+        print("  Make sure you requested and accepted model access:")
+        print("  https://huggingface.co/meta-llama/Llama-3.2-1B")
+        return None
+
 def download_mimi_model(base_dir="../models"):
     """
     Download the Moshi-compatible Mimi checkpoint expected by generator_offline.py.
@@ -26,7 +61,7 @@ def download_mimi_model(base_dir="../models"):
     source_filename = "tokenizer-e351c8d8-checkpoint125.safetensors"
     target_file = mimi_path / "model.safetensors"
 
-    print("\n[4/4] Downloading Mimi codec...")
+    print("\n[3/3] Downloading Mimi codec...")
     print("Size: ~100MB")
 
     if target_file.exists():
@@ -60,7 +95,7 @@ def download_models(base_dir="../models"):
     base_path.mkdir(parents=True, exist_ok=True)
     
     print("=" * 60)
-    print("CSM Model Downloader (Minimal Setup)")
+    print("CSM Model Downloader")
     print("=" * 60)
     
     # 1. Download CSM-1B (Main speech model)
@@ -82,27 +117,10 @@ def download_models(base_dir="../models"):
         except Exception as e:
             print(f"✗ Error downloading CSM-1B: {e}")
             return False
-    
-    # 2. Download GPT-2 tokenizer (replaces Llama!)
-    # print("\n[2/3] Downloading GPT-2 tokenizer...")
-    # print("Size: ~1MB (very small!)")
-    
-    # gpt2_path = base_path / "gpt2"
-    # if gpt2_path.exists():
-    #     print(f"✓ GPT-2 tokenizer already exists at: {gpt2_path}")
-    # else:
-    #     try:
-    #         # Download GPT-2 tokenizer files
-    #         snapshot_download(
-    #             repo_id="gpt2",  # Changed from "huggingface/gpt2"
-    #             local_dir=str(gpt2_path),
-    #             local_dir_use_symlinks=False,
-    #             resume_download=True,
-    #         )
-    #         print(f"✓ GPT-2 tokenizer downloaded to: {gpt2_path}")
-    #     except Exception as e:
-    #         print(f"✗ Error downloading GPT-2: {e}")
-    #         print("  GPT-2 will auto-download on first use (~1MB)")
+
+    llama_path = download_llama_model(base_dir)
+    if llama_path is None:
+        return False
     
     mimi_file = download_mimi_model(base_dir)
     if mimi_file is None:
@@ -114,7 +132,7 @@ def download_models(base_dir="../models"):
     print(f"\nModels saved to: {base_path.absolute()}")
     print("\nWhat was downloaded:")
     print(f"  ✓ CSM-1B: {csm_path}")
-    # print(f"  ✓ GPT-2 tokenizer: {gpt2_path}")
+    print(f"  ✓ Llama-3.2-1B: {llama_path}")
     print(f"  ✓ Mimi codec: {mimi_file}")
     print("\nNext steps:")
     print("  1. Run: python backend/test_generator.py")
@@ -136,7 +154,7 @@ def check_disk_space(base_dir="../models"):
     print(f"\nDisk space check:")
     print(f"  Free space: {free_gb} GB")
     
-    required_gb = 3  # ~2GB for CSM + buffers
+    required_gb = 10
     
     if free_gb < required_gb:
         print(f"  ✗ Warning: Less than {required_gb}GB free")
@@ -150,14 +168,14 @@ def check_disk_space(base_dir="../models"):
 def main():
     """Main download function"""
     print("=" * 60)
-    print("CSM Minimal Model Downloader")
+    print("CSM Model Downloader")
     print("=" * 60)
     print("\nThis will download:")
     print("  - CSM-1B speech model (~2GB)")
-    print("  - GPT-2 tokenizer (~1MB)")
-    print("  - Voice prompts (~1MB)")
-    print("\nTotal: ~2.1GB (much smaller than with Llama!)")
-    print("\nNote: Mimi codec (~100MB) downloads automatically on first run")
+    print("  - Llama-3.2-1B model (~2GB)")
+    print("  - Mimi codec (~100MB)")
+    print("\nTotal: ~4.1GB")
+    print("\nNote: Llama access is gated; accept the license on Hugging Face first")
     
     # Check disk space
     if not check_disk_space():

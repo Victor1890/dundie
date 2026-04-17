@@ -20,14 +20,14 @@
 - [x] Download and install LM Studio
   - [x] Download from https://lmstudio.ai/
   - [x] Install on your machine
-- [ ] Download LLM model via LM Studio
+- [x] Download LLM model via LM Studio
   - [ ] Option 1: Phi-3-mini-4k-instruct (Q4_K_M) - Recommended
-  - [ ] Option 2: Llama-3.2-3B (Q4_K_M)
-  - [ ] Note the download path
-- [ ] Test model loading in LM Studio
-  - [ ] Load model in LM Studio interface
-  - [ ] Send test message: "Hello, help me practice English"
-  - [ ] Verify response quality
+  - [x] Option 2: Llama-3.2-3B (Q4_K_M)
+  - [x] Note the download path
+- [x] Test model loading in LM Studio
+  - [x] Load model in LM Studio interface
+  - [x] Send test message: "Hello, help me practice English"
+  - [x] Verify response quality
 - [ ] Setup llama-cpp-python
   - [ ] Install: pip install llama-cpp-python
   - [ ] Find model path (usually ~/.cache/lm-studio/models/...)
@@ -59,19 +59,19 @@
 ---
 
 #### Option B: CSM (Best Quality - More Complex)
-- [ ] Request HuggingFace access
-  - [ ] Create account: https://huggingface.co/join
-  - [ ] Request access: https://huggingface.co/meta-llama/Llama-3.2-1B
-  - [ ] Request access: https://huggingface.co/sesame/csm-1b
-  - [ ] Wait for approval (1-2 hours)
-- [ ] Get HuggingFace token
-  - [ ] Go to: https://huggingface.co/settings/tokens
-  - [ ] Create "Read" token
-  - [ ] Save token securely
-- [ ] Setup Python 3.11 environment (if not done)
-  - [ ] python3.11 -m venv .venv
-  - [ ] Activate venv
-  - [ ] Upgrade pip
+- [x] Request HuggingFace access
+  - [x] Create account: https://huggingface.co/join
+  - [x] Request access: https://huggingface.co/meta-llama/Llama-3.2-1B
+  - [x] Request access: https://huggingface.co/sesame/csm-1b
+  - [x] Wait for approval (1-2 hours)
+- [x] Get HuggingFace token
+  - [x] Go to: https://huggingface.co/settings/tokens
+  - [x] Create "Read" token
+  - [x] Save token securely
+- [x] Setup Python 3.11 environment (if not done)
+  - [x] python3.11 -m venv .venv
+  - [x] Activate venv
+  - [x] Upgrade pip
 - [ ] Install PyTorch with CUDA
   - [ ] pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
   - [ ] Verify CUDA: python -c "import torch; print(torch.cuda.is_available())"
