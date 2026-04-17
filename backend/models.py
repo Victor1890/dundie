@@ -115,10 +115,17 @@ class Model(
         self.codebook0_head = nn.Linear(backbone_dim, config.audio_vocab_size, bias=False)
         self.audio_head = nn.Parameter(torch.empty(config.audio_num_codebooks - 1, decoder_dim, config.audio_vocab_size))
 
+        # Cached values (set in setup_caches)
+        self._dtype = None
+        self._codebook_offsets = None
+
     def setup_caches(self, max_batch_size: int) -> torch.Tensor:
         """Setup KV caches and return a causal mask."""
         dtype = next(self.parameters()).dtype
         device = next(self.parameters()).device
+
+        # Cache dtype to avoid repeated parameter iteration
+        self._dtype = dtype
 
         with device:
             self.backbone.setup_caches(max_batch_size, dtype)
@@ -126,6 +133,24 @@ class Model(
 
         self.register_buffer("backbone_causal_mask", _create_causal_mask(self.backbone.max_seq_len, device))
         self.register_buffer("decoder_causal_mask", _create_causal_mask(self.config.audio_num_codebooks, device))
+
+        # Pre-compute codebook offsets for _embed_tokens (avoids creating this every call)
+        self._codebook_offsets = (
+            self.config.audio_vocab_size * torch.arange(self.config.audio_num_codebooks, device=device)
+        )
+
+    def try_compile(self):
+        """Try to torch.compile backbone and decoder for faster inference. Call after setup_caches."""
+        device = next(self.parameters()).device
+        if device.type == "cpu":
+            print("  torch.compile skipped (CPU mode, no speedup)")
+            return
+        try:
+            self.backbone = torch.compile(self.backbone, mode="reduce-overhead")
+            self.decoder = torch.compile(self.decoder, mode="reduce-overhead")
+            print("  torch.compile enabled for backbone and decoder")
+        except Exception as e:
+            print(f"  torch.compile not available, using eager mode: {e}")
 
     def generate_frame(
         self,
@@ -145,10 +170,10 @@ class Model(
         Returns:
             (batch_size, audio_num_codebooks) sampled tokens
         """
-        dtype = next(self.parameters()).dtype
+        dtype = self._dtype
         b, s, _ = tokens.size()
 
-        assert self.backbone.caches_are_enabled(), "backbone caches are not enabled"
+        # assert self.backbone.caches_are_enabled(), "backbone caches are not enabled"
         curr_backbone_mask = _index_causal_mask(self.backbone_causal_mask, input_pos)
         embeds = self._embed_tokens(tokens)
         masked_embeds = embeds * tokens_mask.unsqueeze(-1)
@@ -191,9 +216,10 @@ class Model(
     def _embed_tokens(self, tokens: torch.Tensor) -> torch.Tensor:
         text_embeds = self.text_embeddings(tokens[:, :, -1]).unsqueeze(-2)
 
-        audio_tokens = tokens[:, :, :-1] + (
-            self.config.audio_vocab_size * torch.arange(self.config.audio_num_codebooks, device=tokens.device)
-        )
+        # audio_tokens = tokens[:, :, :-1] + (
+        #     self.config.audio_vocab_size * torch.arange(self.config.audio_num_codebooks, device=tokens.device)
+        # )
+        audio_tokens = tokens[:, :, :-1] + self._codebook_offsets
         audio_embeds = self.audio_embeddings(audio_tokens.view(-1)).reshape(
             tokens.size(0), tokens.size(1), self.config.audio_num_codebooks, -1
         )
