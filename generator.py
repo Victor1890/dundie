@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import Path
 from typing import List, Tuple
 
 import torch
@@ -19,12 +20,22 @@ class Segment:
     audio: torch.Tensor
 
 
-def load_llama3_tokenizer():
+def _resolve_models_dir(models_dir: str | Path | None = None) -> Path:
+    if models_dir is not None:
+        return Path(models_dir).expanduser().resolve()
+    return (Path(__file__).resolve().parent / "models").resolve()
+
+
+def load_llama3_tokenizer(models_dir: str | Path | None = None):
     """
     https://github.com/huggingface/transformers/issues/22794#issuecomment-2092623992
     """
-    tokenizer_name = "meta-llama/Llama-3.2-1B"
-    tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    local_llama_dir = models_dir / "Llama-3.2-1B"
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        local_llama_dir,
+        local_files_only=True,
+    )
     bos = tokenizer.bos_token
     eos = tokenizer.eos_token
     tokenizer._tokenizer.post_processor = TemplateProcessing(
@@ -39,16 +50,25 @@ def load_llama3_tokenizer():
 class Generator:
     def __init__(
         self,
-        model: Model,
+        models_dir: str | Path,
+        device: str = "cuda",
     ):
-        self._model = model
+        
+        local_csm_dir = models_dir / "csm-1b"
+
+
+        self._model = Model.from_pretrained(local_csm_dir, local_files_only=True)
+        self._model.to(device=device, dtype=torch.bfloat16)
+
         self._model.setup_caches(1)
+        
+        self._text_tokenizer = load_llama3_tokenizer(models_dir=models_dir)
 
-        self._text_tokenizer = load_llama3_tokenizer()
-
-        device = next(model.parameters()).device
-        mimi_weight = hf_hub_download(loaders.DEFAULT_REPO, loaders.MIMI_NAME)
-        mimi = loaders.get_mimi(mimi_weight, device=device)
+        device = next(self._model.parameters()).device
+        local_mimi_weight = models_dir / "mimi" / "model.safetensors"
+        
+        
+        mimi = loaders.get_mimi(filename=str(local_mimi_weight), device=device)
         mimi.set_num_codebooks(32)
         self._audio_tokenizer = mimi
 
@@ -168,9 +188,8 @@ class Generator:
         return audio
 
 
-def load_csm_1b(device: str = "cuda") -> Generator:
-    model = Model.from_pretrained("sesame/csm-1b")
-    model.to(device=device, dtype=torch.bfloat16)
-
-    generator = Generator(model)
+def load_csm_1b(device: str = "cuda", models_dir: str | Path | None = None) -> Generator:
+    models_dir = _resolve_models_dir(models_dir)
+    
+    generator = Generator(models_dir=models_dir, device=device)
     return generator
