@@ -6,7 +6,6 @@ import { useAudioPlayback, useSpeechRecognition } from "../hooks";
 import { voiceChatAvatarProvider } from "../services/api";
 import { ASSISTANT_NAME } from "../constant";
 import { VoiceAvatar } from "../components/Avatar";
-import { AudioWaveform, Phone, User } from "lucide-react";
 import { formatDuration } from "../utils/format";
 import { CallControls } from "../components/Controls";
 import { cn } from "@/modules/ui/utils";
@@ -89,7 +88,12 @@ export function VoiceAvatarPage() {
     [addMessage, removeMessage, handlePlay],
   );
 
-  const { isSupported } = useSpeechRecognition(handleFinalTranscript);
+  const { isSupported } = useSpeechRecognition(handleFinalTranscript, {
+    minWordCount: 1,
+    confidenceThreshold: 0.4,
+    silenceDebounceMs: 450,
+    onError: (code) => console.log("Error Code: ", code),
+  });
 
   const handleStartCall = useCallback(() => {
     voiceChatAvatarProvider.reset().catch(() => {});
