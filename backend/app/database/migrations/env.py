@@ -4,22 +4,20 @@ from datetime import datetime, timezone
 from logging.config import fileConfig
 
 from alembic import context
-from app.core.config import settings
-from app.db.models.base_models import BaseModel
-from app.db.utils import import_all_models
 from sqlalchemy import create_engine, pool
 
-# Configuración de Alembic
+from app.core.setting import settings
+from app.database.models.base_models import BaseModel
+from app.database.utils import import_all_models
+
 config = context.config
 
 # Logging
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# 📌 IMPORTA TU CONFIG Y MODELOS
 import_all_models()
 
-# 👉 Esto le dice a Alembic dónde están los modelos
 target_metadata = BaseModel.metadata
 
 

@@ -1,4 +1,3 @@
-import importlib
 import pkgutil
 
 # def import_all_models():
@@ -13,7 +12,7 @@ import pkgutil
 #         importlib.import_module(module_name)
 
 
-def import_all_models(package_name: str = "app.db.models"):
+def import_all_models(package_name: str = "app.database.models"):
     """
     Importa todos los módulos dentro de package_name para asegurar que
     todas las relaciones SQLAlchemy estén resueltas.
