@@ -176,14 +176,14 @@ export function useWebRTCStream(
       // 8. Create SDP offer and send it
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+
       signaling.send({
         type: "webrtc.offer",
         sdp: offer.sdp!,
         sessionId: sessionId.current,
       });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "unknown";
+      const message = err instanceof Error ? err.message : "unknown";
       console.error("[useWebRTCStream] startStream error:", err);
       onErrorRef.current?.(message);
     }

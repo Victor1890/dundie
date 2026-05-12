@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 
 from app.modules.health.routes import router as health_router
+from app.modules.ws.routes import router as ws_router
 
 routers = [
     health_router,
+    ws_router,
 ]
 
 
