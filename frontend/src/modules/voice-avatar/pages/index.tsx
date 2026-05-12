@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useMessageStore, useVoiceChatStore } from "../store";
-import { useAudioPlayback, useSpeechRecognition } from "../hooks";
+import { useAudioPlayback } from "../hooks";
+import { useWebRTCStream } from "../hooks/useWebRTCStream";
 import { voiceChatAvatarProvider } from "../services/api";
 import { ASSISTANT_NAME } from "../constant";
 import { VoiceAvatar } from "../components/Avatar";
@@ -42,57 +43,55 @@ export function VoiceAvatarPage() {
   // Handle final speech transcript → add user message, call API, play response
   const handleFinalTranscript = useCallback(
     (text: string) => {
+      console.log("handleFinalTranscript", text);
       // Add user message
-      addMessage({
-        id: `user-${Date.now()}`,
-        text,
-        sender: "user",
-        timestamp: new Date(),
-      });
+      // addMessage({
+      //   id: `user-${Date.now()}`,
+      //   text,
+      //   sender: "user",
+      //   timestamp: new Date(),
+      // });
 
-      // Show typing indicator
-      const typingId = `typing-${Date.now()}`;
-      addMessage({
-        id: typingId,
-        text: "",
-        sender: "caller",
-        timestamp: new Date(),
-        isTyping: true,
-      });
+      // // Show typing indicator
+      // const typingId = `typing-${Date.now()}`;
+      // addMessage({
+      //   id: typingId,
+      //   text: "",
+      //   sender: "caller",
+      //   timestamp: new Date(),
+      //   isTyping: true,
+      // });
 
-      // Cancel previous in-flight request
-      abortRef.current?.abort();
-      abortRef.current = new AbortController();
+      // // Cancel previous in-flight request
+      // abortRef.current?.abort();
+      // abortRef.current = new AbortController();
 
-      voiceChatAvatarProvider
-        .sendMessage(text, { signal: abortRef.current.signal })
-        .then(({ text: responseText, audio }) => {
-          removeMessage(typingId);
-          addMessage({
-            id: `caller-${Date.now()}`,
-            text: responseText,
-            sender: "caller",
-            timestamp: new Date(),
-          });
+      // voiceChatAvatarProvider
+      //   .sendMessage(text, { signal: abortRef.current.signal })
+      //   .then(({ text: responseText, audio }) => {
+      //     removeMessage(typingId);
+      //     addMessage({
+      //       id: `caller-${Date.now()}`,
+      //       text: responseText,
+      //       sender: "caller",
+      //       timestamp: new Date(),
+      //     });
 
-          if (audio.size > 0) {
-            handlePlay(audio);
-          }
-        })
-        .catch((err) => {
-          if (err instanceof DOMException && err.name === "AbortError") return;
-          console.error("Chat API error:", err);
-          removeMessage(typingId);
-        });
+      //     if (audio.size > 0) {
+      //       handlePlay(audio);
+      //     }
+      //   })
+      //   .catch((err) => {
+      //     if (err instanceof DOMException && err.name === "AbortError") return;
+      //     console.error("Chat API error:", err);
+      //     removeMessage(typingId);
+      //   });
     },
     [addMessage, removeMessage, handlePlay],
   );
 
-  const { isSupported } = useSpeechRecognition(handleFinalTranscript, {
-    minWordCount: 1,
-    confidenceThreshold: 0.4,
-    silenceDebounceMs: 450,
-    onError: (code) => console.log("Error Code: ", code),
+  const { isSupported } = useWebRTCStream(handleFinalTranscript, {
+    onError: (code) => console.log("WebRTC Error:", code),
   });
 
   const handleStartCall = useCallback(() => {
