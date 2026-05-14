@@ -1,44 +1,28 @@
 import asyncio
+import os
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc.contrib.media import MediaRecorder
 
 router = APIRouter(prefix="/ws", tags=["signaling"])
+pcs = {}
+recorders = {}
 
-def build_mirror_answer(offer_sdp: str):
-    # Mimics the Node.js SDP mirror logic
-    lines = offer_sdp.splitlines()
-    new_lines = []
-    for line in lines:
-        if line.startswith("o="):
-            new_lines.append("o=mock 2 2 IN IP4 127.0.0.1")
-        elif "a=sendrecv" in line:
-            new_lines.append(line.replace("a=sendrecv", "a=recvonly"))
-        elif "a=sendonly" in line:
-            new_lines.append(line.replace("a=sendonly", "a=recvonly"))
-        else:
-            new_lines.append(line)
-    return "\r\n".join(new_lines)
-
-async def fire_transcripts(websocket: WebSocket, session_id: str):
-    partials = ["Hola", "Hola cómo", "Hola cómo estás"]
-    for i, text in enumerate(partials):
-        await asyncio.sleep(0.6)
-        await websocket.send_json({
-            "type": "transcript.partial",
-            "text": text,
-            "seq": i,
-            "sessionId": session_id
-        })
+async def process_completed_audio(file_path: str):
+    """Callback function triggered when the recorder is 100% finished"""
+    print(f"[Recorder] File is fully saved and closed at: {file_path}")
     
-    await asyncio.sleep(0.6)
-    await websocket.send_json({
-        "type": "transcript.final",
-        "text": "Hola cómo estás",
-        "sessionId": session_id
-    })
+    if os.path.exists(file_path):
+        file_size = os.path.getsize(file_path)
+        print(f"[Recorder] Processing complete WAV file. Size: {file_size} bytes")
+        # TODO: Trigger Whisper ASR or move file to external storage here
 
 @router.websocket("/webrtc-signaling")
 async def signaling_endpoint(websocket: WebSocket):
     await websocket.accept()
+    session_id = None
+    file_path = None
+
     try:
         while True:
             data = await websocket.receive_json()
@@ -46,18 +30,57 @@ async def signaling_endpoint(websocket: WebSocket):
             session_id = data.get("sessionId")
 
             if msg_type == "webrtc.offer":
-                answer_sdp = build_mirror_answer(data.get("sdp", ""))
+                pc = RTCPeerConnection()
+                pcs[session_id] = pc
+                
+                # Define file path
+                # pwd equivalent to python's os.getcwd() which is the root of the project where main.py is located
+                cwd = os.getcwd()
+                storage_dir = f"{cwd}/storage"
+                os.makedirs(storage_dir, exist_ok=True)  # Ensure storage directory exists
+                file_path = f"{storage_dir}/{session_id}.wav"
+                recorder = MediaRecorder(file_path)
+                recorders[session_id] = recorder
+
+                @pc.on("track")
+                def on_track(track):
+                    if track.kind == "audio":
+                        recorder.addTrack(track)
+                        asyncio.create_task(recorder.start())
+
+                offer = RTCSessionDescription(sdp=data["sdp"], type="offer")
+                await pc.setRemoteDescription(offer)
+                answer = await pc.createAnswer()
+                await pc.setLocalDescription(answer)
+
                 await websocket.send_json({
                     "type": "webrtc.answer",
-                    "sdp": answer_sdp,
+                    "sdp": pc.localDescription.sdp,
                     "sessionId": session_id
                 })
-                # Trigger the fake transcription sequence
-                asyncio.create_task(fire_transcripts(websocket, session_id))
 
-            elif msg_type == "webrtc.ice":
-                # Mock ICE acknowledgment
-                pass
+            elif msg_type == "control" and data.get("action") == "stop":
+                # Explicit close signal from client instead of connection drop
+                break
 
     except WebSocketDisconnect:
-        print("Client disconnected from signaling")
+        print(f"[Signaling] Client disconnected via WebSocket closure for session {session_id}")
+        
+    finally:
+        # ---------------------------------------------------------------------
+        # CLEANUP: This block runs when the client leaves or explicit stop hits
+        # ---------------------------------------------------------------------
+        if session_id:
+            # 1. Stop recorder (Flushes buffers to disk and writes final headers)
+            if session_id in recorders:
+                print(f"[Recorder] Stopping recording for session {session_id}...")
+                await recorders[session_id].stop() 
+                del recorders[session_id]
+                
+                # 2. At this exact line, the recorder is officially FINISHED
+                asyncio.create_task(process_completed_audio(file_path))
+
+            # 3. Clean up the WebRTC PeerConnection
+            if session_id in pcs:
+                await pcs[session_id].close()
+                del pcs[session_id]

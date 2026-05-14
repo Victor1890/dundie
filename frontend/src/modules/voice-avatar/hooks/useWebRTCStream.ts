@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
-  type InboundMessage,
-  type SignalingService,
   createSignalingService,
-} from "../services/signaling";
+  type SignalingService,
+} from "@/modules/voice-avatar/libs/signaling";
+import { type InboundMessage } from "@/modules/voice-avatar/libs/signaling/interface";
+
 import { useVoiceChatStore } from "../store/voiceChat.store";
 
 // ---------------------------------------------------------------------------
@@ -61,6 +62,7 @@ export function useWebRTCStream(
     switch (msg.type) {
       case "webrtc.answer":
         if (pc) {
+          console.log("[useWebRTCStream] handleInbound:", msg, pc);
           pc.setRemoteDescription({ type: "answer", sdp: msg.sdp }).catch(
             (err: unknown) => {
               console.error(
