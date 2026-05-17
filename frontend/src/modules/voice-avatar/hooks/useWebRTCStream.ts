@@ -9,6 +9,7 @@ import {
 import { type InboundMessage } from "@/modules/voice-avatar/libs/signaling/interface";
 
 import { useVoiceChatStore } from "../store/voiceChat.store";
+import { voiceChatAvatarProvider } from "../services/api";
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -133,58 +134,74 @@ export function useWebRTCStream(
             "stun:stun.l.google.com:19302",
         },
       ];
-      const turnUrl = process.env.NEXT_PUBLIC_TURN_SERVER;
-      const turnUsername = process.env.NEXT_PUBLIC_TURN_USERNAME;
-      const turnCredential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
-      if (turnUrl) {
-        iceServers.push({
-          urls: turnUrl,
-          username: turnUsername,
-          credential: turnCredential,
-        });
-      }
+      // const turnUrl = process.env.NEXT_PUBLIC_TURN_SERVER;
+      // const turnUsername = process.env.NEXT_PUBLIC_TURN_USERNAME;
+      // const turnCredential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
+      // if (turnUrl) {
+      //   iceServers.push({
+      //     urls: turnUrl,
+      //     username: turnUsername,
+      //     credential: turnCredential,
+      //   });
+      // }
 
       // 3. Create RTCPeerConnection
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
 
       // 4. Add audio track
-      pc.addTrack(stream.getAudioTracks()[0], stream);
+      // pc.addTrack(stream.getAudioTracks()[0], stream);
+      for (const track of stream.getTracks()) {
+        pc.addTrack(track, stream);
+      }
 
       // 5. Forward local ICE candidates to the server
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          signalingRef.current?.send({
-            type: "webrtc.ice",
-            candidate: e.candidate.toJSON(),
-            sessionId: sessionId.current,
-          });
-        }
-      };
+      // pc.onicecandidate = (e) => {
+      //   if (e.candidate) {
+      //     signalingRef.current?.send({
+      //       type: "webrtc.ice",
+      //       candidate: e.candidate.toJSON(),
+      //       sessionId: sessionId.current,
+      //     });
+      //   }
+      // };
 
       // 6. Track connection state
-      pc.onconnectionstatechange = () => {
-        const connected = pc.connectionState === "connected";
-        setIsConnected(connected);
-        setIsListening(connected);
-      };
+      // pc.onconnectionstatechange = () => {
+      //   const connected = pc.connectionState === "connected";
+      //   setIsConnected(connected);
+      //   setIsListening(connected);
+      // };
 
       // 7. Create and connect signaling service
-      const signaling = createSignalingService((msg) =>
-        handleInboundRef.current(msg),
-      );
-      signalingRef.current = signaling;
-      signaling.connect();
+      // const signaling = createSignalingService((msg) =>
+      //   handleInboundRef.current(msg),
+      // );
+      // signalingRef.current = signaling;
+      // signaling.connect();
 
       // 8. Create SDP offer and send it
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      signaling.send({
-        type: "webrtc.offer",
-        sdp: offer.sdp!,
-        sessionId: sessionId.current,
+      const { sdp, type } = await voiceChatAvatarProvider.createOfferConnection(
+        {
+          type: offer.type,
+          sdp: offer.sdp!,
+        },
+      );
+
+      await pc.setRemoteDescription({
+        type,
+        sdp,
       });
+
+      // signaling.send({
+      //   type: "webrtc.offer",
+      //   sdp: offer.sdp!,
+      //   sessionId: sessionId.current,
+      // });
+      fetch("");
     } catch (err) {
       const message = err instanceof Error ? err.message : "unknown";
       console.error("[useWebRTCStream] startStream error:", err);

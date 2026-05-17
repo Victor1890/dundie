@@ -1,9 +1,10 @@
 import asyncio
 import os
-
+import uuid
 from aiortc import RTCPeerConnection, RTCSessionDescription, MediaStreamTrack
 from aiortc.contrib.media import MediaRecorder
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, APIRouter, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 import numpy as np
 
@@ -21,10 +22,19 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-@app.get("/")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+router = APIRouter(prefix="/api")
+
+@router.get("/")
 async def root():
     return {"message": "Hello World"}
-
 
 
 class AudioTranscriptionTrack(MediaStreamTrack):
@@ -78,6 +88,69 @@ class AudioTranscriptionTrack(MediaStreamTrack):
         except Exception as e:
             print(f"Transcription error: {e}")
 
+@router.post("/offer")
+async def offer(payload: dict):
+    
+    if "sdp" not in payload or "type" not in payload:
+        raise HTTPException(status_code=400, detail="Invalid payload format: 'sdp' and 'type' fields are required.")
+    
+    pc = RTCPeerConnection()
+    cwd = os.getcwd()
+    storage_dir = f"{cwd}/storage"
+    os.makedirs(storage_dir, exist_ok=True)  # Ensure storage directory exists
+    file_path = f"{storage_dir}/{uuid.uuid4()}.wav"
+    recorder = MediaRecorder(file_path)
+    
+    # 3. Setup Connection Lifecycle Hooks
+    @pc.on("connectionstatechange")
+    async def on_connectionstatechange():
+        print(f"[WebRTC] Connection state is {pc.connectionState}")
+        if pc.connectionState in ["failed", "closed"]:
+            await cleanup_session(pc, recorder)
+
+    @pc.on("track")
+    def on_track(track):
+        print(f"[WebRTC] Track {track.kind} received from client")
+        if track.kind == "audio":
+            print("Audio track received! Starting transcriber...")
+            # transcriber_track = AudioTranscriptionTrack(track)
+            recorder.addTrack(track)   # Records client's voice
+
+        @track.on("ended")
+        async def on_ended():
+            print(f"[WebRTC] Track {track.kind} ended")
+            await recorder.stop()
+            
+    # 4. Handle incoming Offer and kick off recording
+    offer = RTCSessionDescription(sdp=payload["sdp"], type=payload["type"])
+    await pc.setRemoteDescription(offer)
+    await recorder.start()
+
+    # 5. Create Answer and Apply Locally
+    answer = await pc.createAnswer()
+    await pc.setLocalDescription(answer)
+
+    # 6. Return standard WebRTC SDP JSON back to the client
+    return {
+        "sdp": pc.localDescription.sdp,
+        "type": pc.localDescription.type
+    }
+
+
+async def cleanup_session(pc: RTCPeerConnection, recorder: MediaRecorder):
+    """Gracefully closes encoders and writes final chunk headers to disk"""
+    try:
+        if recorder:
+            await recorder.stop()
+    except Exception:
+        pass
+    try:
+        await pc.close()
+    except Exception:
+        pass
+    print("[WebRTC] Session cleaned up completely")
+
+
 @app.websocket("/ws/webrtc-signaling")
 async def webhooks(websocket: WebSocket):
     await websocket.accept()
@@ -111,6 +184,7 @@ async def webhooks(websocket: WebSocket):
                     print("Audio track received! Starting transcriber...")
                     transcriber_track = AudioTranscriptionTrack(track)
                     pc.addTrack(transcriber_track)
+                    asyncio.create_task(recorder.start())
             
                 @track.on("ended")
                 async def on_ended(track):
@@ -135,11 +209,11 @@ async def webhooks(websocket: WebSocket):
         print(
             f"[Signaling] Client disconnected via WebSocket closure for session {session_id}"
         )
-    except Exception as e:
+    except Exception:
         pass
         # print(e)
 
-
+app.include_router(router)
 if __name__ == "__main__":
     import uvicorn
 

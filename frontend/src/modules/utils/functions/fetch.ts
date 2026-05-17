@@ -1,12 +1,22 @@
 import { ERROR_CODE_MESSAGES } from "../constants";
 
+export function getAPIBase(): string {
+  const proxy = process.env.NEXT_PUBLIC_PROXY;
+  const frontend = process.env.NEXT_PUBLIC_FRONTEND_URL as string;
+  const backend = process.env.NEXT_PUBLIC_BACKEND_URL as string;
+  const serviceUrl = proxy === "true" ? frontend : backend;
+  const apiUri = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const base = `${serviceUrl.replace(/\/$/, "")}${apiUri}`;
+  return base.trim();
+}
+
 export class BaseFetchProvider {
   private readonly api: string;
   private readonly headers: HeadersInit;
   private readonly config?: RequestInit;
 
   constructor(
-    api: string,
+    api = getAPIBase(),
     headers: HeadersInit = {},
     config: RequestInit = {},
   ) {

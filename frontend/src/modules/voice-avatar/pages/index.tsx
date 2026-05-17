@@ -95,7 +95,7 @@ export function VoiceAvatarPage() {
   });
 
   const handleStartCall = useCallback(() => {
-    voiceChatAvatarProvider.reset().catch(() => {});
+    // voiceChatAvatarProvider.reset().catch(() => {});
     setIsCallActive(true);
   }, [setIsCallActive]);
 

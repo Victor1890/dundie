@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
+import { checkEnvVariables } from "./check-env-variables";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-};
+checkEnvVariables();
+
+const nextConfig: NextConfig = {};
 
 export default nextConfig;
