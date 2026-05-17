@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 import numpy as np
 
-def lifespan(app: FastAPI):
+def lifespan(_app: FastAPI):
     print("Loading Whisper model...")
     global whisper_model
     whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
@@ -37,56 +37,79 @@ async def root():
     return {"message": "Hello World"}
 
 
-class AudioTranscriptionTrack(MediaStreamTrack):
+class EventEmitter:
+    DEFAULT_MAX_LISTENERS = 10
+
+    def __init__(self):
+        self._listeners: dict[str, list] = {}
+        self._max_listeners = self.DEFAULT_MAX_LISTENERS
+
+    def _check_limit(self, event_name: str):
+        if len(self._listeners.get(event_name, [])) >= self._max_listeners:
+            print(f"Warning: More than {self._max_listeners} listeners for '{event_name}'.")
+
+    def on(self, event_name: str, listener):
+        self._listeners.setdefault(event_name, [])
+        self._check_limit(event_name)
+        self._listeners[event_name].append(listener)
+
+    def off(self, event_name: str, listener):
+        if event_name in self._listeners:
+            self._listeners[event_name].remove(listener)
+
+    async def emit(self, event_name: str, *args, **kwargs):
+        for listener in self._listeners.get(event_name, []):
+            result = listener(*args, **kwargs)
+            if asyncio.iscoroutine(result):
+                await result
+
+class AudioTrackAdapter(MediaStreamTrack):
+    """
+    Reason to change: WebRTC audio format or resampling strategy changes.
+    Emits: "audio_chunk" with a float32 numpy array at 16kHz mono.
+    """
     kind = "audio"
 
-    def __init__(self, track):
+    def __init__(self, track: MediaStreamTrack, emitter: EventEmitter):
         super().__init__()
         self.track = track
-        self.audio_buffer = []  # Stores chunks of float32 audio
-        self.sample_rate = 16000  # Whisper expects 16kHz
-        # 16000 samples/sec * 3 seconds = 48000 samples
-        self.chunk_threshold = self.sample_rate * 3 
+        self._emitter = emitter
 
     async def recv(self):
-        # 1. Get the next audio frame from the WebRTC stream
         frame = await self.track.recv()
-        
-        # 2. Convert raw frame data to a numpy array
-        # WebRTC audio is usually 48kHz. Convert to float32 format.
-        audio_array = frame.to_ndarray().astype(np.float32) / 32768.0
-        
-        # If stereo, average the channels to make it mono
-        if len(audio_array.shape) > 1:
-            audio_array = np.mean(audio_array, axis=0)
-
-        # 3. Downsample from 48kHz (standard WebRTC) to 16kHz (Whisper standard)
-        # Simple downsampling by slicing every 3rd sample (48000 / 3 = 16000)
-        audio_16k = audio_array[::3]
-        self.audio_buffer.extend(audio_16k)
-
-        # 4. Process buffer if we have accumulated enough audio (e.g., 3 seconds)
-        if len(self.audio_buffer) >= self.chunk_threshold:
-            # Convert list to a flat numpy array for Whisper
-            audio_data = np.array(self.audio_buffer, dtype=np.float32)
-            self.audio_buffer.clear()  # Clear buffer for next window
-
-            # Run transcription asynchronously in a separate thread to prevent blocking WebRTC
-            asyncio.create_task(self.transcribe_audio(audio_data))
-
+        audio = frame.to_ndarray().astype(np.float32) / 32768.0
+        if audio.ndim > 1:
+            audio = np.mean(audio, axis=0)
+        audio_16k = audio[::3]  # 48kHz → 16kHz
+        await self._emitter.emit("audio_chunk", audio_16k)
         return frame
 
-    async def transcribe_audio(self, audio_data):
+class TranscriptionService:
+    def __init__(self, model: WhisperModel, emitter: EventEmitter, sample_rate: int = 16000, buffer_seconds: int = 3):
+        self._model = model
+        self._emitter = emitter
+        self._buffer: list[np.ndarray] = []
+        self._threshold = sample_rate * buffer_seconds
+
+        emitter.on("audio_chunk", self._on_audio_chunk)
+
+    def _on_audio_chunk(self, audio: np.ndarray):
+        self._buffer.extend(audio)
+        if len(self._buffer) >= self._threshold:
+            audio_data = np.array(self._buffer, dtype=np.float32)
+            self._buffer.clear()
+            asyncio.create_task(self._transcribe(audio_data))
+
+    async def _transcribe(self, audio_data: np.ndarray):
         try:
-            # Run inference
-            segments, _ = whisper_model.transcribe(audio_data, beam_size=5)
-            
-            # Print text results to the console as they complete
+            segments, _ = self._model.transcribe(audio_data, beam_size=5)
             for segment in segments:
-                if segment.text.strip():
-                    print(f"[Transcription]: {segment.text}")
+                text = segment.text.strip()
+                if text:
+                    await self._emitter.emit("transcription", text)
         except Exception as e:
-            print(f"Transcription error: {e}")
+            await self._emitter.emit("transcription_error", str(e))
+
 
 @router.post("/offer")
 async def offer(payload: dict):
@@ -94,43 +117,40 @@ async def offer(payload: dict):
     if "sdp" not in payload or "type" not in payload:
         raise HTTPException(status_code=400, detail="Invalid payload format: 'sdp' and 'type' fields are required.")
     
-    pc = RTCPeerConnection()
-    cwd = os.getcwd()
-    storage_dir = f"{cwd}/storage"
-    os.makedirs(storage_dir, exist_ok=True)  # Ensure storage directory exists
-    file_path = f"{storage_dir}/{uuid.uuid4()}.wav"
-    recorder = MediaRecorder(file_path)
+    emitter = EventEmitter()
+    TranscriptionService(whisper_model, emitter)
     
-    # 3. Setup Connection Lifecycle Hooks
+    # Output behavior lives here — not inside AudioTrackAdapter or TranscriptionService
+    emitter.on("transcription", lambda text: print(f"[Transcription]: {text}"))
+    emitter.on("transcription_error", lambda err: print(f"[Error]: {err}"))
+    
+    pc = RTCPeerConnection()
+    storage_dir = os.path.join(os.getcwd(), "storage")
+    os.makedirs(storage_dir, exist_ok=True)
+    recorder = MediaRecorder(os.path.join(storage_dir, f"{uuid.uuid4()}.wav"))
+    
     @pc.on("connectionstatechange")
     async def on_connectionstatechange():
-        print(f"[WebRTC] Connection state is {pc.connectionState}")
+        print(f"[WebRTC] State: {pc.connectionState}")
         if pc.connectionState in ["failed", "closed"]:
             await cleanup_session(pc, recorder)
 
     @pc.on("track")
     def on_track(track):
-        print(f"[WebRTC] Track {track.kind} received from client")
         if track.kind == "audio":
-            print("Audio track received! Starting transcriber...")
-            # transcriber_track = AudioTranscriptionTrack(track)
-            recorder.addTrack(track)   # Records client's voice
+            recorder.addTrack(AudioTrackAdapter(track, emitter))
 
         @track.on("ended")
         async def on_ended():
-            print(f"[WebRTC] Track {track.kind} ended")
             await recorder.stop()
             
-    # 4. Handle incoming Offer and kick off recording
     offer = RTCSessionDescription(sdp=payload["sdp"], type=payload["type"])
     await pc.setRemoteDescription(offer)
     await recorder.start()
 
-    # 5. Create Answer and Apply Locally
     answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
 
-    # 6. Return standard WebRTC SDP JSON back to the client
     return {
         "sdp": pc.localDescription.sdp,
         "type": pc.localDescription.type
@@ -150,68 +170,6 @@ async def cleanup_session(pc: RTCPeerConnection, recorder: MediaRecorder):
         pass
     print("[WebRTC] Session cleaned up completely")
 
-
-@app.websocket("/ws/webrtc-signaling")
-async def webhooks(websocket: WebSocket):
-    await websocket.accept()
-    try:
-        while True:
-            data = await websocket.receive_json()
-            msg_type = data.get("type")
-            session_id = data.get("sessionId")
-
-            if msg_type == "control" and data.get("action") == "stop":
-                break
-
-            if msg_type != "webrtc.offer":
-                continue
-
-            pc = RTCPeerConnection()
-
-            # Define file path
-            # pwd equivalent to python's os.getcwd() which is the root of the project where main.py is located
-            cwd = os.getcwd()
-            storage_dir = f"{cwd}/storage"
-            os.makedirs(storage_dir, exist_ok=True)  # Ensure storage directory exists
-            file_path = f"{storage_dir}/{session_id}.wav"
-            recorder = MediaRecorder(file_path)
-
-            @pc.on("track")
-            def on_track(track):
-                if track.kind == "audio":
-                    # recorder.addTrack(track)
-                    # asyncio.create_task(recorder.start())
-                    print("Audio track received! Starting transcriber...")
-                    transcriber_track = AudioTranscriptionTrack(track)
-                    pc.addTrack(transcriber_track)
-                    asyncio.create_task(recorder.start())
-            
-                @track.on("ended")
-                async def on_ended(track):
-                    print(f"Track {track.kind} ended")
-                    await recorder.stop()
-
-            offer = RTCSessionDescription(sdp=data["sdp"], type="offer")
-            await pc.setRemoteDescription(offer)
-            
-            answer = await pc.createAnswer()
-            await pc.setLocalDescription(answer)
-
-            await websocket.send_json(
-                {
-                    "type": "webrtc.answer",
-                    "sdp": pc.localDescription.sdp,
-                    "sessionId": session_id,
-                }
-            )
-            await websocket.send_json(data)
-    except WebSocketDisconnect:
-        print(
-            f"[Signaling] Client disconnected via WebSocket closure for session {session_id}"
-        )
-    except Exception:
-        pass
-        # print(e)
 
 app.include_router(router)
 if __name__ == "__main__":
