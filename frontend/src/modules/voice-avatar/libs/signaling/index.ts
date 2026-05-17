@@ -2,7 +2,7 @@ import { InboundMessage, OutboundMessage } from "./interface";
 
 const WS_URL =
   process.env.NEXT_PUBLIC_WEBSOCKET_URL ??
-  "ws://localhost:8000/ws/webrtc-signaling";
+  "ws://localhost:4000/ws/webrtc-signaling";
 
 const INITIAL_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 8000;

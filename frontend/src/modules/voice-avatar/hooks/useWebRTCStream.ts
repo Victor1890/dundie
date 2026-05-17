@@ -121,6 +121,7 @@ export function useWebRTCStream(
           echoCancellation: true,
           noiseSuppression: true,
         },
+        video: false,
       });
       streamRef.current = stream;
 
