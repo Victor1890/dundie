@@ -167,11 +167,11 @@ export function useWebRTCStream(
       // };
 
       // 6. Track connection state
-      // pc.onconnectionstatechange = () => {
-      //   const connected = pc.connectionState === "connected";
-      //   setIsConnected(connected);
-      //   setIsListening(connected);
-      // };
+      pc.onconnectionstatechange = () => {
+        const connected = pc.connectionState === "connected";
+        setIsConnected(connected);
+        setIsListening(connected);
+      };
 
       // 7. Create and connect signaling service
       // const signaling = createSignalingService((msg) =>
