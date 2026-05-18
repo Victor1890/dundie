@@ -37,6 +37,30 @@ async def root():
     return {"message": "Hello World"}
 
 
+class ConnectionWSManager:
+    def __init__(self):
+        self.connections: list[WebSocket] = []
+    
+    async def connect(self, ws: WebSocket):
+        await ws.accept()
+        self.connections.append(ws)
+    
+    async def disconnect(self, ws: WebSocket):
+        self.connections.remove(ws)
+    
+    async def broadcast(self, payload):
+        for connection in self.connections:
+            try:
+                if isinstance(payload, str):
+                    await connection.send_text(payload)
+                elif isinstance(payload, dict):
+                    await connection.send_json(payload)
+                elif isinstance(payload, bytes):
+                    await connection.send_bytes(payload)
+                
+            except WebSocketDisconnect:
+                await self.disconnect(connection)
+
 class EventEmitter:
     DEFAULT_MAX_LISTENERS = 10
 
@@ -110,6 +134,9 @@ class TranscriptionService:
         except Exception as e:
             await self._emitter.emit("transcription_error", str(e))
 
+emitter = EventEmitter()
+TranscriptionService(whisper_model, emitter)
+manager = ConnectionWSManager()
 
 @router.post("/offer")
 async def offer(payload: dict):
@@ -117,11 +144,9 @@ async def offer(payload: dict):
     if "sdp" not in payload or "type" not in payload:
         raise HTTPException(status_code=400, detail="Invalid payload format: 'sdp' and 'type' fields are required.")
     
-    emitter = EventEmitter()
-    TranscriptionService(whisper_model, emitter)
     
     # Output behavior lives here — not inside AudioTrackAdapter or TranscriptionService
-    emitter.on("transcription", lambda text: print(f"[Transcription]: {text}"))
+    emitter.on("transcription", lambda text: asyncio.create_task(manager.broadcast({"text": text})))
     emitter.on("transcription_error", lambda err: print(f"[Error]: {err}"))
     
     pc = RTCPeerConnection()
@@ -170,6 +195,14 @@ async def cleanup_session(pc: RTCPeerConnection, recorder: MediaRecorder):
         pass
     print("[WebRTC] Session cleaned up completely")
 
+@router.websocket("/ws/transcriptions")
+async def websocket_transcriptions(ws: WebSocket):
+    await manager.connect(ws)
+    try:
+        while True:
+            await ws.receive_text()  # Keep connection alive; no client messages expected
+    except WebSocketDisconnect:
+        await manager.disconnect(ws)
 
 app.include_router(router)
 if __name__ == "__main__":
