@@ -1,16 +1,8 @@
 import { BaseFetchProvider } from "@/modules/utils";
-import { PayloadOfferConnection, ResponseOfferConnection } from "./interface";
-
-export interface ChatResponse {
-  text: string;
-  audio: Blob;
-}
+import type { PayloadOfferConnection, ResponseOfferConnection } from "./interface";
 
 class VoiceChatAvatarProvider extends BaseFetchProvider {
-  constructor() {
-    super();
-  }
-
+  
   async createOfferConnection(payload: PayloadOfferConnection) {
     return this._post<ResponseOfferConnection>("/offer", payload);
   }

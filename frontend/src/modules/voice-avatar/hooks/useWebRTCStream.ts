@@ -105,11 +105,12 @@ export function useWebRTCStream(
       },
     });
 
-    manager.registerEndpoint<any, any>({
+    manager.registerEndpoint<string>({
       key: "transcriptions",
       path: `/transcriptions/${sessionId.current}`,
       messageFormat: "text",
       onMessage: (data) => {
+        onFinalTranscriptRef.current(data);
         console.log("I'm receiving transcriptions", data);
       },
     });

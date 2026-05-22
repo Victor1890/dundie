@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef } from "react";
 import { useMessageStore, useVoiceChatStore } from "../store";
 import { useAudioPlayback } from "../hooks";
 import { useWebRTCStream } from "../hooks/useWebRTCStream";
-import { voiceChatAvatarProvider } from "../services/api";
+// import { voiceChatAvatarProvider } from "../services/api";
 import { ASSISTANT_NAME } from "../constant";
 import { VoiceAvatar } from "../components/Avatar";
 import { formatDuration } from "../utils/format";
 import { CallControls } from "../components/Controls";
 import { cn } from "@/modules/ui/utils";
 import { ChatDisplay } from "../components/ChatDisplay";
-import { SupportRecognition } from "../components/SupportRecognition";
+// import { SupportRecognition } from "../components/SupportRecognition";
 import { StartCallScreen } from "../components/StartCallScreen";
 
 export function VoiceAvatarPage() {
@@ -53,14 +53,14 @@ export function VoiceAvatarPage() {
       // });
 
       // // Show typing indicator
-      // const typingId = `typing-${Date.now()}`;
-      // addMessage({
-      //   id: typingId,
-      //   text: "",
-      //   sender: "caller",
-      //   timestamp: new Date(),
-      //   isTyping: true,
-      // });
+      const typingId = `typing-${Date.now()}`;
+      addMessage({
+        id: typingId,
+        text,
+        sender: "caller",
+        timestamp: new Date(),
+        isTyping: false,
+      });
 
       // // Cancel previous in-flight request
       // abortRef.current?.abort();
@@ -123,7 +123,7 @@ export function VoiceAvatarPage() {
     };
   }, [isCallActive, incrementDuration]);
 
-  if (!isSupported) return <SupportRecognition />;
+  // if (!isSupported) return <SupportRecognition />;
 
   if (!isCallActive) return <StartCallScreen onStartCall={handleStartCall} />;
 

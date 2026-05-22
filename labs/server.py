@@ -146,7 +146,20 @@ class TranscriptionService:
 
     async def _transcribe(self, audio_data: np.ndarray):
         try:
-            segments, _ = self._model.transcribe(audio_data, vad_filter=True)
+            segments, _ = self._model.transcribe(
+                audio_data,
+                language="en",                      # avoid per-chunk language detection
+                vad_filter=True,
+                vad_parameters={
+                    "threshold": 0.5,
+                    "min_speech_duration_ms": 100,  # catch short utterances
+                    "min_silence_duration_ms": 100, # suited for short clips
+                    "speech_pad_ms": 80,            # minimal padding for 3s chunks
+                },
+                condition_on_previous_text=False,   # independent chunks, no prior context
+                no_speech_threshold=0.6,
+                beam_size=5,
+            )
             for segment in segments:
                 text = segment.text.strip()
                 if text:
