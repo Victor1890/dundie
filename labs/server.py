@@ -39,27 +39,33 @@ async def root():
 
 class ConnectionWSManager:
     def __init__(self):
-        self.connections: list[WebSocket] = []
+        self.connections: dict[str, WebSocket] = {}
     
-    async def connect(self, ws: WebSocket):
+    async def connect(self, ws: WebSocket, session_id: str):
         await ws.accept()
-        self.connections.append(ws)
+        self.connections[session_id] = ws
     
-    async def disconnect(self, ws: WebSocket):
-        self.connections.remove(ws)
-    
-    async def broadcast(self, payload):
-        for connection in self.connections:
-            try:
-                if isinstance(payload, str):
-                    await connection.send_text(payload)
-                elif isinstance(payload, dict):
-                    await connection.send_json(payload)
-                elif isinstance(payload, bytes):
-                    await connection.send_bytes(payload)
-                
-            except WebSocketDisconnect:
-                await self.disconnect(connection)
+    async def disconnect(self, session_id: str):
+        if session_id in self.connections:
+            del self.connections[session_id]
+
+    async def send_to(self, session_id: str, payload):
+        ws = self.connections.get(session_id)
+        if not ws:
+            return
+
+        try:
+            if isinstance(payload, str):
+                await ws.send_text(payload)
+            elif isinstance(payload, dict):
+                await ws.send_json(payload)
+            elif isinstance(payload, bytes):
+                await ws.send_bytes(payload)
+        except WebSocketDisconnect:
+            await self.disconnect(session_id)
+        except Exception as e:
+            print(f"[WebSocket Send Error][{session_id}]: {e}")
+            await self.disconnect(session_id)
 
 class EventEmitter:
     DEFAULT_MAX_LISTENERS = 10
@@ -109,9 +115,17 @@ class AudioTrackAdapter(MediaStreamTrack):
         return frame
 
 class TranscriptionService:
-    def __init__(self, model: WhisperModel, emitter: EventEmitter, sample_rate: int = 16000, buffer_seconds: int = 3):
+    def __init__(
+        self,
+        model: WhisperModel,
+        emitter: EventEmitter,
+        session_id: str,
+        sample_rate: int = 16000,
+        buffer_seconds: int = 3
+    ):
         self._model = model
         self._emitter = emitter
+        self._session_id = session_id
         self._buffer: list[np.ndarray] = []
         self._threshold = sample_rate * buffer_seconds
 
@@ -130,12 +144,11 @@ class TranscriptionService:
             for segment in segments:
                 text = segment.text.strip()
                 if text:
-                    await self._emitter.emit("transcription", text)
+                    await self._emitter.emit("transcription", self._session_id, text)
         except Exception as e:
-            await self._emitter.emit("transcription_error", str(e))
+            await self._emitter.emit("transcription_error", self._session_id, str(e))
 
 emitter = EventEmitter()
-TranscriptionService(whisper_model, emitter)
 manager = ConnectionWSManager()
 
 @router.post("/offer")
@@ -143,11 +156,25 @@ async def offer(payload: dict):
     
     if "sdp" not in payload or "type" not in payload:
         raise HTTPException(status_code=400, detail="Invalid payload format: 'sdp' and 'type' fields are required.")
-    
-    
+
+    session_id = payload.get("session_id")
+    if not session_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid payload format: 'session_id' is required."
+        )
+        
+    TranscriptionService(whisper_model, emitter, session_id=session_id)
+
+    async def on_transcription(target_session_id: str, text: str):
+        await manager.send_to(target_session_id, {"session_id": target_session_id, "text": text})
+
+    async def on_transcription_error(target_session_id: str, err: str):
+        await manager.send_to(target_session_id, {"session_id": target_session_id, "error": err})
+
     # Output behavior lives here — not inside AudioTrackAdapter or TranscriptionService
-    emitter.on("transcription", lambda text: asyncio.create_task(manager.broadcast({"text": text})))
-    emitter.on("transcription_error", lambda err: print(f"[Error]: {err}"))
+    emitter.on("transcription", on_transcription)
+    emitter.on("transcription_error", on_transcription_error)
     
     pc = RTCPeerConnection()
     storage_dir = os.path.join(os.getcwd(), "storage")
@@ -156,7 +183,7 @@ async def offer(payload: dict):
     
     @pc.on("connectionstatechange")
     async def on_connectionstatechange():
-        print(f"[WebRTC] State: {pc.connectionState}")
+        print(f"[WebRTC][{session_id}] State: {pc.connectionState}")
         if pc.connectionState in ["failed", "closed"]:
             await cleanup_session(pc, recorder)
 
@@ -177,6 +204,7 @@ async def offer(payload: dict):
     await pc.setLocalDescription(answer)
 
     return {
+        "session_id": session_id,
         "sdp": pc.localDescription.sdp,
         "type": pc.localDescription.type
     }
@@ -195,14 +223,17 @@ async def cleanup_session(pc: RTCPeerConnection, recorder: MediaRecorder):
         pass
     print("[WebRTC] Session cleaned up completely")
 
-@router.websocket("/ws/transcriptions")
-async def websocket_transcriptions(ws: WebSocket):
-    await manager.connect(ws)
+@app.websocket("/ws/transcriptions/{session_id}")
+async def websocket_transcriptions(ws: WebSocket, session_id: str):
+    await manager.connect(ws, session_id)
     try:
         while True:
             await ws.receive_text()  # Keep connection alive; no client messages expected
     except WebSocketDisconnect:
-        await manager.disconnect(ws)
+        await manager.disconnect(session_id)
+    except Exception as e:
+        print(f"[WebSocket Error]: {e}")
+        await manager.disconnect(session_id)
 
 app.include_router(router)
 if __name__ == "__main__":

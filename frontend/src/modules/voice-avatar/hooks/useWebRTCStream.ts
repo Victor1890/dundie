@@ -2,18 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import {
-  createSignalingService,
-  type SignalingService,
-} from "@/modules/voice-avatar/libs/signaling";
-import { type InboundMessage } from "@/modules/voice-avatar/libs/signaling/interface";
+import { WebSocketConnectionManager } from "@/modules/voice-avatar/libs/websocket";
 
-import { useVoiceChatStore } from "../store/voiceChat.store";
 import { voiceChatAvatarProvider } from "../services/api";
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+import { useVoiceChatStore } from "../store/voiceChat.store";
 
 export interface WebRTCStreamOptions {
   onError?: (error: string) => void;
@@ -25,19 +17,15 @@ export function useWebRTCStream(
 ): { isListening: boolean; isConnected: boolean; isSupported: boolean } {
   const { onError } = options;
 
-  // Stable refs for callbacks — avoids stale closures inside async callbacks
   const onFinalTranscriptRef = useRef(onFinalTranscript);
   const onErrorRef = useRef(onError);
   onFinalTranscriptRef.current = onFinalTranscript;
   onErrorRef.current = onError;
 
-  // Session is generated once on mount and never changes
   const sessionId = useRef<string>(crypto.randomUUID());
-
-  // WebRTC / media refs
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const signalingRef = useRef<SignalingService | null>(null);
+  const websocketManagerRef = useRef<WebSocketConnectionManager | null>(null);
 
   const [isConnected, setIsConnected] = useState<boolean>(false);
 
@@ -55,59 +43,91 @@ export function useWebRTCStream(
   // ---------------------------------------------------------------------------
 
   // Defined as a ref so startStream can close over it without becoming stale
-  const handleInboundRef = useRef<(msg: InboundMessage) => void>(() => {});
+  // const handleInboundRef = useRef<(msg: InboundMessage) => void>(() => {});
 
-  handleInboundRef.current = (msg: InboundMessage): void => {
-    const pc = pcRef.current;
+  // handleInboundRef.current = (msg: InboundMessage): void => {
+  //   const pc = pcRef.current;
 
-    switch (msg.type) {
-      case "webrtc.answer":
-        if (pc) {
-          console.log("[useWebRTCStream] handleInbound:", msg, pc);
-          pc.setRemoteDescription({ type: "answer", sdp: msg.sdp }).catch(
-            (err: unknown) => {
-              console.error(
-                "[useWebRTCStream] setRemoteDescription failed:",
-                err,
-              );
-            },
-          );
-        }
-        break;
+  //   switch (msg.type) {
+  //     case "webrtc.answer":
+  //       if (pc) {
+  //         console.log("[useWebRTCStream] handleInbound:", msg, pc);
+  //         pc.setRemoteDescription({ type: "answer", sdp: msg.sdp }).catch(
+  //           (err: unknown) => {
+  //             console.error(
+  //               "[useWebRTCStream] setRemoteDescription failed:",
+  //               err,
+  //             );
+  //           },
+  //         );
+  //       }
+  //       break;
 
-      case "webrtc.ice":
-        if (pc) {
-          pc.addIceCandidate(msg.candidate).catch((err: unknown) => {
-            console.error("[useWebRTCStream] addIceCandidate failed:", err);
-          });
-        }
-        break;
+  //     case "webrtc.ice":
+  //       if (pc) {
+  //         pc.addIceCandidate(msg.candidate).catch((err: unknown) => {
+  //           console.error("[useWebRTCStream] addIceCandidate failed:", err);
+  //         });
+  //       }
+  //       break;
 
-      case "transcript.partial":
-        setCurrentTranscript(msg.text);
-        break;
+  //     case "transcript.partial":
+  //       setCurrentTranscript(msg.text);
+  //       break;
 
-      case "transcript.final":
-        setCurrentTranscript("");
-        onFinalTranscriptRef.current(msg.text);
-        break;
+  //     case "transcript.final":
+  //       setCurrentTranscript("");
+  //       onFinalTranscriptRef.current(msg.text);
+  //       break;
 
-      case "error":
-        onErrorRef.current?.(msg.code);
-        break;
+  //     case "error":
+  //       onErrorRef.current?.(msg.code);
+  //       break;
 
-      case "response.ready":
-        // No-op: server-driven TTS is handled by the existing audio playback path
-        break;
+  //     case "response.ready":
+  //       // No-op: server-driven TTS is handled by the existing audio playback path
+  //       break;
 
-      default:
-        break;
+  //     default:
+  //       break;
+  //   }
+  // };
+
+  const ensureWebSocketManager = (): WebSocketConnectionManager => {
+    if (websocketManagerRef.current) {
+      return websocketManagerRef.current;
     }
-  };
 
-  // ---------------------------------------------------------------------------
-  // startStream
-  // ---------------------------------------------------------------------------
+    const manager = new WebSocketConnectionManager({
+      onError: ({ key, error }) => {
+        console.error(`[WS:${key}]`, error);
+        onErrorRef.current?.(error.message);
+      },
+    });
+
+    manager.registerEndpoint<any, any>({
+      key: "transcriptions",
+      path: `/transcriptions/${sessionId.current}`,
+      messageFormat: "text",
+      onMessage: (data) => {
+        console.log("I'm receiving transcriptions", data);
+      },
+    });
+
+    // manager.registerEndpoint<ArrayBuffer, ArrayBuffer>({
+    //   key: "rawAudio",
+    //   path: "/receive_raw_audio",
+    //   messageFormat: "binary",
+    //   onMessage: (data) => {
+    //     console.log("received raw audio", data);
+    //   },
+    // });
+
+    manager.connectAll();
+
+    websocketManagerRef.current = manager;
+    return manager;
+  };
 
   const startStream = async (): Promise<void> => {
     // Prevent double-start
@@ -125,6 +145,7 @@ export function useWebRTCStream(
         video: false,
       });
       streamRef.current = stream;
+      await ensureWebSocketManager();
 
       // 2. Build ICE server list
       const iceServers: RTCIceServer[] = [
@@ -155,32 +176,14 @@ export function useWebRTCStream(
         pc.addTrack(track, stream);
       }
 
-      // 5. Forward local ICE candidates to the server
-      // pc.onicecandidate = (e) => {
-      //   if (e.candidate) {
-      //     signalingRef.current?.send({
-      //       type: "webrtc.ice",
-      //       candidate: e.candidate.toJSON(),
-      //       sessionId: sessionId.current,
-      //     });
-      //   }
-      // };
-
-      // 6. Track connection state
+      // 5. Track connection state
       pc.onconnectionstatechange = () => {
         const connected = pc.connectionState === "connected";
         setIsConnected(connected);
         setIsListening(connected);
       };
 
-      // 7. Create and connect signaling service
-      // const signaling = createSignalingService((msg) =>
-      //   handleInboundRef.current(msg),
-      // );
-      // signalingRef.current = signaling;
-      // signaling.connect();
-
-      // 8. Create SDP offer and send it
+      // 6. Create SDP offer and send it
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
@@ -188,6 +191,7 @@ export function useWebRTCStream(
         {
           type: offer.type,
           sdp: offer.sdp!,
+          session_id: sessionId.current,
         },
       );
 
@@ -195,13 +199,6 @@ export function useWebRTCStream(
         type,
         sdp,
       });
-
-      // signaling.send({
-      //   type: "webrtc.offer",
-      //   sdp: offer.sdp!,
-      //   sessionId: sessionId.current,
-      // });
-      fetch("");
     } catch (err) {
       const message = err instanceof Error ? err.message : "unknown";
       console.error("[useWebRTCStream] startStream error:", err);
@@ -209,12 +206,7 @@ export function useWebRTCStream(
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // stopStream
-  // ---------------------------------------------------------------------------
-
   const stopStream = (): void => {
-    // Stop all media tracks
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -222,7 +214,6 @@ export function useWebRTCStream(
       streamRef.current = null;
     }
 
-    // Close peer connection
     if (pcRef.current) {
       pcRef.current.onicecandidate = null;
       pcRef.current.onconnectionstatechange = null;
@@ -230,20 +221,16 @@ export function useWebRTCStream(
       pcRef.current = null;
     }
 
-    // Disconnect signaling
-    if (signalingRef.current) {
-      signalingRef.current.disconnect();
-      signalingRef.current = null;
+    if (websocketManagerRef.current) {
+      websocketManagerRef.current.disconnectAll("Stopping stream");
+      websocketManagerRef.current.destroy();
+      websocketManagerRef.current = null;
     }
 
     setIsConnected(false);
     setIsListening(false);
     setCurrentTranscript("");
   };
-
-  // ---------------------------------------------------------------------------
-  // Effect: start / stop based on call + mute + speaking state
-  // ---------------------------------------------------------------------------
 
   useEffect(() => {
     if (isCallActive && !isMuted && !isSpeaking) {
@@ -258,7 +245,6 @@ export function useWebRTCStream(
     return () => {
       stopStream();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCallActive, isMuted, isSpeaking]);
 
   // ---------------------------------------------------------------------------
@@ -272,10 +258,6 @@ export function useWebRTCStream(
       audioTrack.enabled = !isMuted;
     }
   }, [isMuted]);
-
-  // ---------------------------------------------------------------------------
-  // isSupported
-  // ---------------------------------------------------------------------------
 
   const isSupported =
     typeof window !== "undefined" &&
