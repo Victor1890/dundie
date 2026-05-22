@@ -1,17 +1,17 @@
 import asyncio
 import os
-import uuid
 from aiortc import RTCPeerConnection, RTCSessionDescription, MediaStreamTrack
 from aiortc.contrib.media import MediaRecorder
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, APIRouter, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, APIRouter, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 import numpy as np
+from scipy.signal import resample_poly
 
-def lifespan(_app: FastAPI):
+def lifespan(app: FastAPI):
     print("Loading Whisper model...")
-    global whisper_model
     whisper_model = WhisperModel("medium", device="cpu", compute_type="int8")
+    app.state.whisper_model = whisper_model
     print("Model loaded.")
     yield
 
@@ -107,10 +107,16 @@ class AudioTrackAdapter(MediaStreamTrack):
 
     async def recv(self):
         frame = await self.track.recv()
-        audio = frame.to_ndarray().astype(np.float32) / 32768.0
+        raw = frame.to_ndarray()
+        if raw.dtype == np.int16:
+            audio = raw.astype(np.float32) / 32768.0
+        else:
+            audio = raw.astype(np.float32)  # already float, don't divide
         if audio.ndim > 1:
             audio = np.mean(audio, axis=0)
-        audio_16k = audio[::3]  # 48kHz → 16kHz
+        # audio_16k = audio[::3]  # 48kHz → 16kHz
+        audio_16k = resample_poly(audio, up=1, down=3).astype(np.float32)
+        audio_16k = np.clip(audio_16k, -1.0, 1.0)
         await self._emitter.emit("audio_chunk", audio_16k)
         return frame
 
@@ -132,15 +138,15 @@ class TranscriptionService:
         emitter.on("audio_chunk", self._on_audio_chunk)
 
     def _on_audio_chunk(self, audio: np.ndarray):
-        self._buffer.extend(audio)
-        if len(self._buffer) >= self._threshold:
-            audio_data = np.array(self._buffer, dtype=np.float32)
+        self._buffer.append(audio)
+        if sum(len(b) for b in self._buffer) >= self._threshold:
+            audio_data = np.concatenate(self._buffer, dtype=np.float32)
             self._buffer.clear()
             asyncio.create_task(self._transcribe(audio_data))
 
     async def _transcribe(self, audio_data: np.ndarray):
         try:
-            segments, _ = self._model.transcribe(audio_data, beam_size=5)
+            segments, _ = self._model.transcribe(audio_data, vad_filter=True)
             for segment in segments:
                 text = segment.text.strip()
                 if text:
@@ -152,19 +158,21 @@ emitter = EventEmitter()
 manager = ConnectionWSManager()
 
 @router.post("/offer")
-async def offer(payload: dict):
+async def offer(req: Request):
     
-    if "sdp" not in payload or "type" not in payload:
+    payload_data = await req.json()
+    if "sdp" not in payload_data or "type" not in payload_data:
         raise HTTPException(status_code=400, detail="Invalid payload format: 'sdp' and 'type' fields are required.")
 
-    session_id = payload.get("session_id")
+    session_id = payload_data.get("session_id")
     if not session_id:
         raise HTTPException(
             status_code=400,
             detail="Invalid payload format: 'session_id' is required."
         )
-        
-    TranscriptionService(whisper_model, emitter, session_id=session_id)
+    
+    
+    TranscriptionService(req.app.state.whisper_model, emitter, session_id=session_id)
 
     async def on_transcription(target_session_id: str, text: str):
         print(f"[Transcription][{target_session_id}]: {text}")
@@ -197,7 +205,7 @@ async def offer(payload: dict):
         async def on_ended():
             await recorder.stop()
             
-    offer = RTCSessionDescription(sdp=payload["sdp"], type=payload["type"])
+    offer = RTCSessionDescription(sdp=payload_data["sdp"], type=payload_data["type"])
     await pc.setRemoteDescription(offer)
     await recorder.start()
 
