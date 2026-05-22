@@ -11,7 +11,7 @@ import numpy as np
 def lifespan(_app: FastAPI):
     print("Loading Whisper model...")
     global whisper_model
-    whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    whisper_model = WhisperModel("medium", device="cpu", compute_type="int8")
     print("Model loaded.")
     yield
 
@@ -167,7 +167,8 @@ async def offer(payload: dict):
     TranscriptionService(whisper_model, emitter, session_id=session_id)
 
     async def on_transcription(target_session_id: str, text: str):
-        await manager.send_to(target_session_id, {"session_id": target_session_id, "text": text})
+        print(f"[Transcription][{target_session_id}]: {text}")
+        await manager.send_to(target_session_id, text)
 
     async def on_transcription_error(target_session_id: str, err: str):
         await manager.send_to(target_session_id, {"session_id": target_session_id, "error": err})
@@ -179,7 +180,7 @@ async def offer(payload: dict):
     pc = RTCPeerConnection()
     storage_dir = os.path.join(os.getcwd(), "storage")
     os.makedirs(storage_dir, exist_ok=True)
-    recorder = MediaRecorder(os.path.join(storage_dir, f"{uuid.uuid4()}.wav"))
+    recorder = MediaRecorder(os.path.join(storage_dir, f"{session_id}.wav"))
     
     @pc.on("connectionstatechange")
     async def on_connectionstatechange():
