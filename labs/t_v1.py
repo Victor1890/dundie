@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 import numpy as np
 from scipy.signal import resample_poly
+import av
 
 executor = ThreadPoolExecutor(max_workers=4)
 
@@ -62,57 +63,56 @@ async def offer(req: Request):
         if track.kind == "audio":
             asyncio.create_task(process_audio_memory(track))
 
-    async def process_audio_memory(track: MediaStreamTrack):
+    async def process_audio_memory(track: MediaStreamTrack, debug=False):
         SAMPLE_RATE = 16000
-        CHUNK_SECONDS = 3
+        CHUNK_SECONDS = 5  # Keep this at 5 seconds minimum
         CHUNK_SAMPLES = SAMPLE_RATE * CHUNK_SECONDS
         buffer: list[np.ndarray] = []
+        last_transcript = ""
+
+        # Use FFmpeg to perfectly convert ANY incoming audio to Mono, 16kHz, Float32
+        resampler = av.AudioResampler(format='flt', layout='mono', rate=SAMPLE_RATE)
 
         async def flush(chunks: list[np.ndarray]):
+            nonlocal last_transcript
             if not chunks:
                 return
+            
             audio_np = np.concatenate(chunks)
-            if len(audio_np) < SAMPLE_RATE // 2:  # skip < 0.5s
+            if len(audio_np) < SAMPLE_RATE // 2: 
                 return
+                
             loop = asyncio.get_event_loop()
             segments, _ = await loop.run_in_executor(
                 executor,
                 lambda: whisper_model.transcribe(
                     audio_np,
+                    language="es",  # Force Spanish for better accuracy
                     beam_size=1,
                     vad_filter=True,
-                    vad_parameters={"threshold": 0.5, "min_speech_duration_ms": 100, "speech_pad_ms": 80},
-                    condition_on_previous_text=False,
+                    # Relax the VAD slightly to let the built-in Silero defaults do their job
+                    vad_parameters={"threshold": 0.5, "min_speech_duration_ms": 250, "speech_pad_ms": 400},
+                    condition_on_previous_text=True, 
+                    initial_prompt=last_transcript, 
                     no_speech_threshold=0.6,
                 )
             )
+            
             transcript = " ".join(seg.text for seg in segments).strip()
             if transcript:
                 print(f"[{session_id}] {transcript}")
                 await manager.send_to(session_id, transcript)
+                last_transcript = transcript
 
         try:
             while True:
                 frame = await track.recv()
-                raw = frame.to_ndarray()
-
-                # Normalize to float32 [-1, 1]
-                if raw.dtype == np.int16:
-                    audio = raw.astype(np.float32) / 32768.0
-                else:
-                    audio = raw.astype(np.float32)
-
-                # Stereo → mono
-                if audio.ndim > 1:
-                    audio = np.mean(audio, axis=0)
-
-                # Resample to 16kHz (WebRTC sends 48kHz)
-                if frame.sample_rate != SAMPLE_RATE:
-                    down = frame.sample_rate // SAMPLE_RATE
-                    audio = resample_poly(audio, up=1, down=down).astype(np.float32)
-
-                audio = np.clip(audio, -1.0, 1.0)
-                buffer.append(audio)
+                
+                # Let PyAV do the heavy lifting of resampling and converting to mono/float
+                for r_frame in resampler.resample(frame):
+                    # For 'flt' mono, to_ndarray() returns shape (1, samples)
+                    audio = r_frame.to_ndarray()[0] 
+                    buffer.append(audio)
 
                 total_samples = sum(len(c) for c in buffer)
                 if total_samples >= CHUNK_SAMPLES:
@@ -122,7 +122,7 @@ async def offer(req: Request):
 
         except Exception as e:
             print(f"[{session_id}] Track ended: {e}")
-            await flush(buffer)  # flush remaining audio
+            await flush(buffer)
 
     offer_sdp = RTCSessionDescription(sdp=payload_data["sdp"], type=payload_data["type"])
     await pc.setRemoteDescription(offer_sdp)
