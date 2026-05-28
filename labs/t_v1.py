@@ -13,7 +13,7 @@ executor = ThreadPoolExecutor(max_workers=4)
 def lifespan(_app: FastAPI):
     print("Loading Whisper model...")
     global whisper_model
-    whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    whisper_model = WhisperModel("large-v3", device="cpu", compute_type="int8")
     yield
     executor.shutdown(wait=True)
 
@@ -68,13 +68,11 @@ async def offer(req: Request):
         CHUNK_SECONDS = 5  # Keep this at 5 seconds minimum
         CHUNK_SAMPLES = SAMPLE_RATE * CHUNK_SECONDS
         buffer: list[np.ndarray] = []
-        last_transcript = ""
 
         # Use FFmpeg to perfectly convert ANY incoming audio to Mono, 16kHz, Float32
         resampler = av.AudioResampler(format='flt', layout='mono', rate=SAMPLE_RATE)
 
         async def flush(chunks: list[np.ndarray]):
-            nonlocal last_transcript
             if not chunks:
                 return
             
@@ -83,26 +81,35 @@ async def offer(req: Request):
                 return
                 
             loop = asyncio.get_event_loop()
-            segments, _ = await loop.run_in_executor(
-                executor,
-                lambda: whisper_model.transcribe(
-                    audio_np,
-                    language="es",  # Force Spanish for better accuracy
-                    beam_size=1,
-                    vad_filter=True,
-                    # Relax the VAD slightly to let the built-in Silero defaults do their job
-                    vad_parameters={"threshold": 0.5, "min_speech_duration_ms": 250, "speech_pad_ms": 400},
-                    condition_on_previous_text=True, 
-                    initial_prompt=last_transcript, 
-                    no_speech_threshold=0.6,
-                )
-            )
             
-            transcript = " ".join(seg.text for seg in segments).strip()
+            def run_whisper():
+                segments, info = whisper_model.transcribe(
+                    audio_np,
+                    beam_size=5,
+                    vad_filter=True,
+                    vad_parameters={"threshold": 0.6, "min_speech_duration_ms": 250},
+                    condition_on_previous_text=False, 
+                    temperature=0.0,
+                    no_speech_threshold=0.5,
+                    
+                    # --- NEW FIXES FOR TOKEN LOOPING ---
+                    language="es",                  # 1. STOP auto-detecting language on noise (Change to "en" if needed)
+                    compression_ratio_threshold=1.8, # 2. Automatically delete highly repetitive stuttering
+                    repetition_penalty=1.2           # 3. Punish the AI for repeating the same word
+                )
+                
+                valid_texts = []
+                
+                for seg in segments:
+                    if seg.no_speech_prob <= 0.6:
+                        valid_texts.append(seg.text)
+                
+                return " ".join(valid_texts).strip()
+            
+            transcript = await loop.run_in_executor(executor, run_whisper)
             if transcript:
                 print(f"[{session_id}] {transcript}")
                 await manager.send_to(session_id, transcript)
-                last_transcript = transcript
 
         try:
             while True:
