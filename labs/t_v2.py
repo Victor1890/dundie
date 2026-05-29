@@ -7,6 +7,8 @@ import numpy as np
 from silero_vad import load_silero_vad, get_speech_timestamps
 import os
 from pathlib import Path
+from datetime import datetime
+import wave
 
 os.environ["HF_TOKEN"] = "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"
 
@@ -189,7 +191,19 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str):
                 continue
 
             audio_buffer.extend(data)
-
+            
+            # Save raw audio for debugging
+            debug_dir = Path("debug_audio")
+            debug_dir.mkdir(exist_ok=True)
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            debug_file = debug_dir / f"{session_id}_{timestamp}.wav"
+            
+            with wave.open(str(debug_file), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(BYTES_PER_SAMPLE)
+                wf.setframerate(SAMPLE_RATE)
+                wf.writeframes(audio_buffer)
+            
             while len(audio_buffer) >= CHUNK_BYTES:
                 chunk = bytes(audio_buffer[:CHUNK_BYTES])
                 audio_buffer = audio_buffer[CHUNK_BYTES:]
