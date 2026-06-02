@@ -38,6 +38,9 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str):
 
             if "bytes" in message:
                 data = message["bytes"]
+            else:
+                print(f"[{session_id}] Received non-bytes message, ignoring")
+                continue
 
             wav_file.writeframes(data)
             
