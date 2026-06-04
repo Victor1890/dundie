@@ -202,6 +202,7 @@ class WebSocketSession(ISessionHandler):
                         torch.from_numpy(audio_np)
                         .unsqueeze(0)
                         .unsqueeze(0)
+                        .to(self._mimi_codec._device)
                     )
 
                     codes = self._mimi_codec.encode(audio_tensor)
