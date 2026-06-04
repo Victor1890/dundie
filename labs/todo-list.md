@@ -7,14 +7,14 @@ This checklist maps out the technical modifications required to transform a trad
 ## 🟩 Phase 1: High-Concurrency & Full-Duplex Re-architecture
 *Your current script blocks incoming traffic while processing `transcribe_phrase`. You must rewrite the WebSocket handler to support non-blocking, simultaneous reading and writing.*
 
-- [ ] **Split the WebSocket handler**: Replace the single `while True` loop inside `websocket_transcriptions` with three concurrent tasks managed by `asyncio.gather()` or `asyncio.TaskGroup()`:
+- [x] **Split the WebSocket handler**: Replace the single `while True` loop inside `websocket_transcriptions` with three concurrent tasks managed by `asyncio.gather()` or `asyncio.TaskGroup()`:
   - `inbound_handler`: Continuously reads data from the socket.
   - `model_loop`: Processes data and generates responses.
   - `outbound_handler`: Continuously pushes audio back to the client.
-- [ ] **Implement thread-safe async queues**: 
+- [x] **Implement thread-safe async queues**: 
   - Create an `input_queue = asyncio.Queue()` to feed your model engine.
   - Create an `output_queue = asyncio.Queue()` to hold outbound audio chunks.
-- [ ] **Add a centralized state manager**: Build a shared session dictionary to track the state of the conversation globally across loops:
+- [x] **Add a centralized state manager**: Build a shared session dictionary to track the state of the conversation globally across loops:
   ```python
   session_state = {
       "is_generating": False,      # True when the model is actively streaming audio out
