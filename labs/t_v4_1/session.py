@@ -79,26 +79,30 @@ class WebSocketSession(ISessionHandler):
             while self._state.active:
                 data = await self._ws.receive_bytes()
 
-                speech_detected = self._vad_processor.is_speech(data, self._vad_state)
+                speech_detected = self._vad_processor.is_speech(data)
 
-                if (
-                    self._state.is_generating
-                    and speech_detected
-                    and not self._state.interrupt_flag.is_set()
-                ):
-                    drained = flush_queue(self._input_queue)
-                    self._vad_state.state = "WAITING"
-                    self._vad_state.current_phrase = bytearray()
-                    self._vad_state.silence_counter = 0
-                    await self._output_queue.put(InterruptPayload())
-                    self._state.interrupt_flag.set()
-                    print(
-                        f"[{self._session_id}] INTERRUPT — "
-                        f"flushed {drained} phrases"
-                    )
+                # TODO: Check what's going on with this interrupt logic.
+                # It's currently disabled because the VAD is behaving erratically and causing too many false positives,
+                # which in turn causes the model loop to be flooded with interrupts
+
+                # if (
+                #     self._state.is_generating
+                #     and speech_detected
+                #     and not self._state.interrupt_flag.is_set()
+                # ):
+                #     drained = flush_queue(self._input_queue)
+                #     self._vad_state.state = "WAITING"
+                #     self._vad_state.current_phrase = bytearray()
+                #     self._vad_state.silence_counter = 0
+                #     await self._output_queue.put(InterruptPayload())
+                #     self._state.interrupt_flag.set()
+                #     print(
+                #         f"[{self._session_id}] INTERRUPT — "
+                #         f"flushed {drained} phrases"
+                #     )
 
                 self._vad_state, completed_phrase = self._vad_processor.process_chunk(
-                    data, self._vad_state, speech_detected
+                    data, self._vad_state
                 )
 
                 if completed_phrase:

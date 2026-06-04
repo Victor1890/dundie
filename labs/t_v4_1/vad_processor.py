@@ -32,7 +32,8 @@ class VADProcessor(IVADProcessor):
         self._max_phrase_chunks = max_phrase_chunks
         self._min_silence_chunks = min_silence_chunks
         self._pre_roll_chunks = pre_roll_chunks
-        self._frame_bytes = (sample_rate * frame_ms // 1000) * 2  # int16 = 2 bytes/sample
+        self._frame_bytes = (sample_rate * frame_ms //
+                             1000) * 2  # int16 = 2 bytes/sample
         self._vad = webrtcvad.Vad(vad_mode)
 
     # ------------------------------------------------------------------
@@ -45,69 +46,78 @@ class VADProcessor(IVADProcessor):
             frame_buffer=bytearray(),
         )
 
-    def is_speech(self, audio_bytes: bytes, state: VADState) -> bool:
+    def is_speech(self, audio_bytes: bytes) -> bool:
         """
-        Buffer incoming bytes and classify each complete frame.
-        Returns True if ANY frame in the batch is detected as speech.
+        Stateless check on first complete frame only.
+        Fast path for interrupt detection. No buffer side effects.
         """
-        state.frame_buffer.extend(audio_bytes)
-        result = False
-        
+        if len(audio_bytes) >= self._frame_bytes:
+            try:
+                return self._vad.is_speech(
+                    bytes(audio_bytes[: self._frame_bytes]),
+                    self._sample_rate,
+                )
+            except Exception:
+                return False
+        return False
+
+    def process_chunk(self, data: bytes, state: VADState) -> Tuple[VADState, Optional[bytes]]:
+        """
+        Per-frame VAD state machine — mirrors vad-example.ipynb exactly.
+        silence_counter counts frames (frame_ms each), not WebSocket chunks.
+        """
+        state.pre_roll.append(data)
+        state.frame_buffer.extend(data)
+
+        completed_phrase: Optional[bytes] = None
         frame_bytes = self._frame_bytes
-        buffer_len = len(state.frame_buffer)
+        buf = state.frame_buffer
+        buf_len = len(buf)
         offset = 0
 
-        while buffer_len - offset >= frame_bytes:
-            frame = bytes(state.frame_buffer[offset : offset + frame_bytes])
-            if self._vad.is_speech(frame, self._sample_rate):
-                result = True
+        while buf_len - offset >= frame_bytes:
+            frame = bytes(buf[offset: offset + frame_bytes])
+            speech = self._vad.is_speech(frame, self._sample_rate)
             offset += frame_bytes
 
-        if offset > 0:
-            state.frame_buffer = state.frame_buffer[offset:]
+            print(
+                f"SPEECH={speech!s:<5} "
+                f"STATE={state.state:<10} "
+                f"SILENCE={state.silence_counter}"
+            )
 
-        return result
-
-    def process_chunk(self, data: bytes, state: VADState, speech: bool) -> Tuple[VADState, Optional[bytes]]:
-        state.pre_roll.append(data)
-
-        completed_phrase = None
-
-        print(
-            f"SPEECH={speech!s:<5} "
-            f"STATE={state.state:<10} "
-            f"SILENCE={state.silence_counter}"
-        )
-
-        if state.state == "WAITING":
-            if speech:
-                print(f"--> START PHRASE #{state.phrase_id}")
-                state.state = "RECORDING"
-                state.silence_counter = 0
-                state.current_phrase = bytearray()
-                for chunk in state.pre_roll:
-                    state.current_phrase.extend(chunk)
-                state.current_phrase.extend(data)
-
-        elif state.state == "RECORDING":
-            state.current_phrase.extend(data)
-
-            is_max_length = len(state.current_phrase) >= self._max_phrase_chunks * len(data)
-
-            if not speech or is_max_length:
-                state.silence_counter += 1
-                print(
-                    f"silence ({state.silence_counter}/{self._min_silence_chunks})"
-                )
-
-                if state.silence_counter >= self._min_silence_chunks:
-                    print(f"<-- END PHRASE #{state.phrase_id}")
-                    completed_phrase = bytes(state.current_phrase)
-                    state.phrase_id += 1
-                    state.state = "WAITING"
+            if state.state == "WAITING":
+                if speech:
+                    print(f"--> START PHRASE #{state.phrase_id}")
+                    state.state = "RECORDING"
                     state.silence_counter = 0
                     state.current_phrase = bytearray()
-            else:
-                state.silence_counter = 0
+                    for chunk in state.pre_roll:
+                        state.current_phrase.extend(chunk)
+
+            elif state.state == "RECORDING":
+                is_max = len(
+                    state.current_phrase) >= self._max_phrase_chunks * frame_bytes
+                if speech and not is_max:
+                    state.silence_counter = 0
+                else:
+                    state.silence_counter += 1
+                    print(
+                        f"silence "
+                        f"({state.silence_counter}/{self._min_silence_chunks})"
+                    )
+                    if state.silence_counter >= self._min_silence_chunks:
+                        print(f"<-- END PHRASE #{state.phrase_id}")
+                        completed_phrase = bytes(state.current_phrase)
+                        state.phrase_id += 1
+                        state.state = "WAITING"
+                        state.silence_counter = 0
+                        state.current_phrase = bytearray()
+
+        if offset:
+            state.frame_buffer = bytearray(buf[offset:])
+
+        if state.state == "RECORDING":
+            state.current_phrase.extend(data)
 
         return state, completed_phrase

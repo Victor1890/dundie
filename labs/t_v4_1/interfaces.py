@@ -37,18 +37,15 @@ class IVADProcessor(ABC):
         self,
         data: bytes,
         state: VADState,
-        speech: bool,
     ) -> Tuple[VADState, Optional[bytes]]:
         """
-        Feed one audio chunk into the VAD state machine.
-
-        Returns updated state and a completed phrase (bytes) when a phrase
-        boundary is detected, or None otherwise.
+        Per-frame VAD state machine. Returns updated state and completed
+        phrase bytes when phrase boundary detected, else None.
         """
 
     @abstractmethod
-    def is_speech(self, audio_bytes: bytes, state: "VADState") -> bool:
-        """Return True if audio_bytes contains speech frames."""
+    def is_speech(self, audio_bytes: bytes) -> bool:
+        """Stateless first-frame speech check. Fast path for interrupt detection."""
 
 
 class ISessionHandler(ABC):

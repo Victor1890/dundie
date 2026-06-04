@@ -7,7 +7,7 @@ class AppConfig(BaseSettings):
     min_silence_chunks: int = 5
     pre_roll_chunks: int = 3
     vad_mode: int = 2
-    frame_ms: int = 20
+    frame_ms: int = 30
 
     whisper_model: str = "base"
     whisper_device: str = "cpu"
