@@ -102,12 +102,7 @@ class VADProcessor(IVADProcessor):
             elif state.state == "RECORDING":
                 state.current_phrase.extend(frame)
 
-                is_max = (
-                    len(state.current_phrase)
-                    >= self._max_phrase_chunks * frame_bytes
-                )
-
-                if speech and not is_max:
+                if speech:
                     state.silence_counter = 0
                 else:
                     state.silence_counter += 1
@@ -122,6 +117,18 @@ class VADProcessor(IVADProcessor):
                         state.state = "WAITING"
                         state.silence_counter = 0
                         state.current_phrase = bytearray()
+
+                if (
+                    not completed_phrase
+                    and len(state.current_phrase)
+                    >= self._max_phrase_chunks * frame_bytes
+                ):
+                    print(f"<-- END PHRASE #{state.phrase_id} (max length)")
+                    completed_phrase = bytes(state.current_phrase)
+                    state.phrase_id += 1
+                    state.state = "WAITING"
+                    state.silence_counter = 0
+                    state.current_phrase = bytearray()
 
         if offset:
             state.frame_buffer = bytearray(buf[offset:])

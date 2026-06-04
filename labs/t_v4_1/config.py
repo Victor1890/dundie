@@ -3,10 +3,10 @@ from pydantic_settings import BaseSettings
 
 class AppConfig(BaseSettings):
     sample_rate: int = 16000
-    max_phrase_chunks: int = 150
-    min_silence_chunks: int = 5
+    max_phrase_chunks: int = 10000
+    min_silence_chunks: int = 10
     pre_roll_chunks: int = 3
-    vad_mode: int = 2
+    vad_mode: int = 3
     frame_ms: int = 30
 
     whisper_model: str = "base"
