@@ -79,9 +79,11 @@ class WebSocketSession(ISessionHandler):
             while self._state.active:
                 data = await self._ws.receive_bytes()
 
+                speech_detected = self._vad_processor.is_speech(data, self._vad_state)
+
                 if (
                     self._state.is_generating
-                    and self._vad_processor.is_speech(data, self._vad_state)
+                    and speech_detected
                     and not self._state.interrupt_flag.is_set()
                 ):
                     drained = flush_queue(self._input_queue)
@@ -95,12 +97,12 @@ class WebSocketSession(ISessionHandler):
                         f"flushed {drained} phrases"
                     )
 
-                result = self._vad_processor.process_chunk(
-                    data, self._vad_state)
-                self._vad_state = result.state
+                self._vad_state, completed_phrase = self._vad_processor.process_chunk(
+                    data, self._vad_state, speech_detected
+                )
 
-                if result.completed_phrase:
-                    await self._input_queue.put(result.completed_phrase)
+                if completed_phrase:
+                    await self._input_queue.put(completed_phrase)
 
         except WebSocketDisconnect:
             print(f"[{self._session_id}] disconnected")

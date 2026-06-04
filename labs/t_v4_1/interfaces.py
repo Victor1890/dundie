@@ -1,7 +1,8 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
+from typing import Tuple, Optional
 import numpy as np
-from models import VADState, ProcessChunkResult
+from models import VADState
 
 
 class IAudioProcessor(ABC):
@@ -36,7 +37,8 @@ class IVADProcessor(ABC):
         self,
         data: bytes,
         state: VADState,
-    ) -> ProcessChunkResult:
+        speech: bool,
+    ) -> Tuple[VADState, Optional[bytes]]:
         """
         Feed one audio chunk into the VAD state machine.
 

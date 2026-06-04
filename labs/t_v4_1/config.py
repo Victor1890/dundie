@@ -6,7 +6,7 @@ class AppConfig(BaseSettings):
     max_phrase_chunks: int = 150
     min_silence_chunks: int = 5
     pre_roll_chunks: int = 3
-    vad_mode: int = 3
+    vad_mode: int = 2
     frame_ms: int = 20
 
     whisper_model: str = "base"

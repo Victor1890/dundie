@@ -19,15 +19,6 @@ class VADState(BaseModel):
     frame_buffer: bytearray = Field(default_factory=bytearray)
 
 
-class ProcessChunkResult(BaseModel):
-    """Output of a single VAD chunk processing step."""
-
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    state: VADState
-    completed_phrase: Optional[bytes] = None
-
-
 class TranscriptionPayload(BaseModel):
     type: str = "transcription"
     text: str

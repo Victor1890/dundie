@@ -1,8 +1,9 @@
 from collections import deque
+from typing import Tuple, Optional
 
 import webrtcvad
 
-from models import VADState, ProcessChunkResult
+from models import VADState
 from interfaces import IVADProcessor
 
 
@@ -51,17 +52,25 @@ class VADProcessor(IVADProcessor):
         """
         state.frame_buffer.extend(audio_bytes)
         result = False
-        while len(state.frame_buffer) >= self._frame_bytes:
-            frame = bytes(state.frame_buffer[: self._frame_bytes])
-            del state.frame_buffer[: self._frame_bytes]
+        
+        frame_bytes = self._frame_bytes
+        buffer_len = len(state.frame_buffer)
+        offset = 0
+
+        while buffer_len - offset >= frame_bytes:
+            frame = bytes(state.frame_buffer[offset : offset + frame_bytes])
             if self._vad.is_speech(frame, self._sample_rate):
                 result = True
+            offset += frame_bytes
+
+        if offset > 0:
+            state.frame_buffer = state.frame_buffer[offset:]
+
         return result
 
-    def process_chunk(self, data: bytes, state: VADState) -> ProcessChunkResult:
+    def process_chunk(self, data: bytes, state: VADState, speech: bool) -> Tuple[VADState, Optional[bytes]]:
         state.pre_roll.append(data)
 
-        speech = self.is_speech(data, state)
         completed_phrase = None
 
         print(
@@ -101,4 +110,4 @@ class VADProcessor(IVADProcessor):
             else:
                 state.silence_counter = 0
 
-        return ProcessChunkResult(state=state, completed_phrase=completed_phrase)
+        return state, completed_phrase
