@@ -1,6 +1,7 @@
 import asyncio
 from typing import Union
 
+import numpy as np
 from fastapi import WebSocket, WebSocketDisconnect
 
 from interfaces import ITranscriber, IVADProcessor, ISessionHandler
@@ -12,6 +13,15 @@ from models import (
 )
 
 OutputPayload = Union[TranscriptionPayload, InterruptPayload]
+
+RMS_THRESHOLD = 800
+
+
+def calculate_rms(audio_bytes: bytes):
+    samples = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32)
+    if len(samples) == 0:
+        return 0.0
+    return float(np.sqrt(np.mean(samples ** 2)))
 
 
 def flush_queue(q: asyncio.Queue) -> int:
@@ -79,27 +89,24 @@ class WebSocketSession(ISessionHandler):
             while self._state.active:
                 data = await self._ws.receive_bytes()
 
-                speech_detected = self._vad_processor.is_speech(data)
+                rms = calculate_rms(data)
 
-                # TODO: Check what's going on with this interrupt logic.
-                # It's currently disabled because the VAD is behaving erratically and causing too many false positives,
-                # which in turn causes the model loop to be flooded with interrupts
-
-                # if (
-                #     self._state.is_generating
-                #     and speech_detected
-                #     and not self._state.interrupt_flag.is_set()
-                # ):
-                #     drained = flush_queue(self._input_queue)
-                #     self._vad_state.state = "WAITING"
-                #     self._vad_state.current_phrase = bytearray()
-                #     self._vad_state.silence_counter = 0
-                #     await self._output_queue.put(InterruptPayload())
-                #     self._state.interrupt_flag.set()
-                #     print(
-                #         f"[{self._session_id}] INTERRUPT — "
-                #         f"flushed {drained} phrases"
-                #     )
+                if (
+                    self._state.is_generating
+                    and rms >= RMS_THRESHOLD
+                    and self._vad_processor.is_speech(data)
+                    and not self._state.interrupt_flag.is_set()
+                ):
+                    drained = flush_queue(self._input_queue)
+                    self._vad_state.state = "WAITING"
+                    self._vad_state.current_phrase = bytearray()
+                    self._vad_state.silence_counter = 0
+                    await self._output_queue.put(InterruptPayload())
+                    self._state.interrupt_flag.set()
+                    print(
+                        f"[{self._session_id}] INTERRUPT — "
+                        f"flushed {drained} phrases"
+                    )
 
                 self._vad_state, completed_phrase = self._vad_processor.process_chunk(
                     data, self._vad_state
