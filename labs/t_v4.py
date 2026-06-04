@@ -186,16 +186,48 @@ def process_audio_chunk(
     )
 
 
+def flush_queue(q: asyncio.Queue) -> int:
+    count = 0
+    while True:
+        try:
+            q.get_nowait()
+            q.task_done()
+            count += 1
+        except asyncio.QueueEmpty:
+            break
+    return count
+
+
 async def inbound_handler(
     ws: WebSocket,
     session_id: str,
     vad_state: dict,
     input_queue: asyncio.Queue,
+    output_queue: asyncio.Queue,
     session_state: dict,
 ):
     try:
         while session_state["active"]:
             data = await ws.receive_bytes()
+
+            rms = calculate_rms(data)
+
+            if (
+                session_state["is_generating"]
+                and rms >= RMS_THRESHOLD
+                and not session_state["interrupt_flag"].is_set()
+            ):
+                drained = flush_queue(input_queue)
+                vad_state["state"] = "WAITING"
+                vad_state["current_phrase"] = bytearray()
+                vad_state["silence_counter"] = 0
+                await output_queue.put({"type": "interrupt_clear"})
+                session_state["interrupt_flag"].set()
+                print(
+                    f"[{session_id}] INTERRUPT — "
+                    f"flushed {drained} phrases"
+                )
+
             vad_state, completed_phrase = process_audio_chunk(data, vad_state)
             if completed_phrase:
                 await input_queue.put(completed_phrase)
@@ -223,22 +255,32 @@ async def model_loop(
             except asyncio.TimeoutError:
                 continue
 
+            if session_state["interrupt_flag"].is_set():
+                session_state["interrupt_flag"].clear()
+                input_queue.task_done()
+                print(f"[{session_id}] model_loop drop phrase — interrupt")
+                continue
+
             session_state["is_generating"] = True
 
             try:
                 text = await asyncio.to_thread(transcribe_phrase, phrase)
 
-                print(
-                    f"[{session_id}] "
-                    f"TRANSCRIPT: {text}"
-                )
+                if session_state["interrupt_flag"].is_set():
+                    session_state["interrupt_flag"].clear()
+                    print(f"[{session_id}] model_loop discard result — interrupt")
+                else:
+                    print(
+                        f"[{session_id}] "
+                        f"TRANSCRIPT: {text}"
+                    )
 
-                await output_queue.put(
-                    {
-                        "type": "transcription",
-                        "text": text,
-                    }
-                )
+                    await output_queue.put(
+                        {
+                            "type": "transcription",
+                            "text": text,
+                        }
+                    )
             finally:
                 session_state["is_generating"] = False
                 input_queue.task_done()
@@ -295,7 +337,8 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str,):
 
     try:
         await asyncio.gather(
-            inbound_handler(ws, session_id, vad_state, input_queue, session_state),
+            inbound_handler(ws, session_id, vad_state,
+                            input_queue, output_queue, session_state),
             model_loop(session_id, input_queue, output_queue, session_state),
             outbound_handler(ws, session_id, output_queue, session_state),
             return_exceptions=True,

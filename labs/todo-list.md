@@ -28,10 +28,10 @@ This checklist maps out the technical modifications required to transform a trad
 ## 🟨 Phase 2: Interruption Handling & State Flushes (The Barge-In Layer)
 *Your current script cannot stop once a transcription starts. You need to instantly clear memory and stop playing audio when the user cuts off the AI.*
 
-- [ ] **Implement live interruption detection**: Inside your inbound audio loop, check if `session_state["is_generating"] == True` and `rms >= RMS_THRESHOLD`. If both are true, trigger `session_state["interrupt_flag"].set()`.
-- [ ] **Build an output queue flushing routine**: When the interruption flag is set, immediately purge all pending audio packets from the `output_queue` so outdated audio stops being processed.
-- [ ] **Create a Client Eviction Signal**: Design a JSON control packet to send over the WebSocket (e.g., `await ws.send_json({"type": "interrupt_clear"})`) that instructs the frontend to instantly dump its local hardware audio playback buffers.
-- [ ] **Implement Context Truncation**: Write a function to prune the model's history buffer, rolling back and deleting any tokens the AI generated after the exact timestamp the user broke in.
+- [x] **Implement live interruption detection**: Inside your inbound audio loop, check if `session_state["is_generating"] == True` and `rms >= RMS_THRESHOLD`. If both are true, trigger `session_state["interrupt_flag"].set()`.
+- [x] **Build an output queue flushing routine**: When the interruption flag is set, immediately purge all pending audio packets from the `output_queue` so outdated audio stops being processed.
+- [x] **Create a Client Eviction Signal**: Design a JSON control packet to send over the WebSocket (e.g., `await ws.send_json({"type": "interrupt_clear"})`) that instructs the frontend to instantly dump its local hardware audio playback buffers.
+- [x] **Implement Context Truncation**: Write a function to prune the model's history buffer, rolling back and deleting any tokens the AI generated after the exact timestamp the user broke in.
 
 ---
 
