@@ -1,10 +1,9 @@
 import asyncio
 from typing import Union
-
-import numpy as np
 from fastapi import WebSocket, WebSocketDisconnect
-
 from interfaces import ITranscriber, IVADProcessor, ISessionHandler
+from utils import calculate_rms, flush_queue
+from config import config
 from models import (
     VADState,
     TranscriptionPayload,
@@ -13,28 +12,6 @@ from models import (
 )
 
 OutputPayload = Union[TranscriptionPayload, InterruptPayload]
-
-RMS_THRESHOLD = 800
-
-
-def calculate_rms(audio_bytes: bytes):
-    samples = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32)
-    if len(samples) == 0:
-        return 0.0
-    return float(np.sqrt(np.mean(samples ** 2)))
-
-
-def flush_queue(q: asyncio.Queue) -> int:
-    """Drain all pending items from a queue. Returns count removed."""
-    count = 0
-    while True:
-        try:
-            q.get_nowait()
-            q.task_done()
-            count += 1
-        except asyncio.QueueEmpty:
-            break
-    return count
 
 
 class WebSocketSession(ISessionHandler):
@@ -93,7 +70,7 @@ class WebSocketSession(ISessionHandler):
 
                 if (
                     self._state.is_generating
-                    and rms >= RMS_THRESHOLD
+                    and rms >= config.rms_threshold
                     and self._vad_processor.is_speech(data)
                     and not self._state.interrupt_flag.is_set()
                 ):
