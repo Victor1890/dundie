@@ -63,10 +63,11 @@ class VADProcessor(IVADProcessor):
 
     def process_chunk(self, data: bytes, state: VADState) -> Tuple[VADState, Optional[bytes]]:
         """
-        Per-frame VAD state machine — mirrors vad-example.ipynb exactly.
-        silence_counter counts frames (frame_ms each), not WebSocket chunks.
+        Per-frame VAD state machine.
+
+        Important: both detection and phrase assembly operate on exact VAD
+        frames, not raw WebSocket chunk boundaries.
         """
-        state.pre_roll.append(data)
         state.frame_buffer.extend(data)
 
         completed_phrase: Optional[bytes] = None
@@ -77,8 +78,10 @@ class VADProcessor(IVADProcessor):
 
         while buf_len - offset >= frame_bytes:
             frame = bytes(buf[offset: offset + frame_bytes])
-            speech = self._vad.is_speech(frame, self._sample_rate)
             offset += frame_bytes
+
+            state.pre_roll.append(frame)
+            speech = self._vad.is_speech(frame, self._sample_rate)
 
             print(
                 f"SPEECH={speech!s:<5} "
@@ -92,12 +95,18 @@ class VADProcessor(IVADProcessor):
                     state.state = "RECORDING"
                     state.silence_counter = 0
                     state.current_phrase = bytearray()
-                    for chunk in state.pre_roll:
-                        state.current_phrase.extend(chunk)
+
+                    for buffered_frame in state.pre_roll:
+                        state.current_phrase.extend(buffered_frame)
 
             elif state.state == "RECORDING":
-                is_max = len(
-                    state.current_phrase) >= self._max_phrase_chunks * frame_bytes
+                state.current_phrase.extend(frame)
+
+                is_max = (
+                    len(state.current_phrase)
+                    >= self._max_phrase_chunks * frame_bytes
+                )
+
                 if speech and not is_max:
                     state.silence_counter = 0
                 else:
@@ -116,8 +125,5 @@ class VADProcessor(IVADProcessor):
 
         if offset:
             state.frame_buffer = bytearray(buf[offset:])
-
-        if state.state == "RECORDING":
-            state.current_phrase.extend(data)
 
         return state, completed_phrase
