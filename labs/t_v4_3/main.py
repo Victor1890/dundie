@@ -1,18 +1,12 @@
-from session import WebSocketSession
-from audio_session import AudioStreamSession
-from session_manager import SessionManager
-from vad_processor import VADProcessor
-from transcriber import WhisperTranscriber
-from frame_aggregator import AudioFrameAggregator
-from mimi_codec import MimiCodec
-from models import WhisperConfig
-from config import config
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI, WebSocket
-import sys
-import os
+import asyncio
 
-sys.path.insert(0, os.path.dirname(__file__))
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import config
+from models import WhisperConfig
+from transcriber import WhisperTranscriber
+from vad_processor import VADProcessor
 
 app = FastAPI(title="Whisper WebSocket API")
 
@@ -34,54 +28,39 @@ _transcriber = WhisperTranscriber(
 
 _vad_processor = VADProcessor(
     sample_rate=config.sample_rate,
-    vad_mode=config.vad_mode,
-    frame_ms=config.frame_ms,
+    rms_threshold=config.rms_threshold,
     max_phrase_chunks=config.max_phrase_chunks,
     min_silence_chunks=config.min_silence_chunks,
     pre_roll_chunks=config.pre_roll_chunks,
-    vad_sample_rate=config.vad_sample_rate,
 )
-
-_aggregator = AudioFrameAggregator()
-
-_mimi_codec = MimiCodec(
-    device=config.mimi_device,
-    num_codebooks=config.mimi_num_codebooks,
-)
-
-_manager = SessionManager()
 
 
 @app.websocket("/ws/transcriptions/{session_id}")
 async def websocket_transcriptions(ws: WebSocket, session_id: str) -> None:
     await ws.accept()
-    print(f"[{session_id}] connected (transcriptions)")
+    print(f"[{session_id}] connected")
 
-    session = WebSocketSession(
-        ws=ws,
-        session_id=session_id,
-        transcriber=_transcriber,
-        vad_processor=_vad_processor,
-        frame_aggregator=_aggregator,
-        mimi_codec=_mimi_codec,
-        session_manager=_manager,
-    )
+    vad_state = _vad_processor.create_state()
 
-    await session.run()
+    try:
+        while True:
+            data = await ws.receive_bytes()
 
+            vad_state, completed_phrase = _vad_processor.process_chunk(data, vad_state)
 
-@app.websocket("/ws/audio/{session_id}")
-async def websocket_audio(ws: WebSocket, session_id: str) -> None:
-    await ws.accept()
-    print(f"[{session_id}] connected (audio stream)")
+            if completed_phrase:
+                text = await asyncio.to_thread(_transcriber.transcribe, completed_phrase)
+                print(f"[{session_id}] TRANSCRIPT: {text}")
+                await ws.send_json({"type": "transcription", "text": text})
 
-    session = AudioStreamSession(
-        ws=ws,
-        session_id=session_id,
-        session_manager=_manager,
-    )
+    except WebSocketDisconnect:
+        print(f"[{session_id}] disconnected")
 
-    await session.run()
+    except Exception as e:
+        print(f"[{session_id}] error: {e}")
+
+    finally:
+        await ws.close()
 
 
 if __name__ == "__main__":

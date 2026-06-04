@@ -2,11 +2,9 @@ import numpy as np
 from faster_whisper import WhisperModel
 
 from models import WhisperConfig
-from interfaces import ITranscriber
 
 
-class WhisperTranscriber(ITranscriber):
-    """Loads a Whisper model and transcribes PCM audio phrases."""
+class WhisperTranscriber:
 
     def __init__(self, whisper_config: WhisperConfig) -> None:
         self._cfg = whisper_config
