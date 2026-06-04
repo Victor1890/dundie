@@ -38,13 +38,15 @@ This checklist maps out the technical modifications required to transform a trad
 ## 🟧 Phase 3: Hardware to 12.5 Hz Model Clock Synchronization
 *Goal: Realign volatile network packets into uniform chronological windows native to Mimi's neural heartbeat.*
 
-- [ ] **Configure 24 kHz Monophonic Audio Stream**: Standardize client-side Web-Audio API recording to output uncompressed, single-channel 16-bit signed PCM audio at a strict **24,000 Hz sample rate**.
-- [ ] **Build a Sliding-Window Frame Aggregator**: Write a sliding array-buffer layer that collects arbitrary incoming network packet sizes and cleanly chunks them into strict 80-millisecond windows (`24000 samples/sec * 0.080 sec = 1920 samples`).
-- [ ] **Initialize the Stateful Codec Layer**: Install the necessary open-source PyTorch libraries and load the Kyutai Mimi model weight architecture:
+- [x] **Configure 24 kHz Monophonic Audio Stream**: Standardize client-side Web-Audio API recording to output uncompressed, single-channel 16-bit signed PCM audio at a strict **24,000 Hz sample rate**.
+- [x] **Build a Sliding-Window Frame Aggregator**: Write a sliding array-buffer layer that collects arbitrary incoming network packet sizes and cleanly chunks them into strict 80-millisecond windows (`24000 samples/sec * 0.080 sec = 1920 samples`).
+- [x] **Initialize the Stateful Codec Layer**: Install the necessary open-source PyTorch libraries and load the Kyutai Mimi model weight architecture:
   ```python
-  from transformers import MimiModel, MimiFeatureExtractor
-  mimi_extractor = MimiFeatureExtractor.from_pretrained("kyutai/mimi")
-  mimi_codec = MimiModel.from_pretrained("kyutai/mimi").to("cuda")
+  from moshi.models import loaders
+  from huggingface_hub import hf_hub_download
+  mimi_weight = hf_hub_download(loaders.DEFAULT_REPO, loaders.MIMI_NAME)
+  mimi_codec = loaders.get_mimi(mimi_weight, device="cpu")
+  mimi_codec.set_num_codebooks(32)
   ```
 
 ---

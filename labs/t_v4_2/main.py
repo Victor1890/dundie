@@ -1,6 +1,8 @@
 from session import WebSocketSession
 from vad_processor import VADProcessor
 from transcriber import WhisperTranscriber
+from frame_aggregator import AudioFrameAggregator
+from mimi_codec import MimiCodec
 from models import WhisperConfig
 from config import config
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,6 +37,14 @@ _vad_processor = VADProcessor(
     max_phrase_chunks=config.max_phrase_chunks,
     min_silence_chunks=config.min_silence_chunks,
     pre_roll_chunks=config.pre_roll_chunks,
+    vad_sample_rate=config.vad_sample_rate,
+)
+
+_aggregator = AudioFrameAggregator()
+
+_mimi_codec = MimiCodec(
+    device=config.mimi_device,
+    num_codebooks=config.mimi_num_codebooks,
 )
 
 
@@ -48,6 +58,8 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str) -> None:
         session_id=session_id,
         transcriber=_transcriber,
         vad_processor=_vad_processor,
+        frame_aggregator=_aggregator,
+        mimi_codec=_mimi_codec,
     )
 
     await session.run()

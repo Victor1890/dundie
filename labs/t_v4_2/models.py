@@ -40,6 +40,13 @@ class WhisperConfig(BaseModel):
     vad_filter: bool = False
 
 
+class MimiConfig(BaseModel):
+    """Configuration for Mimi neural audio codec."""
+    device: str = "cpu"
+    num_codebooks: int = 32
+    sample_rate: int = 24000
+
+
 class SessionState(BaseModel):
     """Shared mutable state across the three session coroutines."""
 

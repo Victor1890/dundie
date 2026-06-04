@@ -1,15 +1,19 @@
 import asyncio
 from typing import Union
+
+import numpy as np
+import torch
 from fastapi import WebSocket, WebSocketDisconnect
-from interfaces import ITranscriber, IVADProcessor, ISessionHandler
-from utils import calculate_rms, flush_queue
+
 from config import config
+from interfaces import IFrameAggregator, IMimiCodec, ITranscriber, IVADProcessor, ISessionHandler
 from models import (
-    VADState,
+    SessionState,
     TranscriptionPayload,
     InterruptPayload,
-    SessionState,
+    VADState,
 )
+from utils import calculate_rms, flush_queue
 
 OutputPayload = Union[TranscriptionPayload, InterruptPayload]
 
@@ -18,9 +22,10 @@ class WebSocketSession(ISessionHandler):
     """
     Manages the full lifecycle of one WebSocket session.
 
-    Three concurrent coroutines:
+    Four concurrent coroutines:
       - inbound_handler  : receives PCM bytes, drives VAD, queues phrases
-      - model_loop       : consumes phrases, runs transcription, queues results
+      - model_loop       : consumes phrases, runs Whisper transcription, queues results
+      - codec_loop       : consumes 80 ms frames, encodes with Mimi, queues codes
       - outbound_handler : sends JSON payloads back to the client
     """
 
@@ -30,13 +35,19 @@ class WebSocketSession(ISessionHandler):
         session_id: str,
         transcriber: ITranscriber,
         vad_processor: IVADProcessor,
+        frame_aggregator: IFrameAggregator,
+        mimi_codec: IMimiCodec,
     ) -> None:
         self._ws = ws
         self._session_id = session_id
         self._transcriber = transcriber
         self._vad_processor = vad_processor
+        self._frame_aggregator = frame_aggregator
+        self._mimi_codec = mimi_codec
 
         self._input_queue: asyncio.Queue[bytes] = asyncio.Queue()
+        self._frame_queue: asyncio.Queue[bytes] = asyncio.Queue()
+        self._codes_queue: asyncio.Queue[torch.Tensor] = asyncio.Queue()
         self._output_queue: asyncio.Queue[OutputPayload] = asyncio.Queue()
         self._state = SessionState()
         self._vad_state: VADState = vad_processor.create_state()
@@ -50,6 +61,7 @@ class WebSocketSession(ISessionHandler):
             await asyncio.gather(
                 self._inbound_handler(),
                 self._model_loop(),
+                self._codec_loop(),
                 self._outbound_handler(),
                 return_exceptions=True,
             )
@@ -68,6 +80,7 @@ class WebSocketSession(ISessionHandler):
 
                 rms = calculate_rms(data)
 
+                # --- Interrupt detection (Phase 2) ---
                 if (
                     self._state.is_generating
                     and rms >= config.rms_threshold
@@ -75,22 +88,32 @@ class WebSocketSession(ISessionHandler):
                     and not self._state.interrupt_flag.is_set()
                 ):
                     drained = flush_queue(self._input_queue)
+                    flush_queue(self._frame_queue)
                     self._vad_state.state = "WAITING"
                     self._vad_state.current_phrase = bytearray()
                     self._vad_state.silence_counter = 0
                     await self._output_queue.put(InterruptPayload())
                     self._state.interrupt_flag.set()
+                    self._frame_aggregator.reset()
+                    self._mimi_codec.reset_state()
                     print(
                         f"[{self._session_id}] INTERRUPT — "
                         f"flushed {drained} phrases"
                     )
+                    continue
 
+                # --- VAD phrase detection ---
                 self._vad_state, completed_phrase = self._vad_processor.process_chunk(
                     data, self._vad_state
                 )
 
                 if completed_phrase:
                     await self._input_queue.put(completed_phrase)
+
+                # --- Frame aggregation for Mimi encoding ---
+                complete_frames = self._frame_aggregator.add_bytes(data)
+                for frame in complete_frames:
+                    await self._frame_queue.put(frame)
 
         except WebSocketDisconnect:
             print(f"[{self._session_id}] disconnected")
@@ -100,6 +123,10 @@ class WebSocketSession(ISessionHandler):
             self._state.active = False
 
     async def _model_loop(self) -> None:
+        """
+        Consumes completed phrases and runs Whisper transcription in
+        parallel with the Mimi codec path.
+        """
         try:
             while self._state.active:
                 try:
@@ -140,6 +167,53 @@ class WebSocketSession(ISessionHandler):
 
         except Exception as exc:
             print(f"[{self._session_id}] model error: {exc}")
+        finally:
+            self._state.active = False
+
+    async def _codec_loop(self) -> None:
+        """
+        Consumes 80 ms audio frames from the frame aggregator,
+        encodes them through Mimi, and queues the resulting codes
+        for downstream processing (Phase 4).
+        """
+        try:
+            while self._state.active:
+                try:
+                    frame_bytes = await asyncio.wait_for(
+                        self._frame_queue.get(),
+                        timeout=0.5,
+                    )
+                except asyncio.TimeoutError:
+                    continue
+
+                # Skip encoding if an interrupt is in progress
+                if self._state.interrupt_flag.is_set():
+                    self._frame_queue.task_done()
+                    continue
+
+                try:
+                    audio_np = (
+                        np.frombuffer(frame_bytes, dtype=np.int16)
+                        .astype(np.float32)
+                        / 32768.0
+                    )
+                    # Shape: (batch=1, channels=1, samples=1920)
+                    audio_tensor = (
+                        torch.from_numpy(audio_np)
+                        .unsqueeze(0)
+                        .unsqueeze(0)
+                    )
+
+                    codes = self._mimi_codec.encode(audio_tensor)
+                    await self._codes_queue.put(codes)
+
+                except Exception as exc:
+                    print(f"[{self._session_id}] codec encode error: {exc}")
+                finally:
+                    self._frame_queue.task_done()
+
+        except Exception as exc:
+            print(f"[{self._session_id}] codec loop error: {exc}")
         finally:
             self._state.active = False
 

@@ -1,7 +1,8 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from typing import Tuple, Optional
+from typing import Tuple, Optional, List
 import numpy as np
+import torch
 from models import VADState
 
 
@@ -34,6 +35,49 @@ class IVADProcessor(ABC):
     @abstractmethod
     def is_speech(self, audio_bytes: bytes) -> bool:
         """Stateless first-frame speech check. Fast path for interrupt detection."""
+
+
+class IFrameAggregator(ABC):
+    """Collects arbitrary incoming chunks into fixed-size audio frames."""
+
+    @abstractmethod
+    def add_bytes(self, data: bytes) -> List[bytes]:
+        """Buffer data and return list of complete frames."""
+
+    @abstractmethod
+    def flush(self) -> Optional[bytes]:
+        """Return any remaining partial frame data."""
+
+    @abstractmethod
+    def reset(self) -> None:
+        """Clear internal buffer (e.g. on interrupt)."""
+
+
+class IMimiCodec(ABC):
+    """Neural audio codec for encoding/decoding discrete tokens."""
+
+    @property
+    @abstractmethod
+    def sample_rate(self) -> int:
+        """Native sample rate of the codec."""
+
+    @abstractmethod
+    def encode(self, audio: torch.Tensor) -> torch.Tensor:
+        """
+        Encode audio tensor to discrete codes.
+        audio: (batch, channels, samples) -> codes: (batch, quantizers, frames)
+        """
+
+    @abstractmethod
+    def decode(self, codes: torch.Tensor) -> torch.Tensor:
+        """
+        Decode discrete codes back to audio waveform.
+        codes: (batch, quantizers, frames) -> audio: (batch, samples)
+        """
+
+    @abstractmethod
+    def reset_state(self) -> None:
+        """Reset internal codec state (call on interrupt)."""
 
 
 class ISessionHandler(ABC):

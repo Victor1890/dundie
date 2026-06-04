@@ -1,6 +1,8 @@
 from collections import deque
 from typing import Tuple, Optional
 
+import librosa
+import numpy as np
 import webrtcvad
 
 from models import VADState
@@ -14,9 +16,13 @@ class VADProcessor(IVADProcessor):
     Incoming WebSocket bytes are buffered internally and split into
     exact frames (10 / 20 / 30 ms) required by the WebRTC VAD engine.
 
+    When the incoming sample rate differs from what WebRTC expects
+    (8 / 16 / 32 / 48 kHz), frames are resampled on-the-fly before
+    being passed to the VAD engine.
+
     Transitions:
-        WAITING   → (speech detected) → RECORDING
-        RECORDING → (silence >= min)  → WAITING  + emit completed_phrase
+        WAITING   -> (speech detected) -> RECORDING
+        RECORDING -> (silence >= min)  -> WAITING  + emit completed_phrase
     """
 
     def __init__(
@@ -27,8 +33,10 @@ class VADProcessor(IVADProcessor):
         max_phrase_chunks: int,
         min_silence_chunks: int,
         pre_roll_chunks: int,
+        vad_sample_rate: int = 16000,
     ) -> None:
         self._sample_rate = sample_rate
+        self._vad_sample_rate = vad_sample_rate
         self._max_phrase_chunks = max_phrase_chunks
         self._min_silence_chunks = min_silence_chunks
         self._pre_roll_chunks = pre_roll_chunks
@@ -46,17 +54,36 @@ class VADProcessor(IVADProcessor):
             frame_buffer=bytearray(),
         )
 
+    def _resample_for_vad(self, audio_bytes: bytes) -> bytes:
+        """
+        Downsample incoming audio to the sample rate expected by WebRTC VAD.
+
+        WebRTC VAD only supports 8, 16, 32, or 48 kHz.  When the client
+        streams at 24 kHz (Mimi native) we resample each frame to 16 kHz
+        before passing it to the VAD engine.
+        """
+        audio = np.frombuffer(audio_bytes, dtype=np.int16).astype(
+            np.float32) / 32768.0
+        resampled = librosa.resample(
+            audio,
+            orig_sr=self._sample_rate,
+            target_sr=self._vad_sample_rate,
+        )
+        return (resampled * 32768).astype(np.int16).tobytes()
+
     def is_speech(self, audio_bytes: bytes) -> bool:
         """
         Stateless check on first complete frame only.
-        Fast path for interrupt detection. No buffer side effects.
+
+        Fast path for interrupt detection.  No buffer side effects.
+        Frames are resampled to ``_vad_sample_rate`` when necessary.
         """
         if len(audio_bytes) >= self._frame_bytes:
             try:
-                return self._vad.is_speech(
-                    bytes(audio_bytes[: self._frame_bytes]),
-                    self._sample_rate,
-                )
+                frame_data = audio_bytes[: self._frame_bytes]
+                if self._sample_rate != self._vad_sample_rate:
+                    frame_data = self._resample_for_vad(frame_data)
+                return self._vad.is_speech(frame_data, self._vad_sample_rate)
             except Exception:
                 return False
         return False
@@ -81,7 +108,12 @@ class VADProcessor(IVADProcessor):
             offset += frame_bytes
 
             state.pre_roll.append(frame)
-            speech = self._vad.is_speech(frame, self._sample_rate)
+
+            # Resample for VAD if sample rates differ
+            vad_frame = frame
+            if self._sample_rate != self._vad_sample_rate:
+                vad_frame = self._resample_for_vad(frame)
+            speech = self._vad.is_speech(vad_frame, self._vad_sample_rate)
 
             print(
                 f"SPEECH={speech!s:<5} "

@@ -1,5 +1,5 @@
 import asyncio
-from numba import np
+import numpy as np
 
 
 def calculate_rms(audio_bytes: bytes):
