@@ -28,6 +28,18 @@ class InterruptPayload(BaseModel):
     type: str = "interrupt_clear"
 
 
+class AudioChunkPayload(BaseModel):
+    """Binary audio chunk sent over WebSocket."""
+    type: str = "audio_chunk"
+    sample_rate: int = 24000
+    format: str = "pcm_int16"
+
+
+class AudioEndPayload(BaseModel):
+    """Signals end of audio stream."""
+    type: str = "audio_end"
+
+
 class WhisperConfig(BaseModel):
     model_name: str = "base"
     device: str = "cpu"

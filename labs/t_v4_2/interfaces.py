@@ -1,6 +1,7 @@
 from __future__ import annotations
+import asyncio
 from abc import ABC, abstractmethod
-from typing import Tuple, Optional, List
+from typing import Tuple, Optional, Dict, List
 import numpy as np
 import torch
 from models import VADState
@@ -86,3 +87,19 @@ class ISessionHandler(ABC):
     @abstractmethod
     async def run(self) -> None:
         """Start all coroutines (inbound, model loop, outbound) and wait."""
+
+
+class ISessionManager(ABC):
+    """Manages shared state between transcription and audio endpoints."""
+
+    @abstractmethod
+    def register(self, session_id: str) -> asyncio.Queue[bytes]:
+        """Create and return an audio queue for a session."""
+
+    @abstractmethod
+    def get_audio_queue(self, session_id: str) -> Optional[asyncio.Queue[bytes]]:
+        """Get the audio queue for a session."""
+
+    @abstractmethod
+    def unregister(self, session_id: str) -> None:
+        """Remove session state on disconnect."""

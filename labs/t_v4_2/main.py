@@ -1,4 +1,6 @@
 from session import WebSocketSession
+from audio_session import AudioStreamSession
+from session_manager import SessionManager
 from vad_processor import VADProcessor
 from transcriber import WhisperTranscriber
 from frame_aggregator import AudioFrameAggregator
@@ -47,11 +49,13 @@ _mimi_codec = MimiCodec(
     num_codebooks=config.mimi_num_codebooks,
 )
 
+_manager = SessionManager()
+
 
 @app.websocket("/ws/transcriptions/{session_id}")
 async def websocket_transcriptions(ws: WebSocket, session_id: str) -> None:
     await ws.accept()
-    print(f"[{session_id}] connected")
+    print(f"[{session_id}] connected (transcriptions)")
 
     session = WebSocketSession(
         ws=ws,
@@ -60,9 +64,25 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str) -> None:
         vad_processor=_vad_processor,
         frame_aggregator=_aggregator,
         mimi_codec=_mimi_codec,
+        session_manager=_manager,
     )
 
     await session.run()
+
+
+@app.websocket("/ws/audio/{session_id}")
+async def websocket_audio(ws: WebSocket, session_id: str) -> None:
+    await ws.accept()
+    print(f"[{session_id}] connected (audio stream)")
+
+    session = AudioStreamSession(
+        ws=ws,
+        session_id=session_id,
+        session_manager=_manager,
+    )
+
+    await session.run()
+
 
 if __name__ == "__main__":
     import uvicorn
