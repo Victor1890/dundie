@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from collections import deque
 from faster_whisper import WhisperModel
 import numpy as np
+import asyncio
 
 app = FastAPI(
     title="Whisper WebSocket API"
@@ -20,6 +21,7 @@ app.add_middleware(
 
 SAMPLE_RATE = 16000
 RMS_THRESHOLD = 800
+MAX_PHRASE_CHUNKS = 150
 MIN_SILENCE_CHUNKS = 5
 PRE_ROLL_CHUNKS = 3
 
@@ -71,13 +73,14 @@ def transcribe_phrase(audio_bytes: bytes):
     segments, info = model.transcribe(
         audio,
         language="en",
+        beam_size=1,                    # Greedy decoding
+        temperature=0.0,                # No fallback retries
+        without_timestamps=True,        # Skip alignment math
+        condition_on_previous_text=False,
         vad_filter=False,
     )
 
-    text = " ".join(
-        segment.text
-        for segment in segments
-    )
+    text = " ".join(segment.text for segment in segments)
 
     return text.strip()
 
@@ -137,7 +140,7 @@ def process_audio_chunk(
     elif state == "RECORDING":
         current_phrase.extend(data)
 
-        if rms < RMS_THRESHOLD:
+        if rms < RMS_THRESHOLD or len(current_phrase) >= MAX_PHRASE_CHUNKS * len(data):
 
             silence_counter += 1
 
@@ -202,7 +205,7 @@ async def websocket_transcriptions(ws: WebSocket, session_id: str,):
 
             if completed_phrase:
 
-                text = transcribe_phrase(completed_phrase)
+                text = await asyncio.to_thread(transcribe_phrase, completed_phrase)
 
                 print(
                     f"[{session_id}] "
