@@ -35,26 +35,35 @@ This checklist maps out the technical modifications required to transform a trad
 
 ---
 
-## 🟧 Phase 3: Network-to-Model Real-Time Alignment
-*Your script relies on arbitrary network chunks. Sesame expects uniform, continuous inputs matched to its model clock.*
+## 🟧 Phase 3: Hardware to 12.5 Hz Model Clock Synchronization
+*Goal: Realign volatile network packets into uniform chronological windows native to Mimi's neural heartbeat.*
 
-- [ ] **Change the sample rate**: Update `SAMPLE_RATE = 16000` to `24000` (24 kHz) to natively match Sesame's high-fidelity audio pipeline.
-- [ ] **Build an 80ms Frame Bundler**: Sesame’s Mimi tokenizer requires a strict **12.5 Hz cadence** (updates exactly every 80ms). Create a sliding window buffer that aggregates your arbitrary WebSocket binary chunks and yields chunks of exactly `24000 * 0.080 = 1920` samples.
-- [ ] **Deprecate batch processing**: Remove `Faster-Whisper` and `model.transcribe()`. Replace it with a model architecture that accepts streaming features packet-by-packet without waiting for a full phrase to end.
-
----
-
-## 🟥 Phase 4: Tokenization & Multi-Codebook Math (Mimi Integration)
-*Your script treats audio as flat 1D arrays of floats. You must swap text characters for multi-dimensional neural vectors.*
-
-- [ ] **Integrate Mimi (Neural Audio Codec Model)**: Replace your text pipeline with the open-source Mimi neural audio tokenizer to compress incoming 80ms raw frames directly into multi-dimensional discrete codebook matrices.
-- [ ] **Implement Multi-Codebook assembly logic**: Update your data handlers to process Mimi’s split RVQ structure, managing shape `[Sequence Length, Number of Codebooks]` rather than single-dimensional raw PCM bytes.
-- [ ] **Set up an Autoregressive Model Loop**: Implement the generator loop where the core transformer predicts the semantic base token ("zeroth codebook"), and passes it to the acoustic depth decoder to complete the sound properties.
+- [ ] **Configure 24 kHz Monophonic Audio Stream**: Standardize client-side Web-Audio API recording to output uncompressed, single-channel 16-bit signed PCM audio at a strict **24,000 Hz sample rate**.
+- [ ] **Build a Sliding-Window Frame Aggregator**: Write a sliding array-buffer layer that collects arbitrary incoming network packet sizes and cleanly chunks them into strict 80-millisecond windows (`24000 samples/sec * 0.080 sec = 1920 samples`).
+- [ ] **Initialize the Stateful Codec Layer**: Install the necessary open-source PyTorch libraries and load the Kyutai Mimi model weight architecture:
+  ```python
+  from transformers import MimiModel, MimiFeatureExtractor
+  mimi_extractor = MimiFeatureExtractor.from_pretrained("kyutai/mimi")
+  mimi_codec = MimiModel.from_pretrained("kyutai/mimi").to("cuda")
+  ```
 
 ---
 
-## 🟦 Phase 5: Prompt Injection & Client Synchronization
-*Your script can only respond to what the user says. A true assistant must weave system knowledge and smooth networking together.*
+## 🟥 Phase 4: Token Ingestion & Conversational Codebook Inference
+*Goal: Transition away from text string reading. Feed discrete acoustic matrices into the neural model's brain.*
 
-- [ ] **Implement Interleaved Prompt Injection**: Build an ingestion manager that allows the server to inject raw text strings (like API updates, tools, or memory prompts) and convert them into tokens that mix seamlessly with the user's audio token stream.
-- [ ] **Deploy a Client-Side Jitter Buffer**: Build or implement a client-side audio consumer queue in the frontend browser to smoothly stitch together incoming 24 kHz WebSocket raw packets, removing popping and robotic clicks caused by network jitter.
+- [ ] **Implement Mimi Codebook Compression**: Pass the synchronous 1920-sample audio vectors through `mimi_codec.encode()`, translating raw continuous audio into discrete Multi-Layer Residual Vector Quantization (RVQ) token tensors.
+- [ ] **Integrate the Audio-Language Model (CSM) Backbone**: Download and load an autoregressive model pretrained on Mimi audio tokens (such as `SesameAILabs/csm` or Kyutai's Moshi core).
+- [ ] **Map Inbound Tokens to Transformer Context**: Feed the primary semantic layers (the "zeroth codebook tokens") directly into the transformer's multi-head attention cache, allowing the model to interpret speech features directly without any Intermediate Text Translation.
+- [ ] **Run Parallel Background Text Logging**: Fork the internal attention layer outputs to a background task that asynchronously translates tokens to text strings strictly for rendering UI text logs, keeping it off the critical latency path.
+
+---
+
+## 🟦 Phase 5: Generative Token Synthesis & Waveform Reconstruction
+*Goal: Reconstruct predicted token indices back into full-fidelity continuous audio waves on a rolling loop.*
+
+- [ ] **Execute Autoregressive Token Generation**: Run inference on the CSM Backbone to predict the next sequential block of response tokens based on the conversational memory context.
+- [ ] **Assemble Multi-Dimensional RVQ Tensors**: Package the primary generated semantic tokens and secondary acoustic depth tokens back into the expected matrix shape: `[Batch, Sequence, Codebooks]`.
+- [ ] **Implement Mimi Waveform Reconstruction**: Pass the generated token matrix directly into `mimi_codec.decode()` to synthesize continuous, high-fidelity 24 kHz float waveforms.
+- [ ] **Normalize and Stream Hardware Audio Bytes**: Cast the output float values back into standard uncompressed 16-bit integer bytes (`np.int16`) and push them into the `output_queue` for immediate streaming over the WebSocket.
+- [ ] **Deploy Client Jitter Stamping**: Implement a micro-consumer audio queue on the frontend client (JavaScript AudioWorklet) to seamlessly link incoming raw 80ms binary bursts, preventing audible clicks or line drift.
