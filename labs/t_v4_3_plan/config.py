@@ -47,6 +47,11 @@ class LLMConfig:
     max_new_tokens: int = 150
     temperature: float = 0.8
     timeout_s: float = 3.0
+    system_prompt: str = (
+        "You are a helpful conversational assistant. "
+        "Respond naturally in 1-2 sentences. "
+        "Use contractions and speak casually."
+    )
 
 
 @dataclass(frozen=True)
