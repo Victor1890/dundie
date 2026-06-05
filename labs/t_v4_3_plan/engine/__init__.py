@@ -1,5 +1,12 @@
 """Core audio processing engines."""
 
+from engine.stt import SpeechToText, TranscriptionResult
 from engine.vad import SpeechState, VADEngine, VADResult
 
-__all__ = ["SpeechState", "VADEngine", "VADResult"]
+__all__ = [
+    "SpeechState",
+    "VADEngine",
+    "VADResult",
+    "SpeechToText",
+    "TranscriptionResult",
+]
