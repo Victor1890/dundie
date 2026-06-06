@@ -16,13 +16,13 @@ class AudioConfig:
 
 @dataclass(frozen=True)
 class VADConfig:
-    """Voice Activity Detection settings."""
+    """Voice Activity Detection settings (RMS-based)."""
 
-    threshold: float = 0.65
-    min_speech_ms: int = 200
-    min_silence_ms: int = 350
-    sample_rate: int = 16000  # Silero native rate
-    min_audio_energy: float = 0.02
+    rms_threshold: float = 800
+    max_phrase_chunks: int = 150
+    min_silence_chunks: int = 5
+    pre_roll_chunks: int = 3
+    sample_rate: int = 16000
     echo_cooldown_ms: int = 150
 
 

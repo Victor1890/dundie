@@ -1,11 +1,13 @@
-"""Voice Activity Detection using Silero VAD."""
+"""Voice Activity Detection using RMS energy."""
 
 from __future__ import annotations
 
 import threading
-import time
+from collections import deque
 from dataclasses import dataclass
 from enum import Enum, auto
+
+import numpy as np
 import torch
 from config import VADConfig
 
@@ -28,52 +30,45 @@ class VADResult:
     state: SpeechState
     speech_duration_ms: float
     silence_duration_ms: float
-    audio_chunk: torch.Tensor | None = None  # Raw audio chunk
-    is_complete: bool = False  # True when speech ended and phrase ready
+    audio_chunk: torch.Tensor | None = None
+    is_complete: bool = False
 
 
 class VADEngine:
-    """Silero VAD with state tracking.
+    """RMS-based VAD with state tracking.
 
-    Processes 24kHz audio chunks and detects speech start/end events.
-    Resamples internally to 16kHz for Silero (512 samples = 32ms).
-    Thread-safe via RLock.
+    Processes 24kHz Float32 audio chunks, converts to Int16 bytes,
+    and detects speech start/end via RMS energy threshold.
+    Returns completed phrases as Float32 tensors.
     """
 
     def __init__(self, config: VADConfig) -> None:
-        if torch is None:
-            raise ImportError("torch is required for VADEngine")
-
         self._config = config
         self._lock = threading.RLock()
 
-        self._model, _ = torch.hub.load(
-            repo_or_dir="snakers4/silero-vad",
-            model="silero_vad",
-            force_reload=False,
-            onnx=False,
-        )
-        self._model.eval()
-
-        # State tracking (protected by _lock)
-        self._is_speech: bool = False
+        # State tracking
+        self._state: str = "WAITING"
+        self._phrase_id: int = 0
+        self._silence_counter: int = 0
+        self._current_phrase: bytearray = bytearray()
+        self._pre_roll: deque[bytes] = deque(maxlen=self._pre_roll_chunks)
         self._speech_start: float = 0.0
-        self._silence_start: float = time.time()
         self._last_speech_end: float = 0.0
 
-        # Audio accumulation (like old vad_processor.py)
-        self._buffer: list[torch.Tensor] = []  # Accumulates during speech
-        self._pre_roll: list[torch.Tensor] = []  # Pre-speech buffer (optional)
+    @property
+    def _pre_roll_chunks(self) -> int:
+        return self._config.pre_roll_chunks
 
     def process(self, audio_chunk: torch.Tensor) -> VADResult:
-        """Process a 24kHz audio chunk.
+        """Process a 24kHz Float32 audio chunk.
 
         Args:
             audio_chunk: Float32 tensor at 24kHz.
 
         Returns:
-            VADResult with speech detection info and accumulated audio.
+            VADResult with speech detection info and completed phrase (if any).
         """
+        import time
 
         # Ensure correct format
         if audio_chunk.dtype != torch.float32:
@@ -81,126 +76,124 @@ class VADEngine:
         if audio_chunk.dim() > 1:
             audio_chunk = audio_chunk.squeeze()
 
-        # Resample 24kHz → 16kHz for Silero
-        if self._config.sample_rate == 24000 and len(audio_chunk) > 0:
-            audio_chunk = self._resample(audio_chunk, 24000, 16000)
+        # Convert Float32 tensor -> Int16 bytes for RMS calculation
+        audio_np = audio_chunk.numpy()
+        audio_int16 = (audio_np * 32768).clip(-32768, 32767).astype(np.int16)
+        audio_bytes = audio_int16.tobytes()
 
-        # Silero requires exactly 512 samples at 16kHz (32ms)
-        if len(audio_chunk) < 512:
-            audio_chunk = torch.nn.functional.pad(
-                audio_chunk, (0, 512 - len(audio_chunk)))
+        # Calculate RMS
+        rms = self._calculate_rms(audio_bytes)
+        is_speech = rms >= self._config.rms_threshold
 
-        vad_input = audio_chunk[:512]
-
-        # Run VAD
-        with torch.no_grad():
-            speech_prob = self._model(vad_input, 16000).item()
-
-        is_speech = speech_prob > self._config.threshold
+        # Track timing
         current_time = time.time()
-
-        audio_for_result: torch.Tensor | None = None
-        is_complete = False
+        speech_duration = 0.0
+        silence_duration = 0.0
+        state = SpeechState.SILENCE
+        completed_phrase: bytes | None = None
 
         with self._lock:
-            state = self._transition(is_speech, current_time, speech_prob)
+            self._pre_roll.append(audio_bytes)
 
-            # Accumulate audio during speech
-            if state == SpeechState.JUST_STARTED:
-                self._buffer = [audio_chunk]  # Start fresh
-            elif state == SpeechState.SPEAKING:
-                self._buffer.append(audio_chunk)
-            elif state == SpeechState.JUST_ENDED:
-                # Speech ended - return complete phrase
-                is_complete = True
-                if self._buffer:
-                    audio_for_result = torch.cat(self._buffer)
-                self._buffer = []
-            elif state == SpeechState.SILENCE:
-                self._buffer = []
+            if self._state == "WAITING":
+                if is_speech:
+                    # Start recording
+                    self._state = "RECORDING"
+                    self._silence_counter = 0
+                    self._current_phrase = bytearray()
+                    self._speech_start = current_time
 
-            speech_duration = 0.0
-            silence_duration = 0.0
+                    # Flush pre-roll into phrase
+                    for chunk in self._pre_roll:
+                        self._current_phrase.extend(chunk)
+                    self._current_phrase.extend(audio_bytes)
 
-            if self._is_speech and self._speech_start > 0:
+                    state = SpeechState.JUST_STARTED
+                else:
+                    state = SpeechState.SILENCE
+
+            elif self._state == "RECORDING":
+                self._current_phrase.extend(audio_bytes)
+
+                if not is_speech or len(
+                    self._current_phrase
+                ) >= self._config.max_phrase_chunks * len(audio_bytes):
+                    self._silence_counter += 1
+
+                    if self._silence_counter >= self._config.min_silence_chunks:
+                        # Complete phrase
+                        completed_phrase = bytes(self._current_phrase)
+                        self._phrase_id += 1
+                        self._state = "WAITING"
+                        self._silence_counter = 0
+                        self._current_phrase = bytearray()
+                        self._last_speech_end = current_time
+
+                        state = SpeechState.JUST_ENDED
+                    else:
+                        state = SpeechState.SPEAKING
+                else:
+                    self._silence_counter = 0
+                    state = SpeechState.SPEAKING
+
+            # Calculate durations
+            if self._state == "RECORDING" and self._speech_start > 0:
                 speech_duration = (current_time - self._speech_start) * 1000
-            elif not self._is_speech and self._silence_start > 0:
-                silence_duration = (current_time - self._silence_start) * 1000
+            elif self._state == "WAITING" and self._last_speech_end > 0:
+                silence_duration = (current_time - self._last_speech_end) * 1000
+
+        # Convert completed phrase bytes -> Float32 tensor for STT
+        audio_tensor: torch.Tensor | None = None
+        is_complete = False
+        if completed_phrase is not None:
+            is_complete = True
+            samples = (
+                np.frombuffer(completed_phrase, dtype=np.int16).astype(np.float32)
+                / 32768.0
+            )
+            audio_tensor = torch.from_numpy(samples)
 
         return VADResult(
             is_speech=is_speech,
-            confidence=speech_prob,
+            confidence=rms,
             state=state,
             speech_duration_ms=speech_duration,
             silence_duration_ms=silence_duration,
-            audio_chunk=audio_for_result,
+            audio_chunk=audio_tensor,
             is_complete=is_complete,
         )
 
     def reset(self) -> None:
         """Reset state between utterances."""
         with self._lock:
-            self._is_speech = False
+            self._state = "WAITING"
+            self._phrase_id = 0
+            self._silence_counter = 0
+            self._current_phrase = bytearray()
+            self._pre_roll.clear()
             self._speech_start = 0.0
-            self._silence_start = time.time()
             self._last_speech_end = 0.0
-            self._buffer = []
-            self._pre_roll = []
 
-        if self._model is not None:
-            self._model.reset_states()
-
-    def _transition(self, is_speech: bool, now: float, confidence: float) -> SpeechState:
-        """Determine state transition (called under lock)."""
-        min_speech_s = self._config.min_speech_ms / 1000
-        min_silence_s = self._config.min_silence_ms / 1000
-
-        if is_speech and not self._is_speech:
-            # Speech started
-            speech_duration = now - self._speech_start if self._speech_start > 0 else 0.0
-            if speech_duration >= min_speech_s or self._speech_start == 0:
-                self._is_speech = True
-                self._speech_start = now
-                self._silence_start = 0.0
-                return SpeechState.JUST_STARTED
-
-        elif is_speech and self._is_speech:
-            # Still speaking
-            self._silence_start = 0.0
-            return SpeechState.SPEAKING
-
-        elif not is_speech and self._is_speech:
-            # Might be ending
-            if self._silence_start == 0.0:
-                self._silence_start = now
-
-            silence_duration = now - self._silence_start
-            if silence_duration >= min_silence_s:
-                self._is_speech = False
-                self._last_speech_end = now
-                self._silence_start = now
-                return SpeechState.JUST_ENDED
-
-            return SpeechState.SPEAKING
-
-        # Silence
-        if self._silence_start == 0.0:
-            self._silence_start = now
-        return SpeechState.SILENCE
-
-    @staticmethod
-    def _resample(audio: torch.Tensor, orig_sr: int, target_sr: int) -> torch.Tensor:
-        """Resample audio using linear interpolation."""
-        if orig_sr == target_sr:
-            return audio
-
-        ratio = target_sr / orig_sr
-        new_length = int(len(audio) * ratio)
-        indices = torch.linspace(0, len(audio) - 1, new_length)
-        return torch.interp(indices, torch.arange(len(audio).float(), device=audio.device), audio)
+    def _calculate_rms(self, audio_bytes: bytes) -> float:
+        samples = np.frombuffer(audio_bytes, dtype=np.int16)
+        if len(samples) == 0:
+            return 0.0
+        samples = samples.astype(np.float32)
+        return float(np.sqrt(np.mean(samples**2)))
 
     @property
     def last_speech_end(self) -> float:
         """Timestamp of last speech end (for echo cooldown)."""
         with self._lock:
             return self._last_speech_end
+
+    @property
+    def stats(self) -> dict:
+        """Current VAD statistics."""
+        with self._lock:
+            return {
+                "state": self._state,
+                "phrase_id": self._phrase_id,
+                "silence_counter": self._silence_counter,
+                "phrase_size": len(self._current_phrase),
+            }

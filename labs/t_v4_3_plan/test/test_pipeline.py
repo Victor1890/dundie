@@ -79,10 +79,10 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
 
         # Log speech events
         if vad_result.state == SpeechState.JUST_STARTED:
-            print(f"\n[{timestamp:6.2f}s] SPEECH START (conf: {vad_result.confidence:.2f})")
+            print(f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})")
 
         elif vad_result.state == SpeechState.JUST_ENDED:
-            print(f"[{timestamp:6.2f}s] SPEECH END   (conf: {vad_result.confidence:.2f})")
+            print(f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})")
 
             if vad_result.audio_chunk is None:
                 continue
@@ -132,10 +132,14 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
             print("-" * 60)
 
     # Flush remaining speech at EOF (file ended during speech)
-    if vad._is_speech and vad._buffer:
-        print(f"\n[EOF] Flushing remaining speech ({len(vad._buffer)} chunks)")
-        audio_chunk = torch.cat(vad._buffer)
-        vad._buffer = []
+    if vad._state == "RECORDING" and vad._current_phrase:
+        print(f"\n[EOF] Flushing remaining speech ({len(vad._current_phrase)} bytes)")
+        import numpy as np
+        completed = bytes(vad._current_phrase)
+        samples = np.frombuffer(completed, dtype=np.int16).astype(np.float32) / 32768.0
+        audio_chunk = torch.from_numpy(samples)
+        vad._state = "WAITING"
+        vad._current_phrase = bytearray()
 
         print(f"  -> STT processing ({len(audio_chunk)} samples)...")
         stt_start = time.perf_counter()
