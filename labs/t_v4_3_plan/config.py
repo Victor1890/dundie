@@ -40,18 +40,13 @@ class STTConfig:
 @dataclass(frozen=True)
 class LLMConfig:
     """LLM settings."""
-
-    provider: str = "ollama"
-    model_id: str = "llama3.2:3b"
-    base_url: str = "http://localhost:11434"
-    max_new_tokens: int = 150
+    provider: str = "openai"
+    model_id: str = "gpt-4o-mini"
+    base_url: str = "https://api.openai.com"
+    api_key: str = ""
     temperature: float = 0.8
+    max_new_tokens: int = 1024
     timeout_s: float = 3.0
-    system_prompt: str = (
-        "You are a helpful conversational assistant. "
-        "Respond naturally in 1-2 sentences. "
-        "Use contractions and speak casually."
-    )
 
 
 @dataclass(frozen=True)

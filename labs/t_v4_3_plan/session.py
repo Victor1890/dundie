@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
 from enum import Enum, auto
 from typing import Protocol
-
 from config import AppConfig
 from conversation.manager import ConversationManager, ConversationState
 from engine.llm import LLMEngine, LLMResponse
 from engine.stt import SpeechToText
 from engine.vad import SpeechState, VADEngine
-
-try:
-    import torch
-except ImportError:
-    torch = None  # type: ignore[assignment]
+import torch
 
 
 class ResponseCallback(Protocol):
@@ -46,11 +40,10 @@ class SessionHandler:
         self._config = config
         self._send = send
 
-        # Components (initialized in initialize())
-        self._vad: VADEngine | None = None
-        self._stt: SpeechToText | None = None
-        self._llm: LLMEngine | None = None
-        self._conversation: ConversationManager | None = None
+        self._vad = VADEngine(self._config.vad)
+        self._stt = SpeechToText(self._config.stt)
+        self._llm = LLMEngine(self._config.llm)
+        self._conversation = ConversationManager()
 
         # State
         self._state: SessionState = SessionState.IDLE
@@ -62,32 +55,15 @@ class SessionHandler:
         self._start_time: float = time.time()
         self._total_audio_processed: float = 0.0
 
-    async def initialize(self) -> None:
-        """Initialize all components."""
-        self._vad = VADEngine(self._config.vad)
-        self._stt = SpeechToText(self._config.stt)
-        self._llm = LLMEngine(self._config.llm)
-        self._conversation = ConversationManager()
-
-        # Initialize LLM (async)
-        await self._llm.initialize()
-
-        # Initialize VAD (loads model)
-        self._vad.initialize()
-
-        self._state = SessionState.IDLE
-
     async def handle_audio(self, audio: torch.Tensor) -> None:
         """Process incoming audio chunk.
 
         Args:
             audio: Float32 tensor at 24kHz, mono.
         """
-        if self._vad is None or self._stt is None or self._llm is None:
-            raise RuntimeError("Session not initialized")
-
         # Echo cancellation: skip if assistant just stopped
         if self._assistant_stop_time > 0:
+            print("Canceling the Echo")
             elapsed = (time.time() - self._assistant_stop_time) * 1000
             if elapsed < self._config.vad.echo_cooldown_ms:
                 return
@@ -99,11 +75,14 @@ class SessionHandler:
 
         # Handle state transitions
         if vad_result.state == SpeechState.JUST_STARTED:
+            print("Listening the voice user")
             self._state = SessionState.LISTENING
             if self._conversation:
                 self._conversation.user_started_speaking()
 
         elif vad_result.state == SpeechState.JUST_ENDED:
+
+            print("Transcribe and generate response")
             # Transcribe and generate response
             if vad_result.audio_chunk is not None and self._conversation:
                 # Run STT in thread pool to avoid blocking
@@ -111,7 +90,8 @@ class SessionHandler:
                     self._stt.transcribe, vad_result.audio_chunk
                 )
 
-                # Send transcription
+                # TODO: Disable temporally
+
                 await self._send({
                     "type": "transcription",
                     "text": stt_result.text,
@@ -131,8 +111,6 @@ class SessionHandler:
 
     async def _generate_response(self) -> None:
         """Generate LLM response and send it."""
-        if self._llm is None or self._conversation is None:
-            return
 
         self._state = SessionState.THINKING
         self._conversation.assistant_started_speaking()

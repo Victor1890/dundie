@@ -4,20 +4,10 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-
 from config import STTConfig, get_device
-
-try:
-    import torch
-    import torchaudio
-except ImportError:
-    torch = None  # type: ignore[assignment]
-    torchaudio = None  # type: ignore[assignment]
-
-try:
-    from faster_whisper import WhisperModel
-except ImportError:
-    WhisperModel = None  # type: ignore[assignment,misc]
+from faster_whisper import WhisperModel
+import torch
+import torchaudio
 
 
 @dataclass(frozen=True)
@@ -40,43 +30,17 @@ class SpeechToText:
 
     def __init__(self, config: STTConfig) -> None:
         self._config = config
-        self._model: WhisperModel | None = None
-        self._resampler: torchaudio.transforms.Resample | None = None
-        self._device: str = "cpu"
-        self._initialized = False
-
-        # Performance tracking
-        self._total_transcriptions: int = 0
-        self._total_time: float = 0.0
-
-    def initialize(self) -> None:
-        """Load Whisper model and create resampler."""
-        if self._initialized:
-            return
-
-        if WhisperModel is None:
-            raise ImportError("faster-whisper is required for SpeechToText")
-
-        # Determine device
-        self._device = (
-            get_device() if self._config.device == "auto" else self._config.device
+        self._device = (get_device() if self._config.device ==
+                        "auto" else self._config.device)
+        self._resampler = torchaudio.transforms.Resample(
+            orig_freq=24000,
+            new_freq=16000,
         )
-
-        # Load model
         self._model = WhisperModel(
             self._config.model_size,
             device=self._device,
             compute_type=self._config.compute_type,
         )
-
-        # Create resampler (24kHz → 16kHz)
-        if torchaudio is not None:
-            self._resampler = torchaudio.transforms.Resample(
-                orig_freq=24000,
-                new_freq=16000,
-            )
-
-        self._initialized = True
 
     def transcribe(self, audio: torch.Tensor) -> TranscriptionResult:
         """Transcribe 24kHz audio.
@@ -87,12 +51,6 @@ class SpeechToText:
         Returns:
             TranscriptionResult with text and metadata.
         """
-        if not self._initialized:
-            self.initialize()
-
-        if self._model is None:
-            raise RuntimeError("Whisper model not initialized")
-
         start_time = time.perf_counter()
 
         # Ensure correct format
@@ -127,10 +85,6 @@ class SpeechToText:
 
         duration_ms = (time.perf_counter() - start_time) * 1000
 
-        # Update stats
-        self._total_transcriptions += 1
-        self._total_time += duration_ms
-
         return TranscriptionResult(
             text=text,
             language=info.language,
@@ -151,24 +105,6 @@ class SpeechToText:
         new_length = int(len(audio) * ratio)
         indices = torch.linspace(0, len(audio) - 1, new_length)
         return torch.interp(
-            indices, torch.arange(len(audio).float(), device=audio.device), audio
+            indices, torch.arange(len(audio).float(),
+                                  device=audio.device), audio
         )
-
-    @property
-    def is_initialized(self) -> bool:
-        """Check if model is loaded."""
-        return self._initialized
-
-    @property
-    def stats(self) -> dict:
-        """Performance statistics."""
-        avg_time = (
-            self._total_time / self._total_transcriptions
-            if self._total_transcriptions > 0
-            else 0.0
-        )
-        return {
-            "total_transcriptions": self._total_transcriptions,
-            "total_time_ms": self._total_time,
-            "avg_time_ms": avg_time,
-        }

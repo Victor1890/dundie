@@ -6,13 +6,8 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum, auto
-
+import torch
 from config import VADConfig
-
-try:
-    import torch
-except ImportError:
-    torch = None  # type: ignore[assignment]
 
 
 class SpeechState(Enum):
@@ -50,24 +45,7 @@ class VADEngine:
             raise ImportError("torch is required for VADEngine")
 
         self._config = config
-        self._model: torch.jit.ScriptModule | None = None
         self._lock = threading.RLock()
-        self._initialized = False
-
-        # State tracking (protected by _lock)
-        self._is_speech: bool = False
-        self._speech_start: float = 0.0
-        self._silence_start: float = 0.0
-        self._last_speech_end: float = 0.0
-
-        # Audio accumulation (like old vad_processor.py)
-        self._buffer: list[torch.Tensor] = []  # Accumulates during speech
-        self._pre_roll: list[torch.Tensor] = []  # Pre-speech buffer (optional)
-
-    def initialize(self) -> None:
-        """Load Silero VAD model."""
-        if self._initialized:
-            return
 
         self._model, _ = torch.hub.load(
             repo_or_dir="snakers4/silero-vad",
@@ -76,8 +54,16 @@ class VADEngine:
             onnx=False,
         )
         self._model.eval()
-        self._silence_start = time.time()
-        self._initialized = True
+
+        # State tracking (protected by _lock)
+        self._is_speech: bool = False
+        self._speech_start: float = 0.0
+        self._silence_start: float = time.time()
+        self._last_speech_end: float = 0.0
+
+        # Audio accumulation (like old vad_processor.py)
+        self._buffer: list[torch.Tensor] = []  # Accumulates during speech
+        self._pre_roll: list[torch.Tensor] = []  # Pre-speech buffer (optional)
 
     def process(self, audio_chunk: torch.Tensor) -> VADResult:
         """Process a 24kHz audio chunk.
@@ -88,8 +74,6 @@ class VADEngine:
         Returns:
             VADResult with speech detection info and accumulated audio.
         """
-        if not self._initialized:
-            self.initialize()
 
         # Ensure correct format
         if audio_chunk.dtype != torch.float32:
@@ -214,11 +198,6 @@ class VADEngine:
         new_length = int(len(audio) * ratio)
         indices = torch.linspace(0, len(audio) - 1, new_length)
         return torch.interp(indices, torch.arange(len(audio).float(), device=audio.device), audio)
-
-    @property
-    def is_initialized(self) -> bool:
-        """Check if model is loaded."""
-        return self._initialized
 
     @property
     def last_speech_end(self) -> float:
