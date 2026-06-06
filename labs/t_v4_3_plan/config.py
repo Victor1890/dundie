@@ -40,10 +40,11 @@ class STTConfig:
 @dataclass(frozen=True)
 class LLMConfig:
     """LLM settings."""
+
     provider: str = "openai"
-    model_id: str = "gpt-4o-mini"
-    base_url: str = "https://api.openai.com"
-    api_key: str = ""
+    model_id: str = "google/gemma-4-e2b"
+    base_url: str = "http://localhost:1234"
+    api_key: str = "lm-studio-api-key"
     temperature: float = 0.8
     max_new_tokens: int = 1024
     timeout_s: float = 3.0
