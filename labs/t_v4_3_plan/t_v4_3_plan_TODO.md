@@ -48,7 +48,6 @@ No direct copying — architecture inspired by but not duplicated from external 
       provider: str = "ollama"
       model_id: str = "llama3.2:3b"
       base_url: str = "http://localhost:11434"
-      max_new_tokens: int = 150
       temperature: float = 0.8
       top_p: float = 0.92
       timeout_s: float = 3.0

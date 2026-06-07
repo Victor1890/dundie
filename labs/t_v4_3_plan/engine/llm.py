@@ -82,7 +82,6 @@ class LLMEngine:
                     "model": self._config.model_id,
                     "messages": formatted_messages,
                     "temperature": self._config.temperature,
-                    "max_tokens": self._config.max_new_tokens,
                     "stream": False,
                 },
             )
@@ -145,7 +144,6 @@ class LLMEngine:
                     "model": self._config.model_id,
                     "messages": formatted_messages,
                     "temperature": self._config.temperature,
-                    "max_tokens": self._config.max_new_tokens,
                     "stream": True,
                 },
             ) as response:

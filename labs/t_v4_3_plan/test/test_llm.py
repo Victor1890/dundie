@@ -24,8 +24,6 @@ def get_config() -> LLMConfig:
         api_key=API_KEY,
         model_id=MODEL_ID,
         temperature=0.7,
-        max_new_tokens=10000,
-        timeout_s=10.0,
     )
 
 

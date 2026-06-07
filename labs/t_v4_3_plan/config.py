@@ -57,8 +57,7 @@ class LLMConfig:
     base_url: str = "http://localhost:1234"
     api_key: str = "lm-studio-api-key"
     temperature: float = 0.8
-    max_new_tokens: int = (1024 * 1024) * 24
-    timeout_s: float = 3.0
+    timeout_s: float = 60.0 * 60.0
 
 
 @dataclass(frozen=True)
