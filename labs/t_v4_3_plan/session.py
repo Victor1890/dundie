@@ -12,7 +12,6 @@ from config import AppConfig, RMSVADConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
-from engine.vad import SpeechState
 
 
 class ResponseCallback(Protocol):
@@ -42,15 +41,19 @@ class SessionHandler:
         self._send = send
 
         if self._config.vad_type == "silero":
+            from engine.sileto_vad import SpeechState as SileroSpeechState
             from engine.sileto_vad import VADEngine as SileroVADEngine
 
             self._vad_config = SileroVADConfig()
             self._vad = SileroVADEngine(self._vad_config)
+            self._speech_state = SileroSpeechState
         else:
+            from engine.vad import SpeechState as RMSSpeechState
             from engine.vad import VADEngine
 
             self._vad_config = RMSVADConfig()
             self._vad = VADEngine(self._vad_config)
+            self._speech_state = RMSSpeechState
 
         self._stt = SpeechToText(self._config.stt)
         self._llm = LLMEngine(self._config.llm)
@@ -94,15 +97,17 @@ class SessionHandler:
 
         # Process VAD
         vad_result = self._vad.process(audio)
+        if vad_result.state in [self._speech_state.JUST_STARTED, self._speech_state.JUST_ENDED]:
+            print(f"vad_type: {self._config.vad_type} and vad_result: {vad_result}")
         self._total_audio_processed += len(audio) / 24000
 
         # Handle state transitions
-        if vad_result.state == SpeechState.JUST_STARTED:
+        if vad_result.state == self._speech_state.JUST_STARTED:
             print("Listening the voice user")
             self._state = SessionState.LISTENING
             self._conversation.user_started_speaking()
 
-        elif vad_result.state == SpeechState.JUST_ENDED:
+        elif vad_result.state == self._speech_state.JUST_ENDED:
             print("Transcribe and generate response")
             # Transcribe and generate response
             if vad_result.audio_chunk is not None:
@@ -110,8 +115,6 @@ class SessionHandler:
                 stt_result = await asyncio.to_thread(
                     self._stt.transcribe, vad_result.audio_chunk
                 )
-
-                # TODO: Disable temporally
 
                 await self._send(
                     {
@@ -128,7 +131,7 @@ class SessionHandler:
                 if stt_result.text.strip():
                     await self._generate_response()
 
-        elif vad_result.state == SpeechState.SILENCE:
+        elif vad_result.state == self._speech_state.SILENCE:
             if self._conversation.state == ConversationState.IDLE:
                 self._state = SessionState.IDLE
 

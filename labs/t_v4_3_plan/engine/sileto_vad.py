@@ -154,6 +154,8 @@ class VADEngine:
         state = SpeechState.SILENCE
         audio_for_result: torch.Tensor | None = None
         is_complete = False
+        speech_duration = 0.0
+        silence_duration = 0.0
 
         with self._lock:
             if is_speech and not self._is_speech:
@@ -211,14 +213,11 @@ class VADEngine:
                     self._silence_start = current_time
                 state = SpeechState.SILENCE
 
-        # Calculate durations
-        speech_duration = 0.0
-        silence_duration = 0.0
-
-        if self._is_speech and self._speech_start_time > 0:
-            speech_duration = (current_time - self._speech_start_time) * 1000
-        elif not self._is_speech and self._silence_start > 0:
-            silence_duration = (current_time - self._silence_start) * 1000
+            # Calculate durations (before state changes affect flags)
+            if self._is_speech and self._speech_start_time > 0:
+                speech_duration = (current_time - self._speech_start_time) * 1000
+            elif not self._is_speech and self._silence_start > 0:
+                silence_duration = (current_time - self._silence_start) * 1000
 
         return VADResult(
             is_speech=is_speech,

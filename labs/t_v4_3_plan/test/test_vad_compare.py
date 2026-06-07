@@ -106,10 +106,7 @@ def run_silero_vad(audio: torch.Tensor) -> dict:
     from engine.sileto_vad import SileroVADConfig, SpeechState
     from engine.sileto_vad import VADEngine as SileroVADEngine
 
-    config = SileroVADConfig(
-        threshold=0.8,
-        min_silence_ms=400,
-    )
+    config = SileroVADConfig()
     vad = SileroVADEngine(config)
 
     events = []

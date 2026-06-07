@@ -19,7 +19,7 @@ class AudioConfig:
 class SileroVADConfig:
     """Silero VAD settings (used when vad_type='silero')."""
 
-    threshold: float = 0.7
+    threshold: float = 0.05
     min_speech_ms: int = 100
     min_silence_ms: int = 400
     echo_cooldown_ms: int = 150
@@ -76,7 +76,7 @@ class LatencyConfig:
 class AppConfig:
     """Root configuration."""
 
-    vad_type: Literal["rms", "silero"] = "rms"
+    vad_type: Literal["rms", "silero"] = "silero"
     audio: AudioConfig = field(default_factory=AudioConfig)
     stt: STTConfig = field(default_factory=STTConfig)
     vad: Union[SileroVADConfig, RMSVADConfig] = field(default_factory=RMSVADConfig)
