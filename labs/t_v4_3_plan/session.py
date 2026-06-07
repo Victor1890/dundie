@@ -97,7 +97,10 @@ class SessionHandler:
 
         # Process VAD
         vad_result = self._vad.process(audio)
-        if vad_result.state in [self._speech_state.JUST_STARTED, self._speech_state.JUST_ENDED]:
+        if vad_result.state in [
+            self._speech_state.JUST_STARTED,
+            self._speech_state.JUST_ENDED,
+        ]:
             print(f"vad_type: {self._config.vad_type} and vad_result: {vad_result}")
         self._total_audio_processed += len(audio) / 24000
 
@@ -108,28 +111,36 @@ class SessionHandler:
             self._conversation.user_started_speaking()
 
         elif vad_result.state == self._speech_state.JUST_ENDED:
-            print("Transcribe and generate response")
             # Transcribe and generate response
             if vad_result.audio_chunk is not None:
+                # Pre-STT noise gate: skip if audio is too quiet
+                amplitude = vad_result.audio_chunk.abs().max().item()
+                if amplitude < 0.01:
+                    print(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
+                    return
+
                 # Run STT in thread pool to avoid blocking
                 stt_result = await asyncio.to_thread(
                     self._stt.transcribe, vad_result.audio_chunk
                 )
 
-                await self._send(
-                    {
-                        "type": "transcription",
-                        "text": stt_result.text,
-                        "confidence": stt_result.confidence,
-                    }
-                )
-
-                # Add to conversation
-                self._conversation.user_stopped_speaking(stt_result.text)
-
-                # Generate response if we have valid text
+                # Only send non-empty transcriptions
                 if stt_result.text.strip():
+                    # await self._send(
+                    #     {
+                    #         "type": "transcription",
+                    #         "text": stt_result.text,
+                    #         "confidence": stt_result.confidence,
+                    #     }
+                    # )
+
+                    # Add to conversation
+                    self._conversation.user_stopped_speaking(stt_result.text)
+
+                    # Generate response
                     await self._generate_response()
+                else:
+                    print("STT returned empty text - skipping response")
 
         elif vad_result.state == self._speech_state.SILENCE:
             if self._conversation.state == ConversationState.IDLE:

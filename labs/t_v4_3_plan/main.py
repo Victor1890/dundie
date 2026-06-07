@@ -97,7 +97,6 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             # Convert bytes to tensor
             audio = torch.frombuffer(data, dtype=torch.float32)
 
-            print(f"[{session_id}] Received audio of length {len(audio)}")
             asyncio.create_task(handler.handle_audio(audio))
 
     except WebSocketDisconnect:
