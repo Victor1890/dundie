@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -87,6 +88,13 @@ class VADEngine:
         # Audio accumulation (stores original 24kHz chunks for STT)
         self._buffer: list[torch.Tensor] = []
 
+        # Pre-roll buffer (captures audio before speech confirmed)
+        self._pre_roll_chunks: int = config.pre_roll_chunks
+        self._pre_roll: deque[torch.Tensor] = deque(maxlen=self._pre_roll_chunks)
+
+        # 16kHz accumulator for variable-size chunks
+        self._accumulator: torch.Tensor = torch.empty(0, dtype=torch.float32)
+
         # Chunk timing (audio-clock, not wall-clock)
         self._chunks_since_speech_start: int = 0
         self._chunks_since_silence_start: int = 0
@@ -110,12 +118,26 @@ class VADEngine:
 
         original_chunk = audio_chunk  # Keep 24kHz for STT
 
+        # Buffer pre-roll before state machine
+        self._pre_roll.append(original_chunk)
+
         # Resample 24kHz -> 16kHz for Silero
         audio_16k = _resample(audio_chunk, INPUT_SAMPLE_RATE, SILERO_SAMPLE_RATE)
 
-        # Silero requires exactly 512 samples at 16kHz
-        if len(audio_16k) < SILERO_WINDOW:
-            # Skip undersized chunks (official recommendation)
+        # Accumulate 16kHz samples and process in SILERO_WINDOW-sized windows
+        self._accumulator = torch.cat([self._accumulator, audio_16k])
+
+        speech_probs: list[float] = []
+        while len(self._accumulator) >= SILERO_WINDOW:
+            vad_input = self._accumulator[:SILERO_WINDOW]
+            self._accumulator = self._accumulator[SILERO_WINDOW:]
+
+            with torch.no_grad():
+                prob = self._model(vad_input, SILERO_SAMPLE_RATE).item()
+            speech_probs.append(prob)
+
+        # If no full window processed, return silence (not enough data)
+        if not speech_probs:
             return VADResult(
                 is_speech=False,
                 confidence=0.0,
@@ -124,12 +146,8 @@ class VADEngine:
                 silence_duration_ms=0.0,
             )
 
-        vad_input = audio_16k[:SILERO_WINDOW]
-
-        # Run Silero model
-        with torch.no_grad():
-            speech_prob = self._model(vad_input, SILERO_SAMPLE_RATE).item()
-
+        # Aggregate: mean probability across windows in this chunk
+        speech_prob = sum(speech_probs) / len(speech_probs)
         is_speech = speech_prob > self._config.threshold
 
         current_time = time.time()
@@ -145,8 +163,13 @@ class VADEngine:
                     self._is_speech = True
                     self._speech_start_time = current_time
                     self._silence_start = 0.0
-                    self._buffer = [original_chunk]
                     self._chunks_since_silence_start = 0
+
+                    # Flush pre-roll into buffer (prevents truncation)
+                    self._buffer = list(self._pre_roll)
+                    self._pre_roll.clear()
+                    self._buffer.append(original_chunk)
+
                     state = SpeechState.JUST_STARTED
                 else:
                     state = SpeechState.SILENCE
@@ -154,6 +177,7 @@ class VADEngine:
             elif is_speech and self._is_speech:
                 # Still speaking
                 self._buffer.append(original_chunk)
+                self._pre_roll.clear()
                 self._chunks_since_silence_start = 0
                 state = SpeechState.SPEAKING
 
@@ -167,6 +191,7 @@ class VADEngine:
                     self._silence_start = current_time
                     self._chunks_since_speech_start = 0
                     self._chunks_since_silence_start = 0
+                    self._pre_roll.clear()
 
                     # Return complete phrase (original 24kHz audio)
                     is_complete = True
@@ -213,6 +238,8 @@ class VADEngine:
             self._silence_start = 0.0
             self._last_speech_end = 0.0
             self._buffer = []
+            self._pre_roll.clear()
+            self._accumulator = torch.empty(0, dtype=torch.float32)
             self._chunks_since_speech_start = 0
             self._chunks_since_silence_start = 0
 
@@ -232,6 +259,8 @@ class VADEngine:
             return {
                 "is_speech": self._is_speech,
                 "buffer_size": len(self._buffer),
+                "accumulator_size": len(self._accumulator),
+                "pre_roll_size": len(self._pre_roll),
                 "chunks_speech": self._chunks_since_speech_start,
                 "chunks_silence": self._chunks_since_silence_start,
             }

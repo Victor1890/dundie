@@ -77,7 +77,7 @@ class SpeechToText:
             audio_np,
             language=self._config.language,
             beam_size=self._config.beam_size,
-            vad_filter=True,
+            vad_filter=False,
         )
 
         # Collect text

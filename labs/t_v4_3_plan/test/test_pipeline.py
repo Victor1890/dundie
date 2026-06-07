@@ -15,10 +15,10 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import AppConfig, get_device
-from conversation.manager import ConversationManager
-from engine.llm import LLMEngine, ConversationTurn
+from engine.conversation import ConversationManager
+from engine.llm import ConversationTurn, LLMEngine
 from engine.stt import SpeechToText
-from engine.vad import VADEngine, SpeechState
+from engine.vad import SpeechState, VADEngine
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"
@@ -75,14 +75,18 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
             chunk = torch.nn.functional.pad(chunk, (0, chunk_size - len(chunk)))
 
         vad_result = vad.process(chunk)
-        timestamp = (i / SAMPLE_RATE)
+        timestamp = i / SAMPLE_RATE
 
         # Log speech events
         if vad_result.state == SpeechState.JUST_STARTED:
-            print(f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})")
+            print(
+                f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})"
+            )
 
         elif vad_result.state == SpeechState.JUST_ENDED:
-            print(f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})")
+            print(
+                f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})"
+            )
 
             if vad_result.audio_chunk is None:
                 continue
@@ -94,7 +98,7 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
             stt_ms = (time.perf_counter() - stt_start) * 1000
             stt_total_ms += stt_ms
 
-            print(f"  -> Transcript: \"{stt_result.text}\" ({stt_ms:.0f}ms)")
+            print(f'  -> Transcript: "{stt_result.text}" ({stt_ms:.0f}ms)')
 
             if not stt_result.text.strip():
                 print("  -> (empty, skipping LLM)")
@@ -135,6 +139,7 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
     if vad._state == "RECORDING" and vad._current_phrase:
         print(f"\n[EOF] Flushing remaining speech ({len(vad._current_phrase)} bytes)")
         import numpy as np
+
         completed = bytes(vad._current_phrase)
         samples = np.frombuffer(completed, dtype=np.int16).astype(np.float32) / 32768.0
         audio_chunk = torch.from_numpy(samples)
@@ -147,7 +152,7 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
         stt_ms = (time.perf_counter() - stt_start) * 1000
         stt_total_ms += stt_ms
 
-        print(f"  -> Transcript: \"{stt_result.text}\" ({stt_ms:.0f}ms)")
+        print(f'  -> Transcript: "{stt_result.text}" ({stt_ms:.0f}ms)')
 
         if stt_result.text.strip():
             conversation.user_started_speaking()
@@ -187,7 +192,9 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
     print(f"  Total time: {total_ms:.0f}ms")
     print(f"  STT total:  {stt_total_ms:.0f}ms")
     print(f"  LLM total:  {llm_total_ms:.0f}ms")
-    print(f"  Pipeline:   {total_ms / (len(audio) / SAMPLE_RATE) * 100:.0f}% of real-time")
+    print(
+        f"  Pipeline:   {total_ms / (len(audio) / SAMPLE_RATE) * 100:.0f}% of real-time"
+    )
 
     await llm.close()
 

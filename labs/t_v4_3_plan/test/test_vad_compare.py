@@ -3,10 +3,9 @@
 Compares RMS vs Silero VAD for performance analysis.
 Run manually: python test/test_vad_compare.py
 
-Runs three implementations on identical 24kHz audio chunks:
+Runs two implementations on identical 24kHz audio chunks:
 1. RMS-based VAD
-2. Silero VAD (fixed custom state machine)
-3. Silero VAD (official VADIterator)
+2. Silero VAD
 
 Measures: detection events, processing speed, memory, speech probabilities.
 """
@@ -27,22 +26,35 @@ AUDIO_FILE = os.path.join(
 )
 
 CHUNK_SIZE = 768  # samples per chunk at 24kHz (32ms)
+# Browser sends 24kHz; resample 16kHz recordings to match real input
+INPUT_SAMPLE_RATE = 24000
 
 
 def load_audio(path: str) -> tuple[torch.Tensor, int]:
     audio, sr = sf.read(path, dtype="float32")
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
-    return torch.from_numpy(audio), sr
+    audio = torch.from_numpy(audio)
+
+    # Resample to 24kHz if needed (browser sends 24kHz)
+    if sr != INPUT_SAMPLE_RATE:
+        import torchaudio
+
+        audio = audio.unsqueeze(0)
+        audio = torchaudio.functional.resample(audio, sr, INPUT_SAMPLE_RATE)
+        audio = audio.squeeze()
+        print(f"  Resampled: {sr}Hz -> {INPUT_SAMPLE_RATE}Hz")
+
+    return audio, INPUT_SAMPLE_RATE
 
 
 # -- RMS VAD ----------------------------------------------------------------
 def run_rms_vad(audio: torch.Tensor) -> dict:
-    from config import VADConfig
+    from config import RMSVADConfig
     from engine.vad import SpeechState
     from engine.vad import VADEngine as RMSVADEngine
 
-    config = VADConfig()
+    config = RMSVADConfig()
     vad = RMSVADEngine(config)
 
     events = []
@@ -91,10 +103,13 @@ def run_rms_vad(audio: torch.Tensor) -> dict:
 
 # -- Silero VAD (fixed) ----------------------------------------------------
 def run_silero_vad(audio: torch.Tensor) -> dict:
-    from engine.sileto_vad import SpeechState, VADConfig
+    from engine.sileto_vad import SileroVADConfig, SpeechState
     from engine.sileto_vad import VADEngine as SileroVADEngine
 
-    config = VADConfig()
+    config = SileroVADConfig(
+        threshold=0.8,
+        min_silence_ms=400,
+    )
     vad = SileroVADEngine(config)
 
     events = []
@@ -141,96 +156,6 @@ def run_silero_vad(audio: torch.Tensor) -> dict:
     }
 
 
-# -- Silero VAD (official VADIterator) --------------------------------------
-def run_silero_iterator(audio: torch.Tensor) -> dict:
-    import torchaudio
-
-    torch.set_num_threads(1)
-
-    model, utils = torch.hub.load(
-        repo_or_dir="snakers4/silero-vad",
-        model="silero_vad",
-        force_reload=False,
-        onnx=False,
-    )
-    model.eval()
-
-    VADIterator = utils[3]
-    vad_iter = VADIterator(model, sampling_rate=16000)
-
-    events = []
-    phrases = []
-    chunk_latencies = []
-    probs = []
-
-    tracemalloc.start()
-    mem_before = tracemalloc.get_traced_memory()[0]
-
-    # Accumulate audio during speech for phrase assembly
-    buffer = []
-    speech_start_sample = 0
-
-    t0 = time.perf_counter()
-    for i in range(0, len(audio), CHUNK_SIZE):
-        chunk_24k = audio[i : i + CHUNK_SIZE]
-        if len(chunk_24k) < CHUNK_SIZE:
-            chunk_24k = torch.nn.functional.pad(
-                chunk_24k, (0, CHUNK_SIZE - len(chunk_24k))
-            )
-
-        # Resample to 16kHz for Silero
-        chunk_16k = torchaudio.functional.resample(chunk_24k, 24000, 16000)
-
-        if len(chunk_16k) < 512:
-            continue
-
-        vad_input = chunk_16k[:512]
-
-        ct0 = time.perf_counter()
-        with torch.no_grad():
-            speech_prob = model(vad_input, 16000).item()
-        ct1 = time.perf_counter()
-        chunk_latencies.append((ct1 - ct0) * 1000)
-
-        ts = i / 24000
-        probs.append(speech_prob)
-
-        # Use VADIterator for state management
-        speech_dict = vad_iter(vad_input, return_seconds=False)
-
-        if speech_dict is not None:
-            if "start" in speech_dict:
-                events.append(("START", ts, speech_prob))
-                buffer = [chunk_24k]
-                speech_start_sample = i
-            elif "end" in speech_dict:
-                events.append(("END", ts, speech_prob))
-                buffer.append(chunk_24k)
-                # Assemble phrase from buffered chunks
-                if buffer:
-                    phrase = torch.cat(buffer)
-                    phrases.append(phrase)
-                buffer = []
-        elif buffer:
-            buffer.append(chunk_24k)
-
-    total_time = (time.perf_counter() - t0) * 1000
-    mem_after = tracemalloc.get_traced_memory()[0]
-    tracemalloc.stop()
-
-    model.reset_states()
-
-    return {
-        "name": "Silero (VADIterator)",
-        "events": events,
-        "phrases": phrases,
-        "total_time_ms": total_time,
-        "chunk_latencies": chunk_latencies,
-        "mem_bytes": mem_after - mem_before,
-        "probs": np.array(probs),
-    }
-
-
 # -- Compare ----------------------------------------------------------------
 def print_stats(name: str, result: dict):
     probs = result["probs"]
@@ -256,23 +181,22 @@ def print_stats(name: str, result: dict):
     )
 
 
-def compare(rms: dict, silero: dict, iterator: dict):
+def compare(rms: dict, silero: dict):
     print("\n" + "=" * 70)
-    print("VAD COMPARISON: RMS vs Silero (fixed) vs Silero (VADIterator)")
+    print("VAD COMPARISON: RMS vs Silero (fixed)")
     print("=" * 70)
 
     print_stats("RMS VAD", rms)
     print_stats("Silero (fixed)", silero)
-    print_stats("Silero (VADIterator)", iterator)
 
     # Event timestamps
     print(f"\n{'-' * 70}")
     print("EVENT TIMESTAMPS")
     print(f"{'-' * 70}")
-    print(f"\n{'#':<4} {'RMS':<25} {'Silero (fixed)':<25} {'VADIterator':<25}")
-    print(f"{'-' * 4} {'-' * 23} {'-' * 23} {'-' * 23}")
+    print(f"\n{'#':<4} {'RMS':<25} {'Silero (fixed)':<25}")
+    print(f"{'-' * 4} {'-' * 23} {'-' * 23}")
 
-    max_events = max(len(rms["events"]), len(silero["events"]), len(iterator["events"]))
+    max_events = max(len(rms["events"]), len(silero["events"]))
     for i in range(max_events):
 
         def fmt(evts, idx):
@@ -282,13 +206,11 @@ def compare(rms: dict, silero: dict, iterator: dict):
 
         r = fmt(rms["events"], i)
         s = fmt(silero["events"], i)
-        v = fmt(iterator["events"], i)
-        print(f"{i + 1:<4} {r:<25} {s:<25} {v:<25}")
+        print(f"{i + 1:<4} {r:<25} {s:<25}")
 
     # Verdict
     speed_rms = rms["total_time_ms"]
     speed_sil = silero["total_time_ms"]
-    speed_itr = iterator["total_time_ms"]
 
     print(f"\n{'=' * 70}")
     print("VERDICT")
@@ -300,21 +222,15 @@ def compare(rms: dict, silero: dict, iterator: dict):
     print(
         f"    Silero (fixed):   {len(silero['phrases'])} phrases, {sum(1 for e in silero['events'] if e[0] == 'START')} START, {sum(1 for e in silero['events'] if e[0] == 'END')} END"
     )
-    print(
-        f"    VADIterator:      {len(iterator['phrases'])} phrases, {sum(1 for e in iterator['events'] if e[0] == 'START')} START, {sum(1 for e in iterator['events'] if e[0] == 'END')} END"
-    )
     print(f"  Speed:")
     print(f"    RMS:              {speed_rms:.1f}ms (baseline)")
     print(f"    Silero (fixed):   {speed_sil:.1f}ms ({speed_sil / speed_rms:.1f}x)")
-    print(f"    VADIterator:      {speed_itr:.1f}ms ({speed_itr / speed_rms:.1f}x)")
     print(f"  Memory:")
     print(f"    RMS:              {rms['mem_bytes'] / 1024:.1f} KB")
     print(f"    Silero (fixed):   {silero['mem_bytes'] / 1024:.1f} KB")
-    print(f"    VADIterator:      {iterator['mem_bytes'] / 1024:.1f} KB")
     print(f"  Dependencies:")
     print(f"    RMS:              numpy only")
     print(f"    Silero (fixed):   torch + silero model + torchaudio")
-    print(f"    VADIterator:      torch + silero model + torchaudio")
 
 
 # -- Main -------------------------------------------------------------------
@@ -335,7 +251,4 @@ if __name__ == "__main__":
     print("Running Silero VAD (fixed)...")
     silero_result = run_silero_vad(audio)
 
-    print("Running Silero VAD (VADIterator)...")
-    iterator_result = run_silero_iterator(audio)
-
-    compare(rms_result, silero_result, iterator_result)
+    compare(rms_result, silero_result)
