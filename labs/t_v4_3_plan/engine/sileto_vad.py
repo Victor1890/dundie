@@ -195,12 +195,25 @@ class VADEngine:
                     self._chunks_since_silence_start = 0
                     self._pre_roll.clear()
 
-                    # Return complete phrase (original 24kHz audio)
-                    is_complete = True
+                    # Build complete phrase (original 24kHz audio)
                     if self._buffer:
                         audio_for_result = torch.cat(self._buffer)
                     self._buffer = []
-                    state = SpeechState.JUST_ENDED
+
+                    # Gate 1: Minimum phrase duration check (200ms)
+                    phrase_duration_ms = (current_time - self._speech_start_time) * 1000
+                    if phrase_duration_ms < 200:
+                        state = SpeechState.SILENCE
+                        audio_for_result = None
+                        is_complete = False
+                    # Gate 2: Amplitude check (reject noise/silence)
+                    elif audio_for_result is not None and audio_for_result.abs().max() < 0.01:
+                        state = SpeechState.SILENCE
+                        audio_for_result = None
+                        is_complete = False
+                    else:
+                        is_complete = True
+                        state = SpeechState.JUST_ENDED
                 else:
                     # Still in speech (not enough silence yet)
                     self._buffer.append(original_chunk)

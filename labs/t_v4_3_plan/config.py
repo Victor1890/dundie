@@ -19,10 +19,10 @@ class AudioConfig:
 class SileroVADConfig:
     """Silero VAD settings (used when vad_type='silero')."""
 
-    threshold: float = 0.05
+    threshold: float = 0.65
     min_speech_ms: int = 100
     min_silence_ms: int = 400
-    echo_cooldown_ms: int = 150
+    echo_cooldown_ms: int = 500
     pre_roll_chunks: int = 3
 
 
@@ -43,8 +43,7 @@ class STTConfig:
     """Speech-to-Text settings."""
 
     model_size: str = "large-v3-turbo"
-    device: str = "auto"
-    compute_type: str = "float16"
+    device: str = "cuda"
     language: str = "en"
     beam_size: int = 1
 
@@ -58,7 +57,7 @@ class LLMConfig:
     base_url: str = "http://localhost:1234"
     api_key: str = "lm-studio-api-key"
     temperature: float = 0.8
-    max_new_tokens: int = 1024
+    max_new_tokens: int = (1024 * 1024) * 24
     timeout_s: float = 3.0
 
 
