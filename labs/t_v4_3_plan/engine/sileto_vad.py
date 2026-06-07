@@ -1,13 +1,4 @@
-"""Voice Activity Detection using Silero VAD.
-
-Fixes applied:
-- torch.set_num_threads(1) for correct model behavior
-- Proper resampling via torchaudio.functional.resample
-- Skip chunks < 512 instead of zero-padding
-- Official VADIterator for state management
-- Input sample rate constant (24kHz from browser)
-- Stores original 24kHz audio for STT
-"""
+"""Voice Activity Detection using Silero VAD."""
 
 from __future__ import annotations
 
@@ -17,6 +8,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 import torch
+from config import SileroVADConfig
 
 # Browser sends 24kHz audio; Silero requires 16kHz
 INPUT_SAMPLE_RATE = 24000
@@ -30,6 +22,7 @@ try:
         return torchaudio.functional.resample(audio, src_sr, dst_sr)
 
 except ImportError:
+
     def _resample(audio: torch.Tensor, src_sr: int, dst_sr: int) -> torch.Tensor:
         ratio = dst_sr / src_sr
         new_len = int(len(audio) * ratio)
@@ -39,16 +32,6 @@ except ImportError:
             mode="linear",
             align_corners=False,
         ).squeeze()
-
-
-@dataclass(frozen=True)
-class VADConfig:
-    """Silero VAD settings."""
-
-    threshold: float = 0.5
-    min_speech_ms: int = 100
-    min_silence_ms: int = 200
-    echo_cooldown_ms: int = 150
 
 
 class SpeechState(Enum):
@@ -81,7 +64,7 @@ class VADEngine:
     Thread-safe via RLock.
     """
 
-    def __init__(self, config: VADConfig) -> None:
+    def __init__(self, config: SileroVADConfig) -> None:
         torch.set_num_threads(1)
 
         self._config = config

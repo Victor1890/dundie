@@ -9,7 +9,7 @@ from enum import Enum, auto
 
 import numpy as np
 import torch
-from config import VADConfig
+from config import RMSVADConfig
 
 
 class SpeechState(Enum):
@@ -42,7 +42,7 @@ class VADEngine:
     Returns completed phrases as Float32 tensors.
     """
 
-    def __init__(self, config: VADConfig) -> None:
+    def __init__(self, config: RMSVADConfig) -> None:
         self._config = config
         self._lock = threading.RLock()
 
@@ -83,7 +83,7 @@ class VADEngine:
 
         # Calculate RMS
         rms = self._calculate_rms(audio_bytes)
-        is_speech = rms >= self._config.rms_threshold
+        is_speech = rms >= self._config.threshold
 
         # Track timing
         current_time = time.time()

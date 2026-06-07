@@ -6,12 +6,13 @@ import asyncio
 import time
 from enum import Enum, auto
 from typing import Protocol
-from config import AppConfig
-from conversation.manager import ConversationManager, ConversationState
-from engine.llm import LLMEngine, LLMResponse
-from engine.stt import SpeechToText
-from engine.vad import SpeechState, VADEngine
+
 import torch
+from config import AppConfig, RMSVADConfig, SileroVADConfig
+from engine.conversation import ConversationManager, ConversationState
+from engine.llm import LLMEngine
+from engine.stt import SpeechToText
+from engine.vad import SpeechState
 
 
 class ResponseCallback(Protocol):
@@ -40,7 +41,17 @@ class SessionHandler:
         self._config = config
         self._send = send
 
-        self._vad = VADEngine(self._config.vad)
+        if self._config.vad_type == "silero":
+            from engine.sileto_vad import VADEngine as SileroVADEngine
+
+            self._vad_config = SileroVADConfig()
+            self._vad = SileroVADEngine(self._vad_config)
+        else:
+            from engine.vad import VADEngine
+
+            self._vad_config = RMSVADConfig()
+            self._vad = VADEngine(self._vad_config)
+
         self._stt = SpeechToText(self._config.stt)
         self._llm = LLMEngine(self._config.llm)
         self._conversation = ConversationManager()
@@ -61,11 +72,23 @@ class SessionHandler:
         Args:
             audio: Float32 tensor at 24kHz, mono.
         """
+        if self._stt is None:
+            print("STT is not initialized")
+            return
+
+        if self._vad is None:
+            print("VAD is not initialized")
+            return
+
+        if self._conversation is None:
+            print("Conversation is not initialized")
+            return
+
         # Echo cancellation: skip if assistant just stopped
         if self._assistant_stop_time > 0:
             print("Canceling the Echo")
             elapsed = (time.time() - self._assistant_stop_time) * 1000
-            if elapsed < self._config.vad.echo_cooldown_ms:
+            if elapsed < self._vad_config.echo_cooldown_ms:
                 return
             self._assistant_stop_time = 0.0
 
@@ -77,14 +100,12 @@ class SessionHandler:
         if vad_result.state == SpeechState.JUST_STARTED:
             print("Listening the voice user")
             self._state = SessionState.LISTENING
-            if self._conversation:
-                self._conversation.user_started_speaking()
+            self._conversation.user_started_speaking()
 
         elif vad_result.state == SpeechState.JUST_ENDED:
-
             print("Transcribe and generate response")
             # Transcribe and generate response
-            if vad_result.audio_chunk is not None and self._conversation:
+            if vad_result.audio_chunk is not None:
                 # Run STT in thread pool to avoid blocking
                 stt_result = await asyncio.to_thread(
                     self._stt.transcribe, vad_result.audio_chunk
@@ -92,11 +113,13 @@ class SessionHandler:
 
                 # TODO: Disable temporally
 
-                await self._send({
-                    "type": "transcription",
-                    "text": stt_result.text,
-                    "confidence": stt_result.confidence,
-                })
+                await self._send(
+                    {
+                        "type": "transcription",
+                        "text": stt_result.text,
+                        "confidence": stt_result.confidence,
+                    }
+                )
 
                 # Add to conversation
                 self._conversation.user_stopped_speaking(stt_result.text)
@@ -106,11 +129,19 @@ class SessionHandler:
                     await self._generate_response()
 
         elif vad_result.state == SpeechState.SILENCE:
-            if self._conversation and self._conversation.state == ConversationState.IDLE:
+            if self._conversation.state == ConversationState.IDLE:
                 self._state = SessionState.IDLE
 
     async def _generate_response(self) -> None:
         """Generate LLM response and send it."""
+
+        if self._llm is None:
+            print("LLM is not initialized")
+            return
+
+        if self._conversation is None:
+            print("Conversation is not initialized")
+            return
 
         self._state = SessionState.THINKING
         self._conversation.assistant_started_speaking()
@@ -128,11 +159,13 @@ class SessionHandler:
             return
 
         # Send response
-        await self._send({
-            "type": "response",
-            "text": response.text,
-            "latency_ms": response.latency_ms,
-        })
+        await self._send(
+            {
+                "type": "response",
+                "text": response.text,
+                "latency_ms": response.latency_ms,
+            }
+        )
 
         # Update state
         self._conversation.assistant_stopped_speaking(response.text)
@@ -176,7 +209,7 @@ class SessionHandler:
             "uptime_s": time.time() - self._start_time,
             "audio_processed_s": self._total_audio_processed,
             "vad_stats": self._vad.stats if self._vad else {},
-            "stt_stats": self._stt.stats if self._stt else {},
-            "llm_stats": self._llm.stats if self._llm else {},
-            "conversation_turns": self._conversation.turn_count if self._conversation else 0,
+            "conversation_turns": self._conversation.turn_count
+            if self._conversation
+            else 0,
         }

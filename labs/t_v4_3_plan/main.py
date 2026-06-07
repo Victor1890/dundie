@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import asynccontextmanager
 
 import torch
 from config import AppConfig, get_device, validate_config
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 _config = AppConfig()
 
 
+@asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Application lifespan handler."""
     # Startup
@@ -96,7 +98,6 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             audio = torch.frombuffer(data, dtype=torch.float32)
 
             print(f"[{session_id}] Received audio of length {len(audio)}")
-            # Process in background to avoid blocking
             asyncio.create_task(handler.handle_audio(audio))
 
     except WebSocketDisconnect:

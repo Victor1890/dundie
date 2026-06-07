@@ -7,6 +7,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
+from engine.llm import ConversationTurn
+
 
 class Speaker(Enum):
     """Who is speaking."""
@@ -61,7 +63,9 @@ class ConversationManager:
         Returns:
             The created Turn.
         """
-        duration_ms = (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
+        duration_ms = (
+            (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
+        )
 
         turn = Turn(
             speaker=Speaker.USER,
@@ -86,7 +90,9 @@ class ConversationManager:
         Returns:
             The created Turn.
         """
-        duration_ms = (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
+        duration_ms = (
+            (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
+        )
 
         turn = Turn(
             speaker=Speaker.ASSISTANT,
@@ -97,13 +103,16 @@ class ConversationManager:
         self._state = ConversationState.IDLE
         return turn
 
-    def get_context(self) -> list[dict]:
+    def get_context(self) -> list[ConversationTurn]:
         """Get conversation context for LLM.
 
         Returns:
             List of {"role": "...", "content": "..."} dicts.
         """
-        return [{"role": turn.speaker.value, "content": turn.text} for turn in self._history]
+        return [
+            ConversationTurn(role=turn.speaker.value, content=turn.text)
+            for turn in self._history
+        ]
 
     def reset(self) -> None:
         """Clear conversation history and reset state."""

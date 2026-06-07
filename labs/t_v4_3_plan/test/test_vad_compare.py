@@ -1,4 +1,7 @@
-"""Compare RMS VAD vs Fixed Silero VAD on the same audio file.
+"""BENCHMARKING ONLY - Not part of the test suite.
+
+Compares RMS vs Silero VAD for performance analysis.
+Run manually: python test/test_vad_compare.py
 
 Runs three implementations on identical 24kHz audio chunks:
 1. RMS-based VAD
@@ -171,7 +174,9 @@ def run_silero_iterator(audio: torch.Tensor) -> dict:
     for i in range(0, len(audio), CHUNK_SIZE):
         chunk_24k = audio[i : i + CHUNK_SIZE]
         if len(chunk_24k) < CHUNK_SIZE:
-            chunk_24k = torch.nn.functional.pad(chunk_24k, (0, CHUNK_SIZE - len(chunk_24k)))
+            chunk_24k = torch.nn.functional.pad(
+                chunk_24k, (0, CHUNK_SIZE - len(chunk_24k))
+            )
 
         # Resample to 16kHz for Silero
         chunk_16k = torchaudio.functional.resample(chunk_24k, 24000, 16000)
@@ -233,14 +238,22 @@ def print_stats(name: str, result: dict):
     ends = sum(1 for e in result["events"] if e[0] == "END")
     print(f"\n  {name}")
     print(f"  {'':>30} {'Phrases':>8} {'START':>6} {'END':>5} {'Time':>8} {'Mem':>8}")
-    print(f"  {'':>30} {len(result['phrases']):>8} {starts:>6} {ends:>5} {result['total_time_ms']:>7.1f}ms {result['mem_bytes']/1024:>6.1f}KB")
+    print(
+        f"  {'':>30} {len(result['phrases']):>8} {starts:>6} {ends:>5} {result['total_time_ms']:>7.1f}ms {result['mem_bytes'] / 1024:>6.1f}KB"
+    )
 
     lats = result["chunk_latencies"]
-    print(f"  {'Chunk latency (ms)':<30} avg={np.mean(lats):.2f} p50={np.median(lats):.2f} p95={np.percentile(lats, 95):.2f} max={max(lats):.2f}")
+    print(
+        f"  {'Chunk latency (ms)':<30} avg={np.mean(lats):.2f} p50={np.median(lats):.2f} p95={np.percentile(lats, 95):.2f} max={max(lats):.2f}"
+    )
 
-    print(f"  {'Speech probability':<30} min={probs.min():.4f} max={probs.max():.4f} mean={probs.mean():.4f} std={probs.std():.4f}")
+    print(
+        f"  {'Speech probability':<30} min={probs.min():.4f} max={probs.max():.4f} mean={probs.mean():.4f} std={probs.std():.4f}"
+    )
     above = {t: np.sum(probs > t) for t in [0.1, 0.2, 0.3, 0.4, 0.5]}
-    print(f"  {'Chunks above threshold':<30} >0.1={above[0.1]} >0.3={above[0.3]} >0.5={above[0.5]}")
+    print(
+        f"  {'Chunks above threshold':<30} >0.1={above[0.1]} >0.3={above[0.3]} >0.5={above[0.5]}"
+    )
 
 
 def compare(rms: dict, silero: dict, iterator: dict):
@@ -261,14 +274,16 @@ def compare(rms: dict, silero: dict, iterator: dict):
 
     max_events = max(len(rms["events"]), len(silero["events"]), len(iterator["events"]))
     for i in range(max_events):
+
         def fmt(evts, idx):
             if idx < len(evts):
                 return f"{evts[idx][0]} {evts[idx][1]:.2f}s"
             return ""
+
         r = fmt(rms["events"], i)
         s = fmt(silero["events"], i)
         v = fmt(iterator["events"], i)
-        print(f"{i+1:<4} {r:<25} {s:<25} {v:<25}")
+        print(f"{i + 1:<4} {r:<25} {s:<25} {v:<25}")
 
     # Verdict
     speed_rms = rms["total_time_ms"]
@@ -279,17 +294,23 @@ def compare(rms: dict, silero: dict, iterator: dict):
     print("VERDICT")
     print(f"{'=' * 70}")
     print(f"  Detection:")
-    print(f"    RMS:              {len(rms['phrases'])} phrases, {sum(1 for e in rms['events'] if e[0]=='START')} START, {sum(1 for e in rms['events'] if e[0]=='END')} END")
-    print(f"    Silero (fixed):   {len(silero['phrases'])} phrases, {sum(1 for e in silero['events'] if e[0]=='START')} START, {sum(1 for e in silero['events'] if e[0]=='END')} END")
-    print(f"    VADIterator:      {len(iterator['phrases'])} phrases, {sum(1 for e in iterator['events'] if e[0]=='START')} START, {sum(1 for e in iterator['events'] if e[0]=='END')} END")
+    print(
+        f"    RMS:              {len(rms['phrases'])} phrases, {sum(1 for e in rms['events'] if e[0] == 'START')} START, {sum(1 for e in rms['events'] if e[0] == 'END')} END"
+    )
+    print(
+        f"    Silero (fixed):   {len(silero['phrases'])} phrases, {sum(1 for e in silero['events'] if e[0] == 'START')} START, {sum(1 for e in silero['events'] if e[0] == 'END')} END"
+    )
+    print(
+        f"    VADIterator:      {len(iterator['phrases'])} phrases, {sum(1 for e in iterator['events'] if e[0] == 'START')} START, {sum(1 for e in iterator['events'] if e[0] == 'END')} END"
+    )
     print(f"  Speed:")
     print(f"    RMS:              {speed_rms:.1f}ms (baseline)")
-    print(f"    Silero (fixed):   {speed_sil:.1f}ms ({speed_sil/speed_rms:.1f}x)")
-    print(f"    VADIterator:      {speed_itr:.1f}ms ({speed_itr/speed_rms:.1f}x)")
+    print(f"    Silero (fixed):   {speed_sil:.1f}ms ({speed_sil / speed_rms:.1f}x)")
+    print(f"    VADIterator:      {speed_itr:.1f}ms ({speed_itr / speed_rms:.1f}x)")
     print(f"  Memory:")
-    print(f"    RMS:              {rms['mem_bytes']/1024:.1f} KB")
-    print(f"    Silero (fixed):   {silero['mem_bytes']/1024:.1f} KB")
-    print(f"    VADIterator:      {iterator['mem_bytes']/1024:.1f} KB")
+    print(f"    RMS:              {rms['mem_bytes'] / 1024:.1f} KB")
+    print(f"    Silero (fixed):   {silero['mem_bytes'] / 1024:.1f} KB")
+    print(f"    VADIterator:      {iterator['mem_bytes'] / 1024:.1f} KB")
     print(f"  Dependencies:")
     print(f"    RMS:              numpy only")
     print(f"    Silero (fixed):   torch + silero model + torchaudio")
@@ -300,8 +321,12 @@ def compare(rms: dict, silero: dict, iterator: dict):
 if __name__ == "__main__":
     print(f"Loading audio: {AUDIO_FILE}")
     audio, sr = load_audio(AUDIO_FILE)
-    print(f"  Sample rate: {sr} Hz | Duration: {len(audio)/sr:.2f}s | Samples: {len(audio)}")
-    print(f"  Chunk size: {CHUNK_SIZE} samples ({CHUNK_SIZE/sr*1000:.1f}ms at {sr}Hz)")
+    print(
+        f"  Sample rate: {sr} Hz | Duration: {len(audio) / sr:.2f}s | Samples: {len(audio)}"
+    )
+    print(
+        f"  Chunk size: {CHUNK_SIZE} samples ({CHUNK_SIZE / sr * 1000:.1f}ms at {sr}Hz)"
+    )
     print(f"  Feeding as 24kHz (matching browser AudioWorklet output)")
 
     print("\nRunning RMS VAD...")
