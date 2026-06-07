@@ -34,7 +34,8 @@ def test_stt(audio: torch.Tensor):
     """Transcribe audio and print results."""
     print("\nInitializing STT (this may take a moment to load model)...\n")
 
-    stt = SpeechToText(STTConfig())
+    cfg = STTConfig(device="cuda")
+    stt = SpeechToText(cfg)
 
     # STT expects 24kHz, but our file is 16kHz — resample up
     resampler = torch.nn.functional.interpolate(
@@ -54,6 +55,7 @@ def test_stt(audio: torch.Tensor):
     print(f'  Text:       "{result.text}"')
     print(f"  Language:   {result.language}")
     print(f"  Confidence: {result.confidence:.4f}")
+    print(f"  Device:     {cfg.device}")
     print(f"  STT time:   {result.duration_ms:.0f}ms")
     print(f"  Audio dur:  {result.audio_duration_ms:.0f}ms")
     print(f"  RTF:        {result.duration_ms / result.audio_duration_ms:.2f}x")

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from config import STTConfig, get_device
-from faster_whisper import WhisperModel
+
 import torch
 import torchaudio
+from config import STTConfig, get_device
+from faster_whisper import WhisperModel
 
 
 @dataclass(frozen=True)
@@ -30,8 +31,13 @@ class SpeechToText:
 
     def __init__(self, config: STTConfig) -> None:
         self._config = config
-        self._device = (get_device() if self._config.device ==
-                        "auto" else self._config.device)
+        self._device = (
+            get_device() if self._config.device == "auto" else self._config.device
+        )
+
+        # Auto-detect compute_type: float16 only works on CUDA
+        compute_type = "float16" if self._device == "cuda" else "int8"
+
         self._resampler = torchaudio.transforms.Resample(
             orig_freq=24000,
             new_freq=16000,
@@ -39,7 +45,7 @@ class SpeechToText:
         self._model = WhisperModel(
             self._config.model_size,
             device=self._device,
-            compute_type=self._config.compute_type,
+            compute_type=compute_type,
         )
 
     def transcribe(self, audio: torch.Tensor) -> TranscriptionResult:
@@ -105,6 +111,5 @@ class SpeechToText:
         new_length = int(len(audio) * ratio)
         indices = torch.linspace(0, len(audio) - 1, new_length)
         return torch.interp(
-            indices, torch.arange(len(audio).float(),
-                                  device=audio.device), audio
+            indices, torch.arange(len(audio).float(), device=audio.device), audio
         )
