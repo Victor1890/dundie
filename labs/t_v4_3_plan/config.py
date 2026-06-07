@@ -19,7 +19,7 @@ class AudioConfig:
 class SileroVADConfig:
     """Silero VAD settings (used when vad_type='silero')."""
 
-    threshold: float = 0.65
+    threshold: float = 0.7
     min_speech_ms: int = 100
     min_silence_ms: int = 400
     echo_cooldown_ms: int = 150
