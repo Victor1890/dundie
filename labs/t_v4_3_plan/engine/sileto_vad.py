@@ -92,8 +92,9 @@ class VADEngine:
         self._pre_roll_chunks: int = config.pre_roll_chunks
         self._pre_roll: deque[torch.Tensor] = deque(maxlen=self._pre_roll_chunks)
 
-        # 16kHz accumulator for variable-size chunks
-        self._accumulator: torch.Tensor = torch.empty(0, dtype=torch.float32)
+        # 16kHz accumulator for variable-size chunks (list-based for efficiency)
+        self._accumulator_chunks: list[torch.Tensor] = []
+        self._accumulator_size: int = 0
 
         # Chunk timing (audio-clock, not wall-clock)
         self._chunks_since_speech_start: int = 0
@@ -124,13 +125,25 @@ class VADEngine:
         # Resample 24kHz -> 16kHz for Silero
         audio_16k = _resample(audio_chunk, INPUT_SAMPLE_RATE, SILERO_SAMPLE_RATE)
 
-        # Accumulate 16kHz samples and process in SILERO_WINDOW-sized windows
-        self._accumulator = torch.cat([self._accumulator, audio_16k])
+        # Accumulate 16kHz samples using list (avoids repeated torch.cat)
+        self._accumulator_chunks.append(audio_16k)
+        self._accumulator_size += len(audio_16k)
 
         speech_probs: list[float] = []
-        while len(self._accumulator) >= SILERO_WINDOW:
-            vad_input = self._accumulator[:SILERO_WINDOW]
-            self._accumulator = self._accumulator[SILERO_WINDOW:]
+        while self._accumulator_size >= SILERO_WINDOW:
+            # Concatenate only when needed for processing
+            if len(self._accumulator_chunks) > 1:
+                self._accumulator_chunks = [torch.cat(self._accumulator_chunks)]
+                self._accumulator_size = len(self._accumulator_chunks[0])
+            
+            vad_input = self._accumulator_chunks[0][:SILERO_WINDOW]
+            self._accumulator_chunks[0] = self._accumulator_chunks[0][SILERO_WINDOW:]
+            self._accumulator_size -= SILERO_WINDOW
+            
+            # Remove empty chunks
+            if len(self._accumulator_chunks[0]) == 0:
+                self._accumulator_chunks.pop()
+                self._accumulator_size = 0
 
             with torch.no_grad():
                 prob = self._model(vad_input, SILERO_SAMPLE_RATE).item()
@@ -251,7 +264,8 @@ class VADEngine:
             self._last_speech_end = 0.0
             self._buffer = []
             self._pre_roll.clear()
-            self._accumulator = torch.empty(0, dtype=torch.float32)
+            self._accumulator_chunks = []
+            self._accumulator_size = 0
             self._chunks_since_speech_start = 0
             self._chunks_since_silence_start = 0
 
@@ -271,7 +285,8 @@ class VADEngine:
             return {
                 "is_speech": self._is_speech,
                 "buffer_size": len(self._buffer),
-                "accumulator_size": len(self._accumulator),
+                "accumulator_size": self._accumulator_size,
+                "accumulator_chunks": len(self._accumulator_chunks),
                 "pre_roll_size": len(self._pre_roll),
                 "chunks_speech": self._chunks_since_speech_start,
                 "chunks_silence": self._chunks_since_silence_start,

@@ -31,9 +31,7 @@ class SpeechToText:
 
     def __init__(self, config: STTConfig) -> None:
         self._config = config
-        self._device = (
-            get_device() if self._config.device == "auto" else self._config.device
-        )
+        self._device = self._config.device
 
         # Auto-detect compute_type: float16 only works on CUDA
         compute_type = "float16" if self._device == "cuda" else "int8"

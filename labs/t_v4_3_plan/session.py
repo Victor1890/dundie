@@ -147,7 +147,7 @@ class SessionHandler:
                 self._state = SessionState.IDLE
 
     async def _generate_response(self) -> None:
-        """Generate LLM response and send it."""
+        """Generate LLM response with streaming and send chunks."""
 
         if self._llm is None:
             print("LLM is not initialized")
@@ -165,24 +165,48 @@ class SessionHandler:
         # Get context
         context = self._conversation.get_context()
 
-        # Generate response
-        response = await self._llm.generate(context)
+        # Generate response with streaming
+        start_time = time.perf_counter()
+        accumulated_text = []
 
-        # Check for interrupt
-        if self._interrupt_event.is_set():
-            return
+        try:
+            async for chunk in self._llm.generate_stream(
+                context,
+                self._config.llm.system_prompt
+            ):
+                # Check for interrupt before sending each chunk
+                if self._interrupt_event.is_set():
+                    print("Interrupted during streaming")
+                    break
 
-        # Send response
+                accumulated_text.append(chunk)
+                await self._send(
+                    {
+                        "type": "response_chunk",
+                        "text": chunk,
+                        "done": False,
+                    }
+                )
+
+        except Exception as e:
+            print(f"LLM streaming error: {e}")
+            accumulated_text = ["Sorry, something went wrong."]
+
+        # Send completion marker
+        full_text = "".join(accumulated_text)
+        latency_ms = (time.perf_counter() - start_time) * 1000
+
         await self._send(
             {
                 "type": "response",
-                "text": response.text,
-                "latency_ms": response.latency_ms,
+                "text": full_text,
+                "latency_ms": latency_ms,
+                "done": True,
             }
         )
 
         # Update state
-        self._conversation.assistant_stopped_speaking(response.text)
+        self._conversation.assistant_stopped_speaking(full_text)
         self._is_responding = False
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE

@@ -77,11 +77,16 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
     Protocol:
     - Client sends: binary float32 audio (24kHz, mono)
     - Server sends: JSON {"type": "transcription", "text": "..."}
-    - Server sends: JSON {"type": "response", "text": "..."}
+    - Server sends: JSON {"type": "response_chunk", "text": "...", "done": false}
+    - Server sends: JSON {"type": "response", "text": "...", "done": true}
     - Server sends: JSON {"type": "error", "message": "..."}
     """
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
+
+    # Backpressure: limit concurrent processing tasks
+    semaphore = asyncio.Semaphore(2)
+    dropped_chunks = 0
 
     async def send(message: dict) -> None:
         await websocket.send_json(message)
@@ -97,7 +102,18 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             # Convert bytes to tensor
             audio = torch.frombuffer(data, dtype=torch.float32)
 
-            asyncio.create_task(handler.handle_audio(audio))
+            # Backpressure: skip if too many tasks pending
+            if semaphore.locked():
+                dropped_chunks += 1
+                if dropped_chunks % 10 == 1:
+                    logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
+                continue
+
+            async def limited_handle():
+                async with semaphore:
+                    await handler.handle_audio(audio)
+            
+            asyncio.create_task(limited_handle())
 
     except WebSocketDisconnect:
         logger.info(f"[{session_id}] Client disconnected")
