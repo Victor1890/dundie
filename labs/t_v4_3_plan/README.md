@@ -45,7 +45,7 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    Browser (client/)                    │
-│              Captures mic → 24kHz float32               │
+│              Captures mic → 24kHz float32                │
 └───────────────────────┬─────────────────────────────────┘
                         │ binary WebSocket frames
                         ▼
@@ -57,14 +57,14 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
                         ▼
 ┌─────────────────────────────────────────────────────────┐
 │              SessionHandler (session.py)                │
-│           One instance per WebSocket connection          │
+│           One instance per WebSocket connection         │
 │                                                         │
-│  ┌──────────┐   ┌──────────┐   ┌──────────────────┐   │
-│  │   VAD    │──▶│   STT    │──▶│       LLM        │   │
-│  │ Engine   │   │ Engine   │   │     Engine       │   │
-│  └──────────┘   └──────────┘   └──────────────────┘   │
-│       ▲                                              │   │
-│       └────────── ConversationManager ───────────────┘   │
+│  ┌──────────┐   ┌──────────┐   ┌─────────────────┐      │
+│  │   VAD    │──▶│   STT    │──▶│       LLM       │      │
+│  │ Engine   │   │ Engine   │   │      Engine     │      │
+│  └──────────┘   └──────────┘   └─────────────────┘      │
+│       ▲                                   ▲             │
+│       └────── ConversationManager ────────┘             │
 └─────────────────────────────────────────────────────────┘
                         │
                         ▼ JSON
