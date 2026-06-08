@@ -42,11 +42,18 @@ class RMSVADConfig:
 class STTConfig:
     """Speech-to-Text settings."""
 
-    model_size: str = "large-v3-turbo"
-    device: str = "cuda"
+    model_size: str = "base"
+    device: str = "auto"
     language: str = "en"
     beam_size: int = 1
 
+
+def _read_system_prompts():
+    try:
+        with open("prompts/teachers/emma.txt", "r", encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
 
 @dataclass(frozen=True)
 class LLMConfig:
@@ -57,8 +64,8 @@ class LLMConfig:
     base_url: str = "http://localhost:1234"
     api_key: str = "lm-studio-api-key"
     temperature: float = 0.8
-    timeout_s: float = 60.0 * 60.0
-
+    timeout_s: float = 30.0
+    system_prompt: str = field(default_factory=_read_system_prompts)
 
 @dataclass(frozen=True)
 class LatencyConfig:
