@@ -126,13 +126,13 @@ class SessionHandler:
 
                 # Only send non-empty transcriptions
                 if stt_result.text.strip():
-                    # await self._send(
-                    #     {
-                    #         "type": "transcription",
-                    #         "text": stt_result.text,
-                    #         "confidence": stt_result.confidence,
-                    #     }
-                    # )
+                    await self._send(
+                        {
+                            "type": "transcription",
+                            "text": stt_result.text,
+                            "confidence": stt_result.confidence,
+                        }
+                    )
 
                     # Add to conversation
                     self._conversation.user_stopped_speaking(stt_result.text)

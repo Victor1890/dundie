@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 import torch
 import torchaudio
-from config import STTConfig, get_device
+import numpy as np
+from config import STTConfig
 from faster_whisper import WhisperModel
 
 
@@ -75,13 +76,19 @@ class SpeechToText:
 
         # Convert to numpy for faster-whisper
         audio_np = audio_16k.cpu().numpy()
+        
+        # In stt.py, after resampling, before passing to faster-whisper:
+        audio_np = audio_16k.cpu().numpy()
+
+        # Sanitize: clamp to [-1, 1] and replace NaN/Inf
+        audio_np = np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0)
+        audio_np = np.clip(audio_np, -1.0, 1.0)
 
         # Transcribe
         segments, info = self._model.transcribe(
             audio_np,
             language=self._config.language,
-            beam_size=self._config.beam_size,
-            vad_filter=False,
+            beam_size=self._config.beam_size
         )
 
         # Collect text

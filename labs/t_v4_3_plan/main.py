@@ -7,6 +7,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import torch
+import numpy as np
 from config import AppConfig, get_device, validate_config
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -100,7 +101,8 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             data = await websocket.receive_bytes()
 
             # Convert bytes to tensor
-            audio = torch.frombuffer(data, dtype=torch.float32)
+            # audio = torch.frombuffer(data, dtype=torch.float32)
+            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
 
             # Backpressure: skip if too many tasks pending
             if semaphore.locked():
