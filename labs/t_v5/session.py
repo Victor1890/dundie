@@ -26,7 +26,6 @@ class SessionState(Enum):
     IDLE = auto()
     LISTENING = auto()
     THINKING = auto()
-    RESPONDING = auto()
 
 
 class SessionHandler:
@@ -97,50 +96,54 @@ class SessionHandler:
 
         # Process VAD
         vad_result = self._vad.process(audio)
-        if vad_result.state in [
-            self._speech_state.JUST_STARTED,
-            self._speech_state.JUST_ENDED,
-        ]:
-            print(f"vad_type: {self._config.vad_type} and vad_result: {vad_result}")
+        # if vad_result.state in [self._speech_state.JUST_STARTED, self._speech_state.JUST_ENDED]:
+        #     print(
+        #         f"vad_type: {self._config.vad_type} and vad_result: {vad_result}")
+
         self._total_audio_processed += len(audio) / 24000
 
         # Handle state transitions
         if vad_result.state == self._speech_state.JUST_STARTED:
-            print("Listening the voice user")
+            print(f"Listening the voice user: {self._state}")
+
+            if self._state == SessionState.THINKING:
+                print("User started speaking during response - interrupting")
+                await self.interrupt()
+
             self._state = SessionState.LISTENING
             self._conversation.user_started_speaking()
 
         elif vad_result.state == self._speech_state.JUST_ENDED:
-            # Transcribe and generate response
-            if vad_result.audio_chunk is not None:
-                # Pre-STT noise gate: skip if audio is too quiet
-                amplitude = vad_result.audio_chunk.abs().max().item()
-                if amplitude < 0.01:
-                    print(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
-                    return
+            if vad_result.audio_chunk is None:
+                print("STT returned empty text - skipping response")
+                return
 
-                # Run STT in thread pool to avoid blocking
-                stt_result = await asyncio.to_thread(
-                    self._stt.transcribe, vad_result.audio_chunk
-                )
+            # Pre-STT noise gate: skip if audio is too quiet
+            amplitude = vad_result.audio_chunk.abs().max().item()
+            if amplitude < 0.01:
+                print(
+                    f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
+                return
 
-                # Only send non-empty transcriptions
-                if stt_result.text.strip():
-                    await self._send(
-                        {
-                            "type": "transcription",
-                            "text": stt_result.text,
-                            "confidence": stt_result.confidence,
-                        }
-                    )
+            # Run STT in thread pool to avoid blocking
+            stt_result = await asyncio.to_thread(self._stt.transcribe, vad_result.audio_chunk)
 
-                    # Add to conversation
-                    self._conversation.user_stopped_speaking(stt_result.text)
+            if not stt_result.text.strip():
+                print("STT returned empty text - skipping response")
+                return
 
-                    # Generate response
-                    await self._generate_response()
-                else:
-                    print("STT returned empty text - skipping response")
+            # Only send non-empty transcriptions
+            await self._send({
+                "type": "transcription",
+                "text": stt_result.text,
+                "confidence": stt_result.confidence,
+            })
+
+            # Add to conversation
+            self._conversation.user_stopped_speaking(stt_result.text)
+
+            # Generate response
+            await self._generate_response()
 
         elif vad_result.state == self._speech_state.SILENCE:
             if self._conversation.state == ConversationState.IDLE:
@@ -220,15 +223,17 @@ class SessionHandler:
         self._llm = None
         self._conversation = None
 
-    def interrupt(self) -> None:
+    async def interrupt(self) -> None:
         """Interrupt current response (barge-in)."""
-        if self._is_responding:
-            self._interrupt_event.set()
-            self._is_responding = False
-            if self._conversation:
-                self._conversation.assistant_stopped_speaking("(interrupted)")
-            self._assistant_stop_time = time.time()
-            self._state = SessionState.IDLE
+        if not self._is_responding or self._conversation is None:
+            return
+
+        self._interrupt_event.set()
+        self._is_responding = False
+        self._conversation.assistant_stopped_speaking("(interrupted)")
+        self._assistant_stop_time = time.time()
+        self._state = SessionState.IDLE
+        await self._send({"type": "interrupted"})
 
     @property
     def state(self) -> SessionState:
