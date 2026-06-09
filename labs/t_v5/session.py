@@ -109,6 +109,7 @@ class SessionHandler:
             if self._state == SessionState.THINKING:
                 print("User started speaking during response - interrupting")
                 await self.interrupt()
+                return
 
             self._state = SessionState.LISTENING
             self._conversation.user_started_speaking()
