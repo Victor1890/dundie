@@ -41,11 +41,31 @@ class TextToSpeech:
         if self._model is not None:
             return
 
-        from transformers import AutoProcessor, CsmForConditionalGeneration
+        from huggingface_hub import hf_hub_download
+        from transformers import (
+            AutoFeatureExtractor,
+            AutoTokenizer,
+            CsmForConditionalGeneration,
+            CsmProcessor,
+        )
 
-        self._processor = AutoProcessor.from_pretrained(self._config.model_id)
+        model_id = self._config.model_id
+
+        tokenizer = AutoTokenizer.from_pretrained(model_id)
+        feature_extractor = AutoFeatureExtractor.from_pretrained(model_id)
+
+        # Load chat template from repo (missing from processor config)
+        template_path = hf_hub_download(model_id, "chat_template.jinja")
+        with open(template_path, "r", encoding="utf-8") as f:
+            tokenizer.chat_template = f.read()
+
+        self._processor = CsmProcessor(
+            feature_extractor=feature_extractor,
+            tokenizer=tokenizer,
+        )
+
         self._model = CsmForConditionalGeneration.from_pretrained(
-            self._config.model_id,
+            model_id,
             device_map=self._device,
         )
         self._model.eval()
