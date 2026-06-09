@@ -12,6 +12,7 @@ from config import AppConfig, RMSVADConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
+from engine.tts import TextToSpeech
 
 
 class ResponseCallback(Protocol):
@@ -20,24 +21,37 @@ class ResponseCallback(Protocol):
     async def __call__(self, message: dict) -> None: ...
 
 
+class AudioCallback(Protocol):
+    """Protocol for sending audio data to client."""
+
+    async def __call__(self, data: bytes) -> None: ...
+
+
 class SessionState(Enum):
     """Current session state."""
 
     IDLE = auto()
     LISTENING = auto()
     THINKING = auto()
+    SPEAKING = auto()
 
 
 class SessionHandler:
     """Per-connection session coordinator.
 
-    Manages VAD → STT → LLM pipeline for a single WebSocket connection.
+    Manages VAD → STT → LLM → TTS pipeline for a single WebSocket connection.
     Handles barge-in and echo cancellation.
     """
 
-    def __init__(self, config: AppConfig, send: ResponseCallback) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        send: ResponseCallback,
+        send_audio: AudioCallback,
+    ) -> None:
         self._config = config
         self._send = send
+        self._send_audio = send_audio
 
         if self._config.vad_type == "silero":
             from engine.sileto_vad import SpeechState as SileroSpeechState
@@ -56,11 +70,13 @@ class SessionHandler:
 
         self._stt = SpeechToText(self._config.stt)
         self._llm = LLMEngine(self._config.llm)
+        self._tts = TextToSpeech(self._config.tts)
         self._conversation = ConversationManager()
 
         # State
         self._state: SessionState = SessionState.IDLE
         self._is_responding: bool = False
+        self._is_speaking: bool = False
         self._interrupt_event: asyncio.Event = asyncio.Event()
         self._assistant_stop_time: float = 0.0
 
@@ -106,7 +122,7 @@ class SessionHandler:
         if vad_result.state == self._speech_state.JUST_STARTED:
             print(f"Listening the voice user: {self._state}")
 
-            if self._state == SessionState.THINKING:
+            if self._state in (SessionState.THINKING, SessionState.SPEAKING):
                 print("User started speaking during response - interrupting")
                 await self.interrupt()
                 return
@@ -151,7 +167,7 @@ class SessionHandler:
                 self._state = SessionState.IDLE
 
     async def _generate_response(self) -> None:
-        """Generate LLM response with streaming and send chunks."""
+        """Generate LLM response, then synthesize and stream audio via TTS."""
 
         if self._llm is None:
             print("LLM is not initialized")
@@ -166,21 +182,18 @@ class SessionHandler:
         self._is_responding = True
         self._interrupt_event.clear()
 
-        # Get context
         context = self._conversation.get_context()
 
-        # Generate response with streaming
         start_time = time.perf_counter()
         accumulated_text = []
 
         try:
             async for chunk in self._llm.generate_stream(
                 context,
-                self._config.llm.system_prompt
+                self._config.llm.system_prompt,
             ):
-                # Check for interrupt before sending each chunk
                 if self._interrupt_event.is_set():
-                    print("Interrupted during streaming")
+                    print("Interrupted during LLM streaming")
                     break
 
                 accumulated_text.append(chunk)
@@ -196,41 +209,83 @@ class SessionHandler:
             print(f"LLM streaming error: {e}")
             accumulated_text = ["Sorry, something went wrong."]
 
-        # Send completion marker
         full_text = "".join(accumulated_text)
-        latency_ms = (time.perf_counter() - start_time) * 1000
+        llm_latency_ms = (time.perf_counter() - start_time) * 1000
 
         await self._send(
             {
                 "type": "response",
                 "text": full_text,
-                "latency_ms": latency_ms,
+                "latency_ms": llm_latency_ms,
                 "done": True,
             }
         )
 
-        # Update state
+        if self._interrupt_event.is_set():
+            self._conversation.assistant_stopped_speaking(full_text)
+            self._is_responding = False
+            self._assistant_stop_time = time.time()
+            self._state = SessionState.IDLE
+            return
+
+        await self._stream_tts(full_text)
+
         self._conversation.assistant_stopped_speaking(full_text)
         self._is_responding = False
+        self._is_speaking = False
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE
+
+    async def _stream_tts(self, text: str) -> None:
+        """Synthesize text to speech and stream audio chunks to client."""
+        if self._tts is None:
+            print("TTS is not initialized")
+            return
+
+        self._state = SessionState.SPEAKING
+        self._is_speaking = True
+
+        tts_context = self._tts.get_conversation_context(
+            self._conversation.history[:-1]
+        )
+
+        await self._send({"type": "tts_start"})
+
+        try:
+            async for audio_chunk in self._tts.synthesize_stream(
+                text, context=tts_context
+            ):
+                if self._interrupt_event.is_set():
+                    print("Interrupted during TTS streaming")
+                    break
+
+                await self._send_audio(audio_chunk)
+
+        except Exception as e:
+            print(f"TTS streaming error: {e}")
+
+        await self._send({"type": "tts_end"})
 
     async def shutdown(self) -> None:
         """Clean up resources."""
         if self._llm:
             await self._llm.close()
+        if self._tts:
+            await self._tts.close()
         self._vad = None
         self._stt = None
         self._llm = None
+        self._tts = None
         self._conversation = None
 
     async def interrupt(self) -> None:
         """Interrupt current response (barge-in)."""
-        if not self._is_responding or self._conversation is None:
+        if not self._is_responding and not self._is_speaking:
             return
 
         self._interrupt_event.set()
         self._is_responding = False
+        self._is_speaking = False
         self._conversation.assistant_stopped_speaking("(interrupted)")
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE

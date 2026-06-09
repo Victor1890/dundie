@@ -67,6 +67,7 @@ async def stats():
             "vad_threshold": _config.vad.threshold,
             "stt_model": _config.stt.model_size,
             "llm_model": _config.llm.model_id,
+            "tts_model": _config.tts.model_id,
         },
     }
 
@@ -80,19 +81,25 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
     - Server sends: JSON {"type": "transcription", "text": "..."}
     - Server sends: JSON {"type": "response_chunk", "text": "...", "done": false}
     - Server sends: JSON {"type": "response", "text": "...", "done": true}
+    - Server sends: JSON {"type": "tts_start"}
+    - Server sends: binary float32 audio chunks (24kHz, mono)
+    - Server sends: JSON {"type": "tts_end"}
+    - Server sends: JSON {"type": "interrupted"}
     - Server sends: JSON {"type": "error", "message": "..."}
     """
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
-    # Backpressure: limit concurrent processing tasks
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
 
     async def send(message: dict) -> None:
         await websocket.send_json(message)
 
-    handler = SessionHandler(_config, send)
+    async def send_audio(data: bytes) -> None:
+        await websocket.send_bytes(data)
+
+    handler = SessionHandler(_config, send, send_audio)
 
     try:
         logger.info(f"[{session_id}] Session initialized")
@@ -100,11 +107,8 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
         while True:
             data = await websocket.receive_bytes()
 
-            # Convert bytes to tensor
-            # audio = torch.frombuffer(data, dtype=torch.float32)
             audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
 
-            # Backpressure: skip if too many tasks pending
             if semaphore.locked():
                 dropped_chunks += 1
                 if dropped_chunks % 10 == 1:
@@ -114,7 +118,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             async def limited_handle():
                 async with semaphore:
                     await handler.handle_audio(audio)
-            
+
             asyncio.create_task(limited_handle())
 
     except WebSocketDisconnect:

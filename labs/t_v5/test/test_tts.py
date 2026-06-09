@@ -1,0 +1,129 @@
+"""Test TTS engine with CSM-1B.
+
+Tests both blocking and streaming synthesis.
+Run: python test/test_tts.py
+"""
+
+import asyncio
+import os
+import sys
+import time
+import wave
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+os.environ["HF_TOKEN"] = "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"
+
+from engine.tts import TextToSpeech
+from config import TTSConfig, get_device
+
+
+SAMPLE_RATE = 24000
+OUTPUT_FILE = os.path.join(os.path.dirname(__file__), "..", "test_output.wav")
+
+TEST_PROMPTS = [
+    "Hello, how are you today?",
+    "The weather is beautiful outside.",
+]
+
+
+def save_wav(audio: np.ndarray, path: str, sample_rate: int = SAMPLE_RATE) -> None:
+    """Save float32 audio as WAV file."""
+    audio_int16 = (audio * 32767).clip(-32768, 32767).astype(np.int16)
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(audio_int16.tobytes())
+
+
+def test_synthesize(tts: TextToSpeech, text: str):
+    """Test blocking synthesis."""
+    print("\n--- synthesize() ---")
+    print(f'  Prompt: "{text}"')
+
+    start = time.perf_counter()
+    result = tts.synthesize(text)
+    latency_ms = (time.perf_counter() - start) * 1000
+
+    print(
+        f"  Audio:     {len(result.audio)} samples ({result.duration_ms:.0f}ms)")
+    print(f"  Rate:      {result.sample_rate}Hz")
+    print(f"  Latency:   {latency_ms:.0f}ms")
+    print(f"  RTF:       {latency_ms / result.duration_ms:.2f}x")
+    print(f"  Max amp:   {result.audio.abs().max():.4f}")
+
+    return result
+
+
+async def test_synthesize_stream(tts: TextToSpeech, text: str):
+    """Test streaming synthesis."""
+    print("\n--- synthesize_stream() ---")
+    print(f'  Prompt: "{text}"')
+
+    chunks = []
+    total_bytes = 0
+    first_chunk_time = None
+
+    start = time.perf_counter()
+    async for chunk in tts.synthesize_stream(text):
+        if first_chunk_time is None:
+            first_chunk_time = (time.perf_counter() - start) * 1000
+        chunks.append(chunk)
+        total_bytes += len(chunk)
+
+    latency_ms = (time.perf_counter() - start) * 1000
+    total_samples = total_bytes // 4  # float32 = 4 bytes
+    duration_ms = (total_samples / SAMPLE_RATE) * 1000
+
+    print(f"  Chunks:    {len(chunks)}")
+    print(f"  Audio:     {total_samples} samples ({duration_ms:.0f}ms)")
+    print(f"  Latency:   {latency_ms:.0f}ms")
+    print(f"  TTFC:      {first_chunk_time:.0f}ms (time to first chunk)")
+    print(f"  RTF:       {latency_ms / duration_ms:.2f}x")
+
+    return b"".join(chunks)
+
+
+async def main():
+    device = get_device()
+    print("=" * 60)
+    print("TTS TEST: CSM-1B")
+    print("=" * 60)
+    print(f"  Device:  {device}")
+    print(f"  Model:   sesame/csm-1b")
+    print(f"  Rate:    {SAMPLE_RATE}Hz")
+
+    config = TTSConfig(device=device)
+    tts = TextToSpeech(config)
+
+    # Test blocking synthesis
+    all_audio = []
+    for prompt in TEST_PROMPTS:
+        result = test_synthesize(tts, prompt)
+        all_audio.append(result.audio)
+
+    # Test streaming synthesis
+    for prompt in TEST_PROMPTS:
+        raw = await test_synthesize_stream(tts, prompt)
+        audio_np = np.frombuffer(raw, dtype=np.float32)
+        all_audio.append(audio_np)
+
+    # Save output
+    if all_audio:
+        combined = np.concatenate(all_audio)
+        save_wav(combined, OUTPUT_FILE)
+        print(f"\n  Saved: {OUTPUT_FILE}")
+
+    # Cleanup
+    await tts.close()
+
+    print(f"\n{'=' * 60}")
+    print("DONE")
+    print(f"{'=' * 60}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

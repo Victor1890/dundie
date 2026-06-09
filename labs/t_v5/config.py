@@ -68,13 +68,29 @@ class LLMConfig:
     system_prompt: str = field(default_factory=_read_system_prompts)
 
 @dataclass(frozen=True)
+class TTSConfig:
+    """Text-to-Speech settings (CSM-1B)."""
+
+    model_id: str = "sesame/csm-1b"
+    device: str = "auto"
+    sample_rate: int = 24000
+    max_context_turns: int = 10
+    do_sample: bool = False
+    temperature: float = 1.0
+    depth_decoder_do_sample: bool = False
+    depth_decoder_temperature: float = 1.0
+    max_length: int = 2048
+
+
+@dataclass(frozen=True)
 class LatencyConfig:
     """Latency targets in milliseconds."""
 
     vad_ms: int = 50
     stt_ms: int = 400
     llm_ms: int = 300
-    total_ms: int = 800
+    tts_ms: int = 300
+    total_ms: int = 1000
 
 
 @dataclass(frozen=True)
@@ -86,6 +102,7 @@ class AppConfig:
     stt: STTConfig = field(default_factory=STTConfig)
     vad: Union[SileroVADConfig, RMSVADConfig] = field(default_factory=RMSVADConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    tts: TTSConfig = field(default_factory=TTSConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
