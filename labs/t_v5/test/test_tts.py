@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ["HF_TOKEN"] = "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"
 
 from config import TTSConfig, get_device
-from engine.tts import TextToSpeech
+from engine.tts_csm import TextToSpeech
 
 SAMPLE_RATE = 24000
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "tts_audio_raw")

@@ -12,7 +12,7 @@ from config import AppConfig, RMSVADConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
-from engine.tts import TextToSpeech
+from engine.tts_csm import TextToSpeech
 
 
 class ResponseCallback(Protocol):
@@ -43,15 +43,8 @@ class SessionHandler:
     Handles barge-in and echo cancellation.
     """
 
-    def __init__(
-        self,
-        config: AppConfig,
-        send: ResponseCallback,
-        send_audio: AudioCallback,
-    ) -> None:
+    def __init__(self, config: AppConfig):
         self._config = config
-        self._send = send
-        self._send_audio = send_audio
 
         if self._config.vad_type == "silero":
             from engine.sileto_vad import SpeechState as SileroSpeechState
@@ -84,7 +77,13 @@ class SessionHandler:
         self._start_time: float = time.time()
         self._total_audio_processed: float = 0.0
 
-    async def handle_audio(self, audio: torch.Tensor) -> None:
+    def set_handle_tts(self, handler: ResponseCallback):
+        self._handle_tts = handler
+
+    def set_handle_audio(self, handler: AudioCallback):
+        self._handle_audio = handler
+
+    async def handle_audio(self, audio: torch.Tensor):
         """Process incoming audio chunk.
 
         Args:
@@ -138,19 +137,20 @@ class SessionHandler:
             # Pre-STT noise gate: skip if audio is too quiet
             amplitude = vad_result.audio_chunk.abs().max().item()
             if amplitude < 0.01:
-                print(
-                    f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
+                print(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
                 return
 
             # Run STT in thread pool to avoid blocking
-            stt_result = await asyncio.to_thread(self._stt.transcribe, vad_result.audio_chunk)
+            stt_result = await asyncio.to_thread(
+                self._stt.transcribe, vad_result.audio_chunk
+            )
 
             if not stt_result.text.strip():
                 print("STT returned empty text - skipping response")
                 return
 
             # Only send non-empty transcriptions
-            await self._send({
+            await self._handle_tts({
                 "type": "transcription",
                 "text": stt_result.text,
                 "confidence": stt_result.confidence,
@@ -166,7 +166,7 @@ class SessionHandler:
             if self._conversation.state == ConversationState.IDLE:
                 self._state = SessionState.IDLE
 
-    async def _generate_response(self) -> None:
+    async def _generate_response(self):
         """Generate LLM response, then synthesize and stream audio via TTS."""
 
         if self._llm is None:
@@ -197,13 +197,11 @@ class SessionHandler:
                     break
 
                 accumulated_text.append(chunk)
-                await self._send(
-                    {
-                        "type": "response_chunk",
-                        "text": chunk,
-                        "done": False,
-                    }
-                )
+                await self._handle_tts({
+                    "type": "response_chunk",
+                    "text": chunk,
+                    "done": False,
+                })
 
         except Exception as e:
             print(f"LLM streaming error: {e}")
@@ -212,14 +210,12 @@ class SessionHandler:
         full_text = "".join(accumulated_text)
         llm_latency_ms = (time.perf_counter() - start_time) * 1000
 
-        await self._send(
-            {
-                "type": "response",
-                "text": full_text,
-                "latency_ms": llm_latency_ms,
-                "done": True,
-            }
-        )
+        await self._handle_tts({
+            "type": "response",
+            "text": full_text,
+            "latency_ms": llm_latency_ms,
+            "done": True,
+        })
 
         if self._interrupt_event.is_set():
             self._conversation.assistant_stopped_speaking(full_text)
@@ -228,7 +224,7 @@ class SessionHandler:
             self._state = SessionState.IDLE
             return
 
-        await self._stream_tts(full_text)
+        # await self._stream_tts(full_text)
 
         self._conversation.assistant_stopped_speaking(full_text)
         self._is_responding = False
@@ -236,12 +232,13 @@ class SessionHandler:
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE
 
-    async def _stream_tts(self, text: str) -> None:
+    async def _stream_tts(self, text: str):
         """Synthesize text to speech and stream audio chunks to client."""
-        if self._tts is None:
-            print("TTS is not initialized")
+        if self._tts is None or self._conversation is None:
+            print("TTS or Conversation is not initialized")
             return
 
+        print(f"Streaming TTS: {text}")
         self._state = SessionState.SPEAKING
         self._is_speaking = True
 
@@ -249,24 +246,22 @@ class SessionHandler:
             self._conversation.history[:-1]
         )
 
-        await self._send({"type": "tts_start"})
+        await self._handle_tts({"type": "tts_start"})
 
         try:
-            async for audio_chunk in self._tts.synthesize_stream(
-                text, context=tts_context
-            ):
+            async for audio_chunk in self._tts.synthesize_stream(text, tts_context):
                 if self._interrupt_event.is_set():
                     print("Interrupted during TTS streaming")
                     break
 
-                await self._send_audio(audio_chunk)
+                await self._handle_audio(audio_chunk)
 
         except Exception as e:
             print(f"TTS streaming error: {e}")
 
-        await self._send({"type": "tts_end"})
+        await self._handle_tts({"type": "tts_end"})
 
-    async def shutdown(self) -> None:
+    async def shutdown(self):
         """Clean up resources."""
         if self._llm:
             await self._llm.close()
@@ -278,8 +273,11 @@ class SessionHandler:
         self._tts = None
         self._conversation = None
 
-    async def interrupt(self) -> None:
+    async def interrupt(self):
         """Interrupt current response (barge-in)."""
+        if self._conversation is None:
+            return
+
         if not self._is_responding and not self._is_speaking:
             return
 
@@ -289,7 +287,7 @@ class SessionHandler:
         self._conversation.assistant_stopped_speaking("(interrupted)")
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE
-        await self._send({"type": "interrupted"})
+        await self._handle_tts({"type": "interrupted"})
 
     @property
     def state(self) -> SessionState:
@@ -297,11 +295,11 @@ class SessionHandler:
         return self._state
 
     @property
-    def is_responding(self) -> bool:
+    def is_responding(self):
         """Check if currently generating a response."""
         return self._is_responding
 
-    def get_stats(self) -> dict:
+    def get_stats(self):
         """Get session statistics."""
         return {
             "state": self._state.name,

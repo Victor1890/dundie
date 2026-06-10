@@ -34,9 +34,11 @@ class TextToSpeech:
     def __init__(self, config: TTSConfig) -> None:
         self._config = config
         self._device = get_device()
+        print(f"  Device: {self._device}")
         self._model = None
         self._processor = None
         self._lock = asyncio.Lock()
+        self._load_model()
 
     def _resolve_model_path(self) -> str:
         """Return local model path if it exists, otherwise use HuggingFace model_id."""
@@ -65,7 +67,9 @@ class TextToSpeech:
 
         # Load chat template from repo (missing from processor config)
         try:
-            template_path = hf_hub_download(self._config.model_id, "chat_template.jinja")
+            template_path = hf_hub_download(
+                self._config.model_id, "chat_template.jinja"
+            )
         except Exception as e:
             print(f"  Warning: Could not download chat template: {e}")
             # If downloaded locally, look for it there
@@ -79,9 +83,13 @@ class TextToSpeech:
         )
         self._processor.chat_template = tokenizer.chat_template
 
+        dtype = torch.float16 if self._config.dtype == "float16" else torch.float32
+        print(f"  TTS dtype: {self._config.dtype}")
+
         self._model = CsmForConditionalGeneration.from_pretrained(
             model_path,
             device_map=self._device,
+            dtype=dtype,
         )
         self._model.eval()
 
@@ -99,7 +107,6 @@ class TextToSpeech:
         Returns:
             TTSResult with audio waveform and metadata.
         """
-        self._load_model()
 
         start_time = time.perf_counter()
 
@@ -137,16 +144,13 @@ class TextToSpeech:
         text: str,
         context: list[dict] | None = None,
     ) -> list[dict]:
-        conversation = []
+        """Build conversation for CSM-1B.
 
-        if context:
-            for turn in context[-self._config.max_context_turns :]:
-                conversation.append(
-                    {
-                        "role": turn.get("role", "0"),
-                        "content": [{"type": "text", "text": turn["text"]}],
-                    }
-                )
+        CSM expects each message (except the last) to have both text AND audio.
+        Since we don't store audio from previous turns, we skip context turns
+        and only use the current text (last message).
+        """
+        conversation = []
 
         conversation.append(
             {

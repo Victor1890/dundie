@@ -6,8 +6,8 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-import torch
 import numpy as np
+import torch
 from config import AppConfig, get_device, validate_config
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -72,23 +72,18 @@ async def stats():
     }
 
 
-@app.websocket("/ws/transcriptions/{session_id}")
-async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> None:
-    """WebSocket endpoint for voice assistant.
+handler = SessionHandler(_config)
+# handlers: dict[str, SessionHandler] = {}
 
-    Protocol:
-    - Client sends: binary float32 audio (24kHz, mono)
-    - Server sends: JSON {"type": "transcription", "text": "..."}
-    - Server sends: JSON {"type": "response_chunk", "text": "...", "done": false}
-    - Server sends: JSON {"type": "response", "text": "...", "done": true}
-    - Server sends: JSON {"type": "tts_start"}
-    - Server sends: binary float32 audio chunks (24kHz, mono)
-    - Server sends: JSON {"type": "tts_end"}
-    - Server sends: JSON {"type": "interrupted"}
-    - Server sends: JSON {"type": "error", "message": "..."}
-    """
+
+@app.websocket("/ws/transcriptions/{session_id}")
+async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
+
+    # if session_id not in handlers:
+    #     handlers[session_id] = SessionHandler(_config)
+    # handler = handlers[session_id]
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
@@ -96,10 +91,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
     async def send(message: dict) -> None:
         await websocket.send_json(message)
 
-    async def send_audio(data: bytes) -> None:
-        await websocket.send_bytes(data)
-
-    handler = SessionHandler(_config, send, send_audio)
+    handler.set_handle_tts(send)
 
     try:
         logger.info(f"[{session_id}] Session initialized")
@@ -112,7 +104,9 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
             if semaphore.locked():
                 dropped_chunks += 1
                 if dropped_chunks % 10 == 1:
-                    logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
+                    logger.warning(
+                        f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)"
+                    )
                 continue
 
             async def limited_handle():
@@ -128,11 +122,53 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str) -> No
         logger.error(f"[{session_id}] Error: {e}")
         try:
             await websocket.send_json({"type": "error", "message": str(e)})
+
         except Exception:
             pass
 
     finally:
-        await handler.shutdown()
+        # if session_id in handlers:
+        #     await handlers[session_id].shutdown()
+        #     del handlers[session_id]
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+
+@app.websocket("/ws/audio/{session_id}")
+async def ws_endpoint_audio(websocket: WebSocket, session_id: str):
+
+    await websocket.accept()
+    print(f"[{session_id}] Client connected")
+    # if session_id not in handlers:
+    #     handlers[session_id] = SessionHandler(_config)
+    # handler = handlers[session_id]
+
+    async def send_audio(data: bytes) -> None:
+        await websocket.send_bytes(data)
+
+    handler.set_handle_audio(send_audio)
+
+    try:
+        while True:
+            await websocket.receive()
+            
+
+    except WebSocketDisconnect:
+        logger.info(f"[{session_id}] Client disconnected")
+
+    except Exception as e:
+        logger.error(f"[{session_id}] Error: {e}")
+        try:
+            await handler._handle_tts({"type": "error", "message": str(e)})
+        except Exception:
+            pass
+
+    finally:
+        # if session_id in handlers:
+        #     await handlers[session_id].shutdown()
+        #     del handlers[session_id]
         try:
             await websocket.close()
         except Exception:
