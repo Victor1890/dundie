@@ -72,6 +72,7 @@ class TTSConfig:
     """Text-to-Speech settings (CSM-1B)."""
 
     model_id: str = "sesame/csm-1b"
+    local_model_path: str | None = r"D:\workspaces\hobbit\dundie\models\csm-1b"
     device: str = "auto"
     sample_rate: int = 24000
     max_context_turns: int = 10

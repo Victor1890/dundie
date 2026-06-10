@@ -16,12 +16,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 os.environ["HF_TOKEN"] = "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"
 
-from engine.tts import TextToSpeech
 from config import TTSConfig, get_device
-
+from engine.tts import TextToSpeech
 
 SAMPLE_RATE = 24000
-OUTPUT_FILE = os.path.join(os.path.dirname(__file__), "..", "test_output.wav")
+OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "tts_audio_raw")
 
 TEST_PROMPTS = [
     "Hello, how are you today?",
@@ -48,12 +47,11 @@ def test_synthesize(tts: TextToSpeech, text: str):
     result = tts.synthesize(text)
     latency_ms = (time.perf_counter() - start) * 1000
 
-    print(
-        f"  Audio:     {len(result.audio)} samples ({result.duration_ms:.0f}ms)")
+    print(f"  Audio:     {len(result.audio)} samples ({result.duration_ms:.0f}ms)")
     print(f"  Rate:      {result.sample_rate}Hz")
     print(f"  Latency:   {latency_ms:.0f}ms")
     print(f"  RTF:       {latency_ms / result.duration_ms:.2f}x")
-    print(f"  Max amp:   {result.audio.abs().max():.4f}")
+    print(f"  Max amp:   {np.abs(result.audio).max():.4f}")
 
     return result
 
@@ -96,26 +94,28 @@ async def main():
     print(f"  Model:   sesame/csm-1b")
     print(f"  Rate:    {SAMPLE_RATE}Hz")
 
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    print(f"  Output:  {OUTPUT_DIR}")
+
     config = TTSConfig(device=device)
     tts = TextToSpeech(config)
 
     # Test blocking synthesis
-    all_audio = []
-    for prompt in TEST_PROMPTS:
+    for idx, prompt in enumerate(TEST_PROMPTS):
         result = test_synthesize(tts, prompt)
-        all_audio.append(result.audio)
+        filename = f"test_{idx:02d}_sync.wav"
+        filepath = os.path.join(OUTPUT_DIR, filename)
+        save_wav(result.audio, filepath)
+        print(f"  Saved:    {filename}")
 
     # Test streaming synthesis
-    for prompt in TEST_PROMPTS:
+    for idx, prompt in enumerate(TEST_PROMPTS):
         raw = await test_synthesize_stream(tts, prompt)
         audio_np = np.frombuffer(raw, dtype=np.float32)
-        all_audio.append(audio_np)
-
-    # Save output
-    if all_audio:
-        combined = np.concatenate(all_audio)
-        save_wav(combined, OUTPUT_FILE)
-        print(f"\n  Saved: {OUTPUT_FILE}")
+        filename = f"test_{idx:02d}_stream.wav"
+        filepath = os.path.join(OUTPUT_DIR, filename)
+        save_wav(audio_np, filepath)
+        print(f"  Saved:    {filename}")
 
     # Cleanup
     await tts.close()

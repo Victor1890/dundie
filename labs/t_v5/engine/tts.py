@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -37,6 +38,14 @@ class TextToSpeech:
         self._processor = None
         self._lock = asyncio.Lock()
 
+    def _resolve_model_path(self) -> str:
+        """Return local model path if it exists, otherwise use HuggingFace model_id."""
+        path = self._config.local_model_path
+        if path and os.path.isdir(path):
+            print(f"  Using local model: {path}")
+            return path
+        return self._config.model_id
+
     def _load_model(self) -> None:
         if self._model is not None:
             return
@@ -49,13 +58,18 @@ class TextToSpeech:
             CsmProcessor,
         )
 
-        model_id = self._config.model_id
+        model_path = self._resolve_model_path()
 
-        tokenizer = AutoTokenizer.from_pretrained(model_id)
-        feature_extractor = AutoFeatureExtractor.from_pretrained(model_id)
+        tokenizer = AutoTokenizer.from_pretrained(model_path)
+        feature_extractor = AutoFeatureExtractor.from_pretrained(model_path)
 
         # Load chat template from repo (missing from processor config)
-        template_path = hf_hub_download(model_id, "chat_template.jinja")
+        try:
+            template_path = hf_hub_download(self._config.model_id, "chat_template.jinja")
+        except Exception as e:
+            print(f"  Warning: Could not download chat template: {e}")
+            # If downloaded locally, look for it there
+            template_path = os.path.join(model_path, "chat_template.jinja")
         with open(template_path, "r", encoding="utf-8") as f:
             tokenizer.chat_template = f.read()
 
@@ -63,9 +77,10 @@ class TextToSpeech:
             feature_extractor=feature_extractor,
             tokenizer=tokenizer,
         )
+        self._processor.chat_template = tokenizer.chat_template
 
         self._model = CsmForConditionalGeneration.from_pretrained(
-            model_id,
+            model_path,
             device_map=self._device,
         )
         self._model.eval()
