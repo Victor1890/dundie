@@ -150,11 +150,13 @@ class SessionHandler:
                 return
 
             # Only send non-empty transcriptions
-            await self._handle_tts({
-                "type": "transcription",
-                "text": stt_result.text,
-                "confidence": stt_result.confidence,
-            })
+            await self._handle_tts(
+                {
+                    "type": "transcription",
+                    "text": stt_result.text,
+                    "confidence": stt_result.confidence,
+                }
+            )
 
             # Add to conversation
             self._conversation.user_stopped_speaking(stt_result.text)
@@ -168,6 +170,8 @@ class SessionHandler:
 
     async def _generate_response(self):
         """Generate LLM response, then synthesize and stream audio via TTS."""
+
+        print("[LLM]: Starting")
 
         if self._llm is None:
             print("LLM is not initialized")
@@ -224,7 +228,7 @@ class SessionHandler:
             self._state = SessionState.IDLE
             return
 
-        # await self._stream_tts(full_text)
+        await self._stream_tts(full_text)
 
         self._conversation.assistant_stopped_speaking(full_text)
         self._is_responding = False
@@ -234,11 +238,12 @@ class SessionHandler:
 
     async def _stream_tts(self, text: str):
         """Synthesize text to speech and stream audio chunks to client."""
+
         if self._tts is None or self._conversation is None:
             print("TTS or Conversation is not initialized")
             return
 
-        print(f"Streaming TTS: {text}")
+        print("Streaming TTS")
         self._state = SessionState.SPEAKING
         self._is_speaking = True
 
@@ -246,20 +251,19 @@ class SessionHandler:
             self._conversation.history[:-1]
         )
 
-        await self._handle_tts({"type": "tts_start"})
-
         try:
             async for audio_chunk in self._tts.synthesize_stream(text, tts_context):
                 if self._interrupt_event.is_set():
                     print("Interrupted during TTS streaming")
                     break
 
+                print(f"Streaming TTS chunk: {len(audio_chunk)}")
                 await self._handle_audio(audio_chunk)
 
         except Exception as e:
             print(f"TTS streaming error: {e}")
 
-        await self._handle_tts({"type": "tts_end"})
+        print("[TTS]: Finished")
 
     async def shutdown(self):
         """Clean up resources."""

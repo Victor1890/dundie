@@ -72,8 +72,7 @@ async def stats():
     }
 
 
-handler = SessionHandler(_config)
-# handlers: dict[str, SessionHandler] = {}
+_handlers: dict[str, SessionHandler] = {}
 
 
 @app.websocket("/ws/transcriptions/{session_id}")
@@ -81,17 +80,20 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
-    # if session_id not in handlers:
-    #     handlers[session_id] = SessionHandler(_config)
-    # handler = handlers[session_id]
+    session_handler = SessionHandler(_config)
+    _handlers[session_id] = session_handler
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
 
-    async def send(message: dict) -> None:
+    async def send(message: dict):
         await websocket.send_json(message)
 
-    handler.set_handle_tts(send)
+    async def send_audio(data: bytes):
+        await websocket.send_bytes(data)
+
+    session_handler.set_handle_tts(send)
+    session_handler.set_handle_audio(send_audio)
 
     try:
         logger.info(f"[{session_id}] Session initialized")
@@ -111,7 +113,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
 
             async def limited_handle():
                 async with semaphore:
-                    await handler.handle_audio(audio)
+                    await session_handler.handle_audio(audio)
 
             asyncio.create_task(limited_handle())
 
@@ -122,53 +124,12 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
         logger.error(f"[{session_id}] Error: {e}")
         try:
             await websocket.send_json({"type": "error", "message": str(e)})
-
         except Exception:
             pass
 
     finally:
-        # if session_id in handlers:
-        #     await handlers[session_id].shutdown()
-        #     del handlers[session_id]
-        try:
-            await websocket.close()
-        except Exception:
-            pass
-
-
-@app.websocket("/ws/audio/{session_id}")
-async def ws_endpoint_audio(websocket: WebSocket, session_id: str):
-
-    await websocket.accept()
-    print(f"[{session_id}] Client connected")
-    # if session_id not in handlers:
-    #     handlers[session_id] = SessionHandler(_config)
-    # handler = handlers[session_id]
-
-    async def send_audio(data: bytes) -> None:
-        await websocket.send_bytes(data)
-
-    handler.set_handle_audio(send_audio)
-
-    try:
-        while True:
-            await websocket.receive()
-            
-
-    except WebSocketDisconnect:
-        logger.info(f"[{session_id}] Client disconnected")
-
-    except Exception as e:
-        logger.error(f"[{session_id}] Error: {e}")
-        try:
-            await handler._handle_tts({"type": "error", "message": str(e)})
-        except Exception:
-            pass
-
-    finally:
-        # if session_id in handlers:
-        #     await handlers[session_id].shutdown()
-        #     del handlers[session_id]
+        _handlers.pop(session_id, None)
+        await session_handler.shutdown()
         try:
             await websocket.close()
         except Exception:
