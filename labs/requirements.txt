@@ -1,40 +1,46 @@
 ﻿# Voice Assistant - Requirements
-# macOS Apple Silicon (MLX for TTS)
+# Install platform-specific deps first, then common deps.
 
-# --- Core TTS (MLX, Apple Silicon GPU) ---
-mlx>=0.22.1
-mlx-lm>=0.22.0
-moshi-mlx>=0.2.3
-audiofile>=1.5.1
-audresample>=1.3.3
+# ============================================================
+# PLATFORM-SPECIFIC TTS DEPS (install ONE of these)
+# ============================================================
 
-# --- VAD / STT (require torch) ---
+# --- Apple Silicon (MLX) ---
+# pip install -r requirements-mlx.txt
+#
+# --- Linux / Windows / CUDA (PyTorch) ---
+# pip install -r requirements-pytorch.txt
+
+# ============================================================
+# COMMON DEPS (always needed)
+# ============================================================
+
+# VAD
 silero-vad
-torch==2.4.0
-torchaudio==2.4.0
+
+# STT
 faster-whisper
 
-# --- Web server ---
+# Web server
 fastapi
 uvicorn
 
-# --- LLM client ---
+# LLM client
 httpx
 
-# --- Audio processing ---
+# Audio processing
 numpy
 soundfile
 sounddevice
 sphn
 
-# --- HuggingFace ---
+# HuggingFace
 huggingface-hub
-transformers>=4.49.0
 safetensors
 tokenizers
 sentencepiece
 
-# --- Utilities ---
+# Utilities
 tqdm
 requests
 pyyaml
