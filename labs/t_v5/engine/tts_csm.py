@@ -1,16 +1,18 @@
-"""Text-to-Speech using CSM-1B."""
+"""Text-to-Speech using CSM-1B on Apple Silicon (MLX)."""
 
 from __future__ import annotations
 
 import asyncio
-import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
+import mlx.core as mx
 import numpy as np
-import torch
-from config import TTSConfig, get_device
+from config import TTSConfig
+from csm_mlx import CSM, csm_1b, generate, stream_generate
+from huggingface_hub import hf_hub_download
+from mlx_lm.sample_utils import make_sampler
 
 
 @dataclass(frozen=True)
@@ -24,111 +26,62 @@ class TTSResult:
 
 
 class TextToSpeech:
-    """CSM-1B TTS with streaming audio output.
+    """CSM-1B TTS using MLX on Apple Silicon.
 
-    Generates speech from text using Sesame's CSM-1B model.
-    Supports conversational context for natural prosody.
+    Loads the model once and generates speech using Metal GPU.
     Outputs 24kHz float32 audio.
     """
 
     def __init__(self, config: TTSConfig) -> None:
         self._config = config
-        self._device = get_device()
-        print(f"  Device: {self._device}")
-        self._model = None
-        self._processor = None
+        self._model: CSM | None = None
+        self._sampler = make_sampler(temp=config.temperature, top_k=config.top_k)
         self._lock = asyncio.Lock()
         self._load_model()
-
-    def _resolve_model_path(self) -> str:
-        """Return local model path if it exists, otherwise use HuggingFace model_id."""
-        path = self._config.local_model_path
-        if path and os.path.isdir(path):
-            print(f"  Using local model: {path}")
-            return path
-        return self._config.model_id
 
     def _load_model(self) -> None:
         if self._model is not None:
             return
 
-        from huggingface_hub import hf_hub_download
-        from transformers import (
-            AutoFeatureExtractor,
-            AutoTokenizer,
-            CsmForConditionalGeneration,
-            CsmProcessor,
+        print("  Loading CSM-1B (MLX)...")
+        start = time.time()
+
+        self._model = CSM(csm_1b())
+        weight = hf_hub_download(
+            repo_id="senstella/csm-1b-mlx", filename="ckpt.safetensors"
         )
-
-        model_path = self._resolve_model_path()
-
-        tokenizer = AutoTokenizer.from_pretrained(model_path)
-        feature_extractor = AutoFeatureExtractor.from_pretrained(model_path)
-
-        # Load chat template from repo (missing from processor config)
-        try:
-            template_path = hf_hub_download(
-                self._config.model_id, "chat_template.jinja"
-            )
-        except Exception as e:
-            print(f"  Warning: Could not download chat template: {e}")
-            # If downloaded locally, look for it there
-            template_path = os.path.join(model_path, "chat_template.jinja")
-        with open(template_path, "r", encoding="utf-8") as f:
-            tokenizer.chat_template = f.read()
-
-        self._processor = CsmProcessor(
-            feature_extractor=feature_extractor,
-            tokenizer=tokenizer,
-        )
-        self._processor.chat_template = tokenizer.chat_template
-
-        dtype = torch.float16 if self._config.dtype == "float16" else torch.float32
-        print(f"  TTS dtype: {self._config.dtype}")
-
-        self._model = CsmForConditionalGeneration.from_pretrained(
-            model_path,
-            device_map=self._device,
-            dtype=dtype,
-        )
+        self._model.load_weights(weight, strict=True)
         self._model.eval()
+
+        elapsed = time.time() - start
+        print(f"  CSM-1B (MLX) ready in {elapsed:.1f}s")
 
     def synthesize(
         self,
         text: str,
         context: list[dict] | None = None,
     ) -> TTSResult:
-        """Synthesize speech from text.
+        """Synthesize speech from text (batch).
 
         Args:
             text: Text to convert to speech.
-            context: Optional conversation context [{"role": "0", "text": "..."}].
+            context: Unused — kept for API compatibility.
 
         Returns:
             TTSResult with audio waveform and metadata.
         """
-
         start_time = time.perf_counter()
 
-        conversation = self._build_conversation(text, context)
+        audio = generate(
+            self._model,
+            text=text,
+            speaker=0,
+            context=[],
+            max_audio_length_ms=self._config.max_audio_length_ms,
+            sampler=self._sampler,
+        )
 
-        inputs = self._processor.apply_chat_template(
-            conversation,
-            tokenize=True,
-            return_dict=True,
-        ).to(self._device)
-
-        with torch.no_grad():
-            audio = self._model.generate(
-                **inputs,
-                output_audio=True,
-                do_sample=self._config.do_sample,
-                temperature=self._config.temperature,
-                depth_decoder_do_sample=self._config.depth_decoder_do_sample,
-                depth_decoder_temperature=self._config.depth_decoder_temperature,
-            )
-
-        audio_array = audio[0].cpu().float().numpy()
+        audio_array = np.asarray(audio, dtype=np.float32)
         duration_ms = (len(audio_array) / self._config.sample_rate) * 1000
         latency_ms = (time.perf_counter() - start_time) * 1000
 
@@ -139,76 +92,54 @@ class TextToSpeech:
             latency_ms=latency_ms,
         )
 
-    def _build_conversation(
-        self,
-        text: str,
-        context: list[dict] | None = None,
-    ) -> list[dict]:
-        """Build conversation for CSM-1B.
-
-        CSM expects each message (except the last) to have both text AND audio.
-        Since we don't store audio from previous turns, we skip context turns
-        and only use the current text (last message).
-        """
-        conversation = []
-
-        conversation.append(
-            {
-                "role": "0",
-                "content": [{"type": "text", "text": text}],
-            }
-        )
-
-        return conversation
-
     async def synthesize_stream(
         self,
         text: str,
         context: list[dict] | None = None,
         chunk_size: int = 4800,
     ) -> AsyncIterator[bytes]:
-        """Synthesize speech and stream audio chunks.
+        """Synthesize speech and stream audio chunks in real-time.
+
+        Uses csm-mlx's stream_generate for true streaming — audio chunks
+        are yielded as they're generated, not after full completion.
 
         Args:
             text: Text to convert to speech.
-            context: Optional conversation context.
+            context: Unused — kept for API compatibility.
             chunk_size: Samples per chunk (default 4800 = 200ms at 24kHz).
 
         Yields:
             Binary audio chunks (float32 PCM).
         """
         async with self._lock:
-            result = await asyncio.to_thread(self.synthesize, text, context)
+            chunks: list[bytes] = []
 
-        audio = result.audio
-        total_samples = len(audio)
+            def _generate():
+                for chunk in stream_generate(
+                    self._model,
+                    text=text,
+                    speaker=0,
+                    context=[],
+                    max_audio_length_ms=self._config.max_audio_length_ms,
+                    accumulation_size=4,
+                    sampler=self._sampler,
+                ):
+                    arr = np.asarray(chunk, dtype=np.float32)
+                    chunks.append(arr.tobytes())
 
-        for i in range(0, total_samples, chunk_size):
-            chunk = audio[i : i + chunk_size]
-            yield chunk.astype(np.float32).tobytes()
+            await asyncio.to_thread(_generate)
+
+        for chunk_bytes in chunks:
+            yield chunk_bytes
 
     def get_conversation_context(self, history: list) -> list[dict]:
         """Convert conversation history to CSM format.
 
-        Args:
-            history: List of Turn objects from ConversationManager.
-
-        Returns:
-            List of dicts formatted for CSM.
+        Returns empty list — we don't have audio for previous turns.
         """
-        context = []
-        for turn in history[-self._config.max_context_turns :]:
-            context.append(
-                {
-                    "role": "0" if turn.speaker.value == "assistant" else "1",
-                    "text": turn.text,
-                }
-            )
-        return context
+        return []
 
     async def close(self) -> None:
         """Release model resources."""
         self._model = None
-        self._processor = None
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        mx.clear_cache()

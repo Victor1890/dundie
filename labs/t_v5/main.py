@@ -67,7 +67,7 @@ async def stats():
             "vad_threshold": _config.vad.threshold,
             "stt_model": _config.stt.model_size,
             "llm_model": _config.llm.model_id,
-            "tts_model": _config.tts.model_id,
+            "tts_model": "sesame/csm-1b (MLX)",
         },
     }
 
@@ -101,7 +101,8 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_bytes()
 
-            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
+            audio = torch.from_numpy(
+                np.frombuffer(data, dtype=np.float32).copy())
 
             if semaphore.locked():
                 dropped_chunks += 1

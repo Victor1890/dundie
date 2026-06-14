@@ -39,7 +39,7 @@ class SessionState(Enum):
 class SessionHandler:
     """Per-connection session coordinator.
 
-    Manages VAD → STT → LLM → TTS pipeline for a single WebSocket connection.
+    Manages VAD -> STT -> LLM -> TTS pipeline for a single WebSocket connection.
     Handles barge-in and echo cancellation.
     """
 
@@ -137,7 +137,8 @@ class SessionHandler:
             # Pre-STT noise gate: skip if audio is too quiet
             amplitude = vad_result.audio_chunk.abs().max().item()
             if amplitude < 0.01:
-                print(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
+                print(
+                    f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
                 return
 
             # Run STT in thread pool to avoid blocking
@@ -247,12 +248,8 @@ class SessionHandler:
         self._state = SessionState.SPEAKING
         self._is_speaking = True
 
-        tts_context = self._tts.get_conversation_context(
-            self._conversation.history[:-1]
-        )
-
         try:
-            async for audio_chunk in self._tts.synthesize_stream(text, tts_context):
+            async for audio_chunk in self._tts.synthesize_stream(text):
                 if self._interrupt_event.is_set():
                     print("Interrupted during TTS streaming")
                     break

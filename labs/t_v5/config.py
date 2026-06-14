@@ -69,19 +69,12 @@ class LLMConfig:
 
 @dataclass(frozen=True)
 class TTSConfig:
-    """Text-to-Speech settings (CSM-1B)."""
+    """Text-to-Speech settings (CSM-1B via MLX on Apple Silicon)."""
 
-    model_id: str = "sesame/csm-1b"
-    local_model_path: str | None = r"D:\workspaces\hobbit\dundie\models\csm-1b"
-    device: str = "auto"
-    dtype: str = "float16"
     sample_rate: int = 24000
-    max_context_turns: int = 10
-    do_sample: bool = False
-    temperature: float = 1.0
-    depth_decoder_do_sample: bool = False
-    depth_decoder_temperature: float = 1.0
-    max_length: int = 2048
+    max_audio_length_ms: int = 8000
+    temperature: float = 0.8
+    top_k: int = 50
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Test TTS engine with CSM-1B.
+"""Test TTS engine with CSM-1B (MLX on Apple Silicon).
 
 Tests both blocking and streaming synthesis.
 Run: python test/test_tts.py
@@ -14,9 +14,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ["HF_TOKEN"] = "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"
-
-from config import TTSConfig, get_device
+from config import TTSConfig
 from engine.tts_csm import TextToSpeech
 
 SAMPLE_RATE = 24000
@@ -86,18 +84,16 @@ async def test_synthesize_stream(tts: TextToSpeech, text: str):
 
 
 async def main():
-    device = get_device()
     print("=" * 60)
-    print("TTS TEST: CSM-1B")
+    print("TTS TEST: CSM-1B (MLX)")
     print("=" * 60)
-    print(f"  Device:  {device}")
-    print(f"  Model:   sesame/csm-1b")
+    print(f"  Model:   senstella/csm-1b-mlx")
     print(f"  Rate:    {SAMPLE_RATE}Hz")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     print(f"  Output:  {OUTPUT_DIR}")
 
-    config = TTSConfig(device=device)
+    config = TTSConfig()
     tts = TextToSpeech(config)
 
     # Test blocking synthesis

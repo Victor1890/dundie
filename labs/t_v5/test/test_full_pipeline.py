@@ -23,8 +23,6 @@ import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ["HF_TOKEN"] = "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"
-
 from config import AppConfig, RMSVADConfig, get_device
 from engine.conversation import ConversationManager
 from engine.llm import LLMEngine
@@ -259,7 +257,7 @@ async def main():
     device = get_device() if config.stt.device == "auto" else config.stt.device
     print(f"Device: {device}")
     print(f"LLM:   {config.llm.model_id} @ {config.llm.base_url}")
-    print(f"TTS:   {config.tts.model_id} (dtype={config.tts.dtype})")
+    print(f"TTS:   sesame/csm-1b (temperature={config.tts.temperature})")
 
     if not os.path.exists(AUDIO_FILE):
         print(f"\nERROR: Input audio not found: {AUDIO_FILE}")
