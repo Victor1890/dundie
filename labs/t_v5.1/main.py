@@ -67,7 +67,7 @@ async def stats():
             "vad_threshold": _config.vad.threshold,
             "stt_model": _config.stt.model_size,
             "llm_model": _config.llm.model_id,
-            "tts_model": "sesame/csm-1b (MLX)",
+            "tts_model": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
         },
     }
 

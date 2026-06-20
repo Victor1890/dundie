@@ -1,4 +1,4 @@
-"""Test TTS engine with CSM-1B (MLX on Apple Silicon).
+"""Test TTS engine with Qwen3-TTS 0.6B CustomVoice.
 
 Tests both blocking and streaming synthesis.
 Run: python test/test_tts.py
@@ -15,7 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import TTSConfig
-from engine.tts_csm import TextToSpeech
+from engine.tts_qwen import TextToSpeech
 
 SAMPLE_RATE = 24000
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "tts_audio_raw")
@@ -85,9 +85,9 @@ async def test_synthesize_stream(tts: TextToSpeech, text: str):
 
 async def main():
     print("=" * 60)
-    print("TTS TEST: CSM-1B (MLX)")
+    print("TTS TEST: Qwen3-TTS 0.6B CustomVoice")
     print("=" * 60)
-    print(f"  Model:   senstella/csm-1b-mlx")
+    print("  Model:   Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice")
     print(f"  Rate:    {SAMPLE_RATE}Hz")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)

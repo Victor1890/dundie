@@ -69,12 +69,15 @@ class LLMConfig:
 
 @dataclass(frozen=True)
 class TTSConfig:
-    """Text-to-Speech settings (CSM-1B via MLX on Apple Silicon)."""
+    """Text-to-Speech settings (Qwen3-TTS 0.6B CustomVoice)."""
 
     sample_rate: int = 24000
     max_audio_length_ms: int = 8000
     temperature: float = 0.8
     top_k: int = 50
+    model_id: str = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
+    language: str = "English"
+    speaker: str = "Ryan"
 
 
 @dataclass(frozen=True)

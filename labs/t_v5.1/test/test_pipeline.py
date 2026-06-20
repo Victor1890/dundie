@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import AppConfig, get_device
 from engine.conversation import ConversationManager
-from engine.llm import ConversationTurn, LLMEngine
+from engine.llm import LLMEngine
 from engine.stt import SpeechToText
 from engine.vad import SpeechState, VADEngine
 
@@ -111,14 +111,14 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
             context = conversation.get_context()
             turns += 1
 
-            print(f"  -> LLM generating...")
+            print("  -> LLM generating...")
             llm_start = time.perf_counter()
 
             # Use streaming for visibility
-            print(f"  -> Response: ", end="", flush=True)
+            print("  -> Response: ", end="", flush=True)
             full_response = []
             async for token in llm.generate_stream(
-                [ConversationTurn(**m) for m in context],
+                context,
                 system_prompt="You are a helpful voice assistant. Reply concisely.",
             ):
                 print(token, end="", flush=True)
@@ -161,13 +161,13 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
             context = conversation.get_context()
             turns += 1
 
-            print(f"  -> LLM generating...")
+            print("  -> LLM generating...")
             llm_start = time.perf_counter()
 
-            print(f"  -> Response: ", end="", flush=True)
+            print("  -> Response: ", end="", flush=True)
             full_response = []
             async for token in llm.generate_stream(
-                [ConversationTurn(**m) for m in context],
+                context,
                 system_prompt="You are a helpful voice assistant. Reply concisely.",
             ):
                 print(token, end="", flush=True)
@@ -187,7 +187,7 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
     total_ms = (time.perf_counter() - t0) * 1000
 
     print(f"\n{'=' * 60}")
-    print(f"Summary:")
+    print("Summary:")
     print(f"  Turns:      {turns}")
     print(f"  Total time: {total_ms:.0f}ms")
     print(f"  STT total:  {stt_total_ms:.0f}ms")

@@ -12,7 +12,7 @@ from config import AppConfig, RMSVADConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
-from engine.tts_csm import TextToSpeech
+from engine.tts_qwen import TextToSpeech
 
 
 class ResponseCallback(Protocol):

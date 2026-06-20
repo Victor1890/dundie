@@ -27,7 +27,7 @@ from config import AppConfig, RMSVADConfig, get_device
 from engine.conversation import ConversationManager
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
-from engine.tts_csm import TextToSpeech
+from engine.tts_qwen import TextToSpeech
 from engine.vad import SpeechState, VADEngine
 
 AUDIO_FILE = os.path.join(
@@ -257,7 +257,7 @@ async def main():
     device = get_device() if config.stt.device == "auto" else config.stt.device
     print(f"Device: {device}")
     print(f"LLM:   {config.llm.model_id} @ {config.llm.base_url}")
-    print(f"TTS:   sesame/csm-1b (temperature={config.tts.temperature})")
+    print(f"TTS:   Qwen3-TTS 0.6B (temperature={config.tts.temperature})")
 
     if not os.path.exists(AUDIO_FILE):
         print(f"\nERROR: Input audio not found: {AUDIO_FILE}")
