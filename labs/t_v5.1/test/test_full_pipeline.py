@@ -27,7 +27,7 @@ from config import AppConfig, RMSVADConfig, get_device
 from engine.conversation import ConversationManager
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
-from engine.tts_qwen import TextToSpeech
+from engine.tts import TextToSpeech
 from engine.vad import SpeechState, VADEngine
 
 AUDIO_FILE = os.path.join(

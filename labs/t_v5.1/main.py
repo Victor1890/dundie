@@ -10,6 +10,7 @@ import numpy as np
 import torch
 from config import AppConfig, get_device, validate_config
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from session import SessionHandler
 
@@ -52,27 +53,21 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
-async def health():
-    """Health check endpoint."""
-    return {"status": "ok", "device": get_device()}
-
-
-@app.get("/stats")
-async def stats():
-    """Server stats endpoint."""
-    return {
-        "status": "ok",
-        "config": {
-            "vad_threshold": _config.vad.threshold,
-            "stt_model": _config.stt.model_size,
-            "llm_model": _config.llm.model_id,
-            "tts_model": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
-        },
-    }
-
-
 _handlers: dict[str, SessionHandler] = {}
+
+
+@app.post("/new_session")
+async def create_session(payload: dict):
+    session_id = payload.get("session_id")
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id is required")
+
+    if session_id in _handlers:
+        return {"session_id": session_id}
+
+    _handlers[session_id] = SessionHandler(_config)
+
+    return {"session_id": session_id}
 
 
 @app.websocket("/ws/transcriptions/{session_id}")
@@ -80,8 +75,10 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
-    session_handler = SessionHandler(_config)
-    _handlers[session_id] = session_handler
+    if session_id not in _handlers:
+        raise HTTPException(status_code=404, detail="session_id not found")
+
+    session_handler = _handlers[session_id]
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
@@ -101,8 +98,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_bytes()
 
-            audio = torch.from_numpy(
-                np.frombuffer(data, dtype=np.float32).copy())
+            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
 
             if semaphore.locked():
                 dropped_chunks += 1
@@ -135,3 +131,9 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
             await websocket.close()
         except Exception:
             pass
+
+
+@app.get("/health")
+async def health():
+    """Health check endpoint."""
+    return {"status": "ok", "device": get_device()}

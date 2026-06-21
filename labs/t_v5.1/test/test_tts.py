@@ -15,7 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import TTSConfig
-from engine.tts_qwen import TextToSpeech
+from engine.tts import TextToSpeech
 
 SAMPLE_RATE = 24000
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "tts_audio_raw")
