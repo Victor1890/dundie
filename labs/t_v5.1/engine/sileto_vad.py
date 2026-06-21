@@ -272,6 +272,13 @@ class VADEngine:
         if self._model is not None:
             self._model.reset_states()
 
+    def get_accumulated_audio(self) -> torch.Tensor | None:
+        """Get current in-progress speech audio for partial STT."""
+        with self._lock:
+            if self._buffer:
+                return torch.cat(self._buffer)
+            return None
+
     @property
     def last_speech_end(self) -> float:
         """Timestamp of last speech end (for echo cooldown)."""

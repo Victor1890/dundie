@@ -76,13 +76,9 @@ class SpeechToText:
 
         # Convert to numpy for faster-whisper
         audio_np = audio_16k.cpu().numpy()
-        
-        # In stt.py, after resampling, before passing to faster-whisper:
-        audio_np = audio_16k.cpu().numpy()
 
         # Sanitize: clamp to [-1, 1] and replace NaN/Inf
-        audio_np = np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0)
-        audio_np = np.clip(audio_np, -1.0, 1.0)
+        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
 
         # Transcribe
         segments, info = self._model.transcribe(
@@ -94,6 +90,56 @@ class SpeechToText:
         # Collect text
         text = " ".join(seg.text for seg in segments).strip()
 
+        duration_ms = (time.perf_counter() - start_time) * 1000
+
+        return TranscriptionResult(
+            text=text,
+            language=info.language,
+            confidence=info.language_probability,
+            duration_ms=duration_ms,
+            audio_duration_ms=audio_duration_ms,
+        )
+
+    def transcribe_partial(self, audio: torch.Tensor) -> TranscriptionResult:
+        """Fast partial transcription during speech.
+
+        Uses beam_size=1, vad_filter=True, and no word timestamps
+        for speed. Lower accuracy is acceptable for partial display.
+
+        Args:
+            audio: Float32 tensor at 24kHz, mono.
+
+        Returns:
+            TranscriptionResult with partial text and metadata.
+        """
+        start_time = time.perf_counter()
+
+        if audio.dtype != torch.float32:
+            audio = audio.float()
+        if audio.dim() > 1:
+            audio = audio.squeeze()
+
+        audio_duration_ms = (len(audio) / 24000) * 1000
+
+        if self._resampler is not None:
+            audio_16k = self._resampler(audio.unsqueeze(0)).squeeze(0)
+        else:
+            audio_16k = self._resample_manual(audio, 24000, 16000)
+
+        audio_np = audio_16k.cpu().numpy()
+        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
+
+        segments, info = self._model.transcribe(
+            audio_np,
+            language=self._config.language,
+            beam_size=1,
+            vad_filter=True,
+            vad_parameters=dict(min_silence_duration_ms=300),
+            word_timestamps=False,
+            condition_on_previous_text=True,
+        )
+
+        text = " ".join(seg.text for seg in segments).strip()
         duration_ms = (time.perf_counter() - start_time) * 1000
 
         return TranscriptionResult(

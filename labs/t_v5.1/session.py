@@ -10,6 +10,7 @@ from typing import Protocol
 import torch
 from config import AppConfig, RMSVADConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
+from engine.echo_canceller import EchoCanceller
 from engine.llm import LLMEngine
 from engine.stt import SpeechToText
 from engine.tts import TextToSpeech
@@ -73,6 +74,13 @@ class SessionHandler:
         self._interrupt_event: asyncio.Event = asyncio.Event()
         self._assistant_stop_time: float = 0.0
 
+        # Echo cancellation
+        self._echo = EchoCanceller(self._config.echo)
+
+        # Partial STT state
+        self._last_partial_time: float = 0.0
+        self._last_partial_text: str = ""
+
         # Stats
         self._start_time: float = time.time()
         self._total_audio_processed: float = 0.0
@@ -101,19 +109,12 @@ class SessionHandler:
             print("Conversation is not initialized")
             return
 
-        # Echo cancellation: skip if assistant just stopped
-        if self._assistant_stop_time > 0:
-            print("Canceling the Echo")
-            elapsed = (time.time() - self._assistant_stop_time) * 1000
-            if elapsed < self._vad_config.echo_cooldown_ms:
-                return
-            self._assistant_stop_time = 0.0
+        # Echo cancellation: check if mic audio correlates with recent TTS
+        if self._echo and self._echo.is_echo(audio):
+            return
 
         # Process VAD
         vad_result = self._vad.process(audio)
-        # if vad_result.state in [self._speech_state.JUST_STARTED, self._speech_state.JUST_ENDED]:
-        #     print(
-        #         f"vad_type: {self._config.vad_type} and vad_result: {vad_result}")
 
         self._total_audio_processed += len(audio) / 24000
 
@@ -153,7 +154,7 @@ class SessionHandler:
             # Only send non-empty transcriptions
             await self._handle_tts(
                 {
-                    "type": "transcription",
+                    "type": "full_transcription",
                     "text": stt_result.text,
                     "confidence": stt_result.confidence,
                 }
@@ -162,8 +163,31 @@ class SessionHandler:
             # Add to conversation
             self._conversation.user_stopped_speaking(stt_result.text)
 
+            # Reset partial STT state
+            self._last_partial_text = ""
+            self._last_partial_time = 0.0
+
             # Generate response
             await self._generate_response()
+
+        elif vad_result.state == self._speech_state.SPEAKING:
+            # Partial STT: periodically transcribe accumulated audio
+            if self._config.stt.enable_partial:
+                now = time.time() * 1000
+                if now - self._last_partial_time >= self._config.stt.partial_interval_ms:
+                    self._last_partial_time = now
+                    accumulated = self._vad.get_accumulated_audio()
+                    if accumulated is not None and len(accumulated) > 2400:
+                        partial_result = await asyncio.to_thread(
+                            self._stt.transcribe_partial, accumulated
+                        )
+                        if partial_result.text and partial_result.text != self._last_partial_text:
+                            self._last_partial_text = partial_result.text
+                            await self._handle_tts({
+                                "type": "partial_transcription",
+                                "text": partial_result.text,
+                                "confidence": partial_result.confidence,
+                            })
 
         elif vad_result.state == self._speech_state.SILENCE:
             if self._conversation.state == ConversationState.IDLE:
@@ -203,7 +227,7 @@ class SessionHandler:
 
                 accumulated_text.append(chunk)
                 await self._handle_tts({
-                    "type": "response_chunk",
+                    "type": "chunk_response",
                     "text": chunk,
                     "done": False,
                 })
@@ -216,7 +240,7 @@ class SessionHandler:
         llm_latency_ms = (time.perf_counter() - start_time) * 1000
 
         await self._handle_tts({
-            "type": "response",
+            "type": "full_response",
             "text": full_text,
             "latency_ms": llm_latency_ms,
             "done": True,
@@ -240,8 +264,8 @@ class SessionHandler:
     async def _stream_tts(self, text: str):
         """Synthesize text to speech and stream audio chunks to client."""
 
-        if self._tts is None or self._conversation is None:
-            print("TTS or Conversation is not initialized")
+        if self._tts is None or self._conversation is None or self._echo is None:
+            print("TTS or Conversation or Echo Canceller is not initialized")
             return
 
         print("Streaming TTS")
@@ -255,6 +279,7 @@ class SessionHandler:
                     break
 
                 print(f"Streaming TTS chunk: {len(audio_chunk)}")
+                self._echo.store_tts_audio(audio_chunk)
                 await self._handle_audio(audio_chunk)
 
         except Exception as e:
@@ -268,6 +293,9 @@ class SessionHandler:
             await self._llm.close()
         if self._tts:
             await self._tts.close()
+        if self._echo:
+            self._echo.clear()
+            self._echo = None
         self._vad = None
         self._stt = None
         self._llm = None
@@ -281,12 +309,17 @@ class SessionHandler:
 
         if not self._is_responding and not self._is_speaking:
             return
+        if self._echo is None:
+            return
 
         self._interrupt_event.set()
         self._is_responding = False
         self._is_speaking = False
         self._conversation.assistant_stopped_speaking("(interrupted)")
         self._assistant_stop_time = time.time()
+        self._echo.clear()
+        self._last_partial_text = ""
+        self._last_partial_time = 0.0
         self._state = SessionState.IDLE
         await self._handle_tts({"type": "interrupted"})
 

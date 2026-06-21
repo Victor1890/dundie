@@ -46,6 +46,17 @@ class STTConfig:
     device: str = "auto"
     language: str = "en"
     beam_size: int = 1
+    partial_interval_ms: int = 800
+    enable_partial: bool = True
+
+
+@dataclass(frozen=True)
+class EchoCancellerConfig:
+    """Echo cancellation settings."""
+
+    buffer_ms: int = 1000
+    similarity_threshold: float = 0.6
+    enabled: bool = True
 
 
 def _read_system_prompts():
@@ -101,6 +112,7 @@ class AppConfig:
     vad: Union[SileroVADConfig, RMSVADConfig] = field(default_factory=RMSVADConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     tts: TTSConfig = field(default_factory=TTSConfig)
+    echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
