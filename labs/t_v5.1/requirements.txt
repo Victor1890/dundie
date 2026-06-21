@@ -2,6 +2,7 @@
 
 torch==2.5.1+cu121
 torchaudio==2.5.1+cu121
+flash-attn @ https://huggingface.co/lldacing/flash-attention-windows-wheel/resolve/main/flash_attn-2.7.4+cu124torch2.5.1cxx11abiFALSE-cp310-cp310-win_amd64.whl
 numpy==1.26.4
 fastapi==0.136.1
 uvicorn==0.47.0

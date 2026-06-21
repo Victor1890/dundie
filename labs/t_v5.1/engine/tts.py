@@ -59,6 +59,7 @@ class TextToSpeech:
         load_kwargs = dict(
             device_map=f"{device}:0" if device == "cuda" else "cpu",
             dtype=dtype,
+            attn_implementation="flash_attention_2",
         )
 
         self._model = Qwen3TTSModel.from_pretrained(model_id, **load_kwargs)
