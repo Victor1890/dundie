@@ -32,6 +32,9 @@ async def lifespan(_app: FastAPI):
     logger.info(f"Starting voice assistant on device: {device}")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
 
+    global handler_instance
+    handler_instance = SessionHandler(_config)
+
     yield
 
     # Shutdown
@@ -56,27 +59,13 @@ app.add_middleware(
 _handlers: dict[str, SessionHandler] = {}
 
 
-@app.post("/new_session")
-async def create_session(payload: dict):
-    session_id = payload.get("session_id")
-    if not session_id:
-        raise HTTPException(status_code=400, detail="session_id is required")
-
-    if session_id in _handlers:
-        return {"session_id": session_id}
-
-    _handlers[session_id] = SessionHandler(_config)
-
-    return {"session_id": session_id}
-
-
 @app.websocket("/ws/transcriptions/{session_id}")
 async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
     if session_id not in _handlers:
-        raise HTTPException(status_code=404, detail="session_id not found")
+        _handlers[session_id] = handler_instance
 
     session_handler = _handlers[session_id]
 
@@ -98,7 +87,8 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_bytes()
 
-            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
+            audio = torch.from_numpy(
+                np.frombuffer(data, dtype=np.float32).copy())
 
             if semaphore.locked():
                 dropped_chunks += 1
