@@ -59,7 +59,8 @@ class TextToSpeech:
         load_kwargs = dict(
             device_map=f"{device}:0" if device == "cuda" else "cpu",
             dtype=dtype,
-            attn_implementation="flash_attention_2",
+            # attn_implementation="flash_attention_2",
+            attn_implementation="sdpa"
         )
 
         self._model = Qwen3TTSModel.from_pretrained(model_id, **load_kwargs)
@@ -138,7 +139,7 @@ class TextToSpeech:
         total_samples = len(audio)
 
         for i in range(0, total_samples, chunk_size):
-            chunk = audio[i : i + chunk_size]
+            chunk = audio[i: i + chunk_size]
             yield chunk.astype(np.float32).tobytes()
 
     async def close(self) -> None:
