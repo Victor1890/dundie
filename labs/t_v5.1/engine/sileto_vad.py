@@ -65,7 +65,7 @@ class VADEngine:
     Thread-safe via RLock.
     """
 
-    def __init__(self, config: SileroVADConfig) -> None:
+    def __init__(self, config: SileroVADConfig):
         torch.set_num_threads(1)
 
         self._config = config
@@ -102,7 +102,7 @@ class VADEngine:
         self._min_speech_chunks: int = max(1, int(config.min_speech_ms / 32))
         self._min_silence_chunks: int = max(1, int(config.min_silence_ms / 32))
 
-    def process(self, audio_chunk: torch.Tensor) -> VADResult:
+    def process(self, audio_chunk: torch.Tensor):
         """Process a 24kHz Float32 audio chunk.
 
         Args:
@@ -135,11 +135,11 @@ class VADEngine:
             if len(self._accumulator_chunks) > 1:
                 self._accumulator_chunks = [torch.cat(self._accumulator_chunks)]
                 self._accumulator_size = len(self._accumulator_chunks[0])
-            
+
             vad_input = self._accumulator_chunks[0][:SILERO_WINDOW]
             self._accumulator_chunks[0] = self._accumulator_chunks[0][SILERO_WINDOW:]
             self._accumulator_size -= SILERO_WINDOW
-            
+
             # Remove empty chunks
             if len(self._accumulator_chunks[0]) == 0:
                 self._accumulator_chunks.pop()
@@ -220,7 +220,10 @@ class VADEngine:
                         audio_for_result = None
                         is_complete = False
                     # Gate 2: Amplitude check (reject noise/silence)
-                    elif audio_for_result is not None and audio_for_result.abs().max() < 0.01:
+                    elif (
+                        audio_for_result is not None
+                        and audio_for_result.abs().max() < 0.01
+                    ):
                         state = SpeechState.SILENCE
                         audio_for_result = None
                         is_complete = False
@@ -255,7 +258,7 @@ class VADEngine:
             is_complete=is_complete,
         )
 
-    def reset(self) -> None:
+    def reset(self):
         """Reset state between utterances."""
         with self._lock:
             self._is_speech = False

@@ -34,14 +34,14 @@ class TextToSpeech:
 
     TARGET_SAMPLE_RATE = 24000
 
-    def __init__(self, config: object) -> None:
+    def __init__(self, config: object):
         self._config = config
         self._model = None
         self._model_sr: int = 0
         self._lock = asyncio.Lock()
         self._load_model()
 
-    def _load_model(self) -> None:
+    def _load_model(self):
         if self._model is not None:
             return
 
@@ -67,7 +67,7 @@ class TextToSpeech:
         elapsed = time.time() - start
         print(f"  Qwen3-TTS ready in {elapsed:.1f}s")
 
-    def _resample_if_needed(self, audio: np.ndarray, src_sr: int) -> np.ndarray:
+    def _resample_if_needed(self, audio: np.ndarray, src_sr: int):
         """Resample audio to TARGET_SAMPLE_RATE if needed."""
         if src_sr == self.TARGET_SAMPLE_RATE:
             return audio
@@ -78,7 +78,7 @@ class TextToSpeech:
         )
         return audio
 
-    def synthesize(self, text: str) -> TTSResult:
+    def synthesize(self, text: str):
         """Synthesize speech from text (batch).
 
         Args:
@@ -141,7 +141,7 @@ class TextToSpeech:
             chunk = audio[i : i + chunk_size]
             yield chunk.astype(np.float32).tobytes()
 
-    async def close(self) -> None:
+    async def close(self):
         """Release model resources."""
         self._model = None
         if torch.cuda.is_available():

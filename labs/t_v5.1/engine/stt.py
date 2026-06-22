@@ -5,9 +5,9 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 import torchaudio
-import numpy as np
 from config import STTConfig
 from faster_whisper import WhisperModel
 
@@ -30,7 +30,7 @@ class SpeechToText:
     Pre-creates resampler in initialize() for reuse.
     """
 
-    def __init__(self, config: STTConfig) -> None:
+    def __init__(self, config: STTConfig):
         self._config = config
         self._device = self._config.device
 
@@ -47,7 +47,7 @@ class SpeechToText:
             compute_type=compute_type,
         )
 
-    def transcribe(self, audio: torch.Tensor) -> TranscriptionResult:
+    def transcribe(self, audio: torch.Tensor):
         """Transcribe 24kHz audio.
 
         Args:
@@ -78,13 +78,13 @@ class SpeechToText:
         audio_np = audio_16k.cpu().numpy()
 
         # Sanitize: clamp to [-1, 1] and replace NaN/Inf
-        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
+        audio_np = np.clip(
+            np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0
+        )
 
         # Transcribe
         segments, info = self._model.transcribe(
-            audio_np,
-            language=self._config.language,
-            beam_size=self._config.beam_size
+            audio_np, language=self._config.language, beam_size=self._config.beam_size
         )
 
         # Collect text
@@ -100,7 +100,7 @@ class SpeechToText:
             audio_duration_ms=audio_duration_ms,
         )
 
-    def transcribe_partial(self, audio: torch.Tensor) -> TranscriptionResult:
+    def transcribe_partial(self, audio: torch.Tensor):
         """Fast partial transcription during speech.
 
         Uses beam_size=1, vad_filter=True, and no word timestamps
@@ -127,7 +127,9 @@ class SpeechToText:
             audio_16k = self._resample_manual(audio, 24000, 16000)
 
         audio_np = audio_16k.cpu().numpy()
-        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
+        audio_np = np.clip(
+            np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0
+        )
 
         segments, info = self._model.transcribe(
             audio_np,
