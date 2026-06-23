@@ -17,10 +17,8 @@ class TranscriptionResult:
     """Result of STT processing."""
 
     text: str
-    language: str
     confidence: float
     duration_ms: float
-    audio_duration_ms: float
 
 
 class SpeechToText:
@@ -64,9 +62,6 @@ class SpeechToText:
         if audio.dim() > 1:
             audio = audio.squeeze()
 
-        # Calculate original audio duration
-        audio_duration_ms = (len(audio) / 24000) * 1000
-
         # Resample 24kHz → 16kHz for Whisper
         if self._resampler is not None:
             audio_16k = self._resampler(audio.unsqueeze(0)).squeeze(0)
@@ -94,10 +89,8 @@ class SpeechToText:
 
         return TranscriptionResult(
             text=text,
-            language=info.language,
             confidence=info.language_probability,
             duration_ms=duration_ms,
-            audio_duration_ms=audio_duration_ms,
         )
 
     def transcribe_partial(self, audio: torch.Tensor):
@@ -118,8 +111,6 @@ class SpeechToText:
             audio = audio.float()
         if audio.dim() > 1:
             audio = audio.squeeze()
-
-        audio_duration_ms = (len(audio) / 24000) * 1000
 
         if self._resampler is not None:
             audio_16k = self._resampler(audio.unsqueeze(0)).squeeze(0)
@@ -146,10 +137,8 @@ class SpeechToText:
 
         return TranscriptionResult(
             text=text,
-            language=info.language,
             confidence=info.language_probability,
             duration_ms=duration_ms,
-            audio_duration_ms=audio_duration_ms,
         )
 
     @staticmethod

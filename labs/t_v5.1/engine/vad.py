@@ -30,7 +30,6 @@ class VADResult:
     speech_duration_ms: float
     silence_duration_ms: float
     audio_chunk: torch.Tensor | None = None
-    is_complete: bool = False
 
 
 class VADEngine:
@@ -57,7 +56,6 @@ class VADEngine:
         self._current_phrase: list[torch.Tensor] = []
         self._pre_roll: deque[torch.Tensor] = deque(maxlen=self._pre_roll_chunks)
         self._speech_start: float = 0.0
-        self._last_speech_end: float = 0.0
 
     @property
     def _pre_roll_chunks(self) -> int:
@@ -125,7 +123,6 @@ class VADEngine:
                         self._state = "WAITING"
                         self._silence_counter = 0
                         self._current_phrase = []
-                        self._last_speech_end = current_time
 
                         state = SpeechState.JUST_ENDED
                     else:
@@ -137,12 +134,8 @@ class VADEngine:
             # Calculate durations
             if self._state == "RECORDING" and self._speech_start > 0:
                 speech_duration = (current_time - self._speech_start) * 1000
-            elif self._state == "WAITING" and self._last_speech_end > 0:
-                silence_duration = (current_time - self._last_speech_end) * 1000
 
         # Completed phrase is already a float32 tensor — no conversion needed
-        is_complete = completed_phrase is not None
-
         return VADResult(
             is_speech=is_speech,
             confidence=rms,
@@ -150,7 +143,6 @@ class VADEngine:
             speech_duration_ms=speech_duration,
             silence_duration_ms=silence_duration,
             audio_chunk=completed_phrase,
-            is_complete=is_complete,
         )
 
     def reset(self) -> None:
@@ -162,7 +154,6 @@ class VADEngine:
             self._current_phrase = []
             self._pre_roll.clear()
             self._speech_start = 0.0
-            self._last_speech_end = 0.0
 
     def get_accumulated_audio(self) -> torch.Tensor | None:
         """Get current in-progress speech audio for partial STT."""
@@ -170,12 +161,6 @@ class VADEngine:
             if self._current_phrase:
                 return torch.cat(self._current_phrase)
             return None
-
-    @property
-    def last_speech_end(self) -> float:
-        """Timestamp of last speech end (for echo cooldown)."""
-        with self._lock:
-            return self._last_speech_end
 
     @property
     def stats(self) -> dict:

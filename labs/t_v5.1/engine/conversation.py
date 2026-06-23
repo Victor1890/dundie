@@ -114,21 +114,10 @@ class ConversationManager:
             for turn in self._history
         ]
 
-    def reset(self) -> None:
-        """Clear conversation history and reset state."""
-        self._history.clear()
-        self._state = ConversationState.IDLE
-        self._turn_start = 0.0
-
     @property
     def state(self) -> ConversationState:
         """Current conversation state."""
         return self._state
-
-    @property
-    def history(self) -> list[Turn]:
-        """Conversation history as list."""
-        return list(self._history)
 
     @property
     def turn_count(self) -> int:

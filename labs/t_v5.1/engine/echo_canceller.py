@@ -89,8 +89,3 @@ class EchoCanceller:
     def clear(self) -> None:
         """Clear reference buffer."""
         self._buffer.clear()
-
-    @property
-    def buffer_size(self) -> int:
-        """Current number of chunks in reference buffer."""
-        return len(self._buffer)

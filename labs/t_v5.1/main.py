@@ -10,7 +10,6 @@ import numpy as np
 import torch
 from config import AppConfig, get_device, validate_config
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from session import SessionHandler
 
@@ -87,8 +86,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_bytes()
 
-            audio = torch.from_numpy(
-                np.frombuffer(data, dtype=np.float32).copy())
+            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
 
             if semaphore.locked():
                 dropped_chunks += 1
