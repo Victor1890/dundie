@@ -9,7 +9,7 @@ All core processing lives here. Each module is independent and composable.
 | Module | File | Purpose |
 |---|---|---|
 | VAD (RMS) | `engine/vad.py` | Energy-based voice detection |
-| VAD (Silero) | `engine/sileto_vad.py` | Neural network voice detection |
+| VAD (Silero) | `engine/silero_vad.py` | Neural network voice detection |
 | STT | `engine/stt.py` | Speech-to-text transcription |
 | LLM | `engine/llm.py` | Language model client |
 | Conversation | `engine/conversation.py` | Turn history + state |
@@ -85,7 +85,7 @@ Loaded: recordings/voice_avatar_session_id.wav
   Phrase: 42,432 samples (1.77s)
 ```
 
-### Silero VAD (`engine/sileto_vad.py`)
+### Silero VAD (`engine/silero_vad.py`)
 
 Neural network detection. More accurate, slightly slower.
 

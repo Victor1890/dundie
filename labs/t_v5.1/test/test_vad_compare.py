@@ -103,8 +103,9 @@ def run_rms_vad(audio: torch.Tensor) -> dict:
 
 # -- Silero VAD (fixed) ----------------------------------------------------
 def run_silero_vad(audio: torch.Tensor) -> dict:
-    from engine.sileto_vad import SileroVADConfig, SpeechState
-    from engine.sileto_vad import VADEngine as SileroVADEngine
+    from config import SileroVADConfig
+    from engine.silero_vad import SpeechState
+    from engine.silero_vad import VADEngine as SileroVADEngine
 
     config = SileroVADConfig()
     vad = SileroVADEngine(config)

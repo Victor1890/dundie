@@ -48,8 +48,8 @@ class SessionHandler:
         self._config = config
 
         if self._config.vad_type == "silero":
-            from engine.sileto_vad import SpeechState as SileroSpeechState
-            from engine.sileto_vad import VADEngine as SileroVADEngine
+            from engine.silero_vad import SpeechState as SileroSpeechState
+            from engine.silero_vad import VADEngine as SileroVADEngine
 
             self._vad_config = SileroVADConfig()
             self._vad = SileroVADEngine(self._vad_config)
@@ -81,10 +81,6 @@ class SessionHandler:
         self._last_partial_time: float = 0.0
         self._last_partial_text: str = ""
 
-        # Stats
-        self._start_time: float = time.time()
-        self._total_audio_processed: float = 0.0
-
     def set_handle_tts(self, handler: ResponseCallback):
         self._handle_tts = handler
 
@@ -115,8 +111,6 @@ class SessionHandler:
 
         # Process VAD
         vad_result = self._vad.process(audio)
-
-        self._total_audio_processed += len(audio) / 24000
 
         # Handle state transitions
         if vad_result.state == self._speech_state.JUST_STARTED:
@@ -327,20 +321,3 @@ class SessionHandler:
     def state(self) -> SessionState:
         """Current session state."""
         return self._state
-
-    @property
-    def is_responding(self):
-        """Check if currently generating a response."""
-        return self._is_responding
-
-    def get_stats(self):
-        """Get session statistics."""
-        return {
-            "state": self._state.name,
-            "uptime_s": time.time() - self._start_time,
-            "audio_processed_s": self._total_audio_processed,
-            "vad_stats": self._vad.stats if self._vad else {},
-            "conversation_turns": self._conversation.turn_count
-            if self._conversation
-            else 0,
-        }

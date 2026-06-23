@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import RMSVADConfig, SileroVADConfig
 from engine.vad import SpeechState, VADEngine as RMSVADEngine
-from engine.sileto_vad import SpeechState as SileroSpeechState
-from engine.sileto_vad import VADEngine as SileroVADEngine
+from engine.silero_vad import SpeechState as SileroSpeechState
+from engine.silero_vad import VADEngine as SileroVADEngine
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"

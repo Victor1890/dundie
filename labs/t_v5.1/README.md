@@ -173,7 +173,7 @@ t_v4_3_plan/
 ├── engine/
 │   ├── __init__.py
 │   ├── vad.py               # RMS-based VAD
-│   ├── sileto_vad.py        # Silero neural VAD
+│   ├── silero_vad.py        # Silero neural VAD
 │   ├── stt.py               # Faster-Whisper STT
 │   ├── llm.py               # OpenAI-compatible LLM client
 │   └── conversation.py      # Conversation state + history
