@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
+from utils import is_apple_silicon
 
 
 @dataclass(frozen=True)
@@ -59,8 +60,7 @@ class TextToSpeech:
         load_kwargs = dict(
             device_map=f"{device}:0" if device == "cuda" else "cpu",
             dtype=dtype,
-            # attn_implementation="flash_attention_2",
-            attn_implementation="sdpa"
+            attn_implementation="sdpa" if is_apple_silicon() else "flash_attention_2",
         )
 
         self._model = Qwen3TTSModel.from_pretrained(model_id, **load_kwargs)
@@ -139,7 +139,7 @@ class TextToSpeech:
         total_samples = len(audio)
 
         for i in range(0, total_samples, chunk_size):
-            chunk = audio[i: i + chunk_size]
+            chunk = audio[i : i + chunk_size]
             yield chunk.astype(np.float32).tobytes()
 
     async def close(self):
