@@ -262,9 +262,12 @@ class SessionHandler:
             print("TTS or Conversation or Echo Canceller is not initialized")
             return
 
-        print("Streaming TTS")
         self._state = SessionState.SPEAKING
         self._is_speaking = True
+
+        tts_start = time.perf_counter()
+        first_chunk = True
+        chunk_count = 0
 
         try:
             async for audio_chunk in self._tts.synthesize_stream(text):
@@ -272,14 +275,20 @@ class SessionHandler:
                     print("Interrupted during TTS streaming")
                     break
 
-                print(f"Streaming TTS chunk: {len(audio_chunk)}")
+                if first_chunk:
+                    ttfa_ms = (time.perf_counter() - tts_start) * 1000
+                    print(f"[TTS] TTFA: {ttfa_ms:.0f}ms (backend: {self._tts._backend})")
+                    first_chunk = False
+
                 self._echo.store_tts_audio(audio_chunk)
                 await self._handle_audio(audio_chunk)
+                chunk_count += 1
 
         except Exception as e:
             print(f"TTS streaming error: {e}")
 
-        print("[TTS]: Finished")
+        total_ms = (time.perf_counter() - tts_start) * 1000
+        print(f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")
 
     async def shutdown(self):
         """Clean up resources."""

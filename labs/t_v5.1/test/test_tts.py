@@ -1,6 +1,6 @@
-"""Test TTS engine with Qwen3-TTS 0.6B CustomVoice.
+"""Test TTS engine with dual backend (FasterQwen3TTS / Qwen3TTS).
 
-Tests both blocking and streaming synthesis.
+Tests both blocking and streaming synthesis with TTFA measurement.
 Run: python test/test_tts.py
 """
 
@@ -55,7 +55,7 @@ def test_synthesize(tts: TextToSpeech, text: str):
 
 
 async def test_synthesize_stream(tts: TextToSpeech, text: str):
-    """Test streaming synthesis."""
+    """Test streaming synthesis with TTFA measurement."""
     print("\n--- synthesize_stream() ---")
     print(f'  Prompt: "{text}"')
 
@@ -74,10 +74,11 @@ async def test_synthesize_stream(tts: TextToSpeech, text: str):
     total_samples = total_bytes // 4  # float32 = 4 bytes
     duration_ms = (total_samples / SAMPLE_RATE) * 1000
 
+    print(f"  Backend:   {tts._backend}")
     print(f"  Chunks:    {len(chunks)}")
     print(f"  Audio:     {total_samples} samples ({duration_ms:.0f}ms)")
-    print(f"  Latency:   {latency_ms:.0f}ms")
-    print(f"  TTFC:      {first_chunk_time:.0f}ms (time to first chunk)")
+    print(f"  TTFA:      {first_chunk_time:.0f}ms (time to first audio chunk)")
+    print(f"  Latency:   {latency_ms:.0f}ms (total)")
     print(f"  RTF:       {latency_ms / duration_ms:.2f}x")
 
     return b"".join(chunks)
@@ -85,16 +86,19 @@ async def test_synthesize_stream(tts: TextToSpeech, text: str):
 
 async def main():
     print("=" * 60)
-    print("TTS TEST: Qwen3-TTS 0.6B CustomVoice")
+    print("TTS TEST: Dual Backend (FasterQwen3TTS / Qwen3TTS)")
     print("=" * 60)
-    print("  Model:   Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice")
-    print(f"  Rate:    {SAMPLE_RATE}Hz")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     print(f"  Output:  {OUTPUT_DIR}")
 
     config = TTSConfig()
     tts = TextToSpeech(config)
+
+    print(f"  Backend: {tts._backend}")
+    print(f"  Speaker: {tts._speaker}")
+    print(f"  Model:   {config.model_id}")
+    print(f"  Rate:    {SAMPLE_RATE}Hz")
 
     # Test blocking synthesis
     for idx, prompt in enumerate(TEST_PROMPTS):

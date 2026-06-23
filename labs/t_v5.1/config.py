@@ -88,7 +88,8 @@ class TTSConfig:
     top_k: int = 50
     model_id: str = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
     language: str = "English"
-    speaker: str = "Ryan"
+    speaker: str = "Serena"
+    chunk_size: int = 8
 
 
 @dataclass(frozen=True)
