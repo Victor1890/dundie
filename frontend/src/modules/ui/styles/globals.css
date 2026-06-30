@@ -1,0 +1,241 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Apple.com design system — DESIGN.md
+ *
+ * Hex reference:
+ *   Action Blue    #0066cc  primary interactive, CTAs, links
+ *   Focus Blue     #0071e3  keyboard focus ring
+ *   Sky Link Blue  #2997ff  primary on dark surfaces
+ *   Ink            #1d1d1f  all text on light surfaces
+ *   Canvas         #ffffff  cards, elevated surfaces
+ *   Parchment      #f5f5f7  page bg, alternating tiles, footer
+ *   Surface Pearl  #fafafc  secondary / ghost buttons
+ *   Hairline       #e0e0e0  utility card / chip borders (1px)
+ *   Divider Soft   #f0f0f0  ghost button ring, soft dividers
+ *   Body Muted     #cccccc  secondary copy on dark tiles
+ *   Ink Muted 48   #7a7a7a  disabled text, fine print
+ *   Ink Muted 80   #333333  body on Pearl surface / dark separator
+ *   Surface Tile 1 #272729  primary dark tile / card bg
+ *   Surface Tile 2 #2a2a2c  adjacent dark tile variant
+ *   Surface Black  #000000  global nav, video bg
+ *
+ * Radius scale (DESIGN.md rounded.*):
+ *   xs 5px · sm 8px · md 11px · lg 18px · pill 9999px
+ *   --radius = 1.125rem (18px) → radius-lg = {rounded.lg} store cards
+ *   Use rounded-full for pills (CTAs, search input, option chips)
+ */
+
+/* ── Light: parchment bg / white cards ──────────────────────────────────── */
+:root {
+  --background: oklch(0.969 0.002 285);   /* #f5f5f7  canvas-parchment, page bg    */
+  --foreground: oklch(0.8952 0.039 115.14);   /* #1d1d1f  ink, primary label           */
+  --card: oklch(1 0 0);                   /* #ffffff  canvas, elevated card surface */
+  --card-foreground: oklch(0.8952 0.039 115.14);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.8952 0.039 115.14);
+  --primary: oklch(0.8366 0.0622 115.78); /* #34C759 */
+  --primary-foreground: oklch(1 0 0);     /* #ffffff  on-primary                   */
+  --secondary: oklch(0.985 0.002 285);    /* #fafafc  surface-pearl, ghost buttons */
+  --secondary-foreground: oklch(0.8952 0.039 115.14);
+  --muted: oklch(0.969 0.002 285);        /* #f5f5f7  parchment, muted bg          */
+  --muted-foreground: oklch(0.535 0 0);   /* #7a7a7a  ink-muted-48, fine print     */
+  --accent: oklch(0.945 0.014 262);       /* soft Action Blue tint                 */
+  --accent-foreground: oklch(0.49 0.198 262);
+  --destructive: oklch(0.577 0.245 27);   /* standard red for error / danger       */
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.9 0 0);               /* #e0e0e0  hairline, card/chip borders  */
+  --input: oklch(1 0 0);                  /* #ffffff  input surface                */
+  --ring: oklch(0.52 0.215 262);          /* #0071e3  Focus Blue, keyboard ring    */
+  --chart-1: oklch(0.49 0.198 262);       /* Action Blue */
+  --chart-2: oklch(0.8366 0.0622 115.78);      /* Apple green */
+  --chart-3: oklch(0.577 0.245 27);       /* red         */
+  --chart-4: oklch(0.72 0.18 55);         /* orange      */
+  --chart-5: oklch(0.68 0.18 310);        /* purple      */
+  --radius: 1.125rem;                     /* 18px = {rounded.lg} store/utility cards */
+  --sidebar: oklch(0.955 0.003 285);      /* #efeff4  macOS sidebar                */
+  --sidebar-foreground: oklch(0.8952 0.039 115.14);
+  --sidebar-primary: oklch(0.49 0.198 262);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.945 0.014 262);
+  --sidebar-accent-foreground: oklch(0.49 0.198 262);
+  --sidebar-border: oklch(0.9 0 0);
+  --sidebar-ring: oklch(0.52 0.215 262);
+  
+  /* Voice avatar — Apple system green, distinct from Action Blue primary */
+  --avatar-green: oklch(0.8366 0.0622 115.78); /* #34C759 */
+  --avatar-green-foreground: oklch(0.4815 0.0944 118.43);
+  
+  /* Lyrics player — maps to avatar-green (voice-specific highlight) */
+  --lyrics-bg: oklch(0.25 0.06 190);
+  --lyrics-text: oklch(0.65 0.08 190);
+  --lyrics-highlight: oklch(0.98 0 0);
+}
+
+/* ── Dark: surface-tile-1 bg / sky-link-blue primary ────────────────────── */
+.dark {
+  --background: oklch(0.135 0.002 285);   /* #1c1c1e  iOS dark system background  */
+  --foreground: oklch(1 0 0);             /* #ffffff  on-dark                      */
+  --card: oklch(0.18 0.002 285);          /* #272729  surface-tile-1               */
+  --card-foreground: oklch(1 0 0);
+  --popover: oklch(0.18 0.002 285);
+  --popover-foreground: oklch(1 0 0);
+  --primary: oklch(0.648 0.19 262);       /* #2997ff  sky-link-blue on dark tiles  */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.19 0.002 285);     /* #2a2a2c  surface-tile-2               */
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(0.18 0.002 285);         /* #272729  surface-tile-1               */
+  --muted-foreground: oklch(0.83 0 0);    /* #cccccc  body-muted on dark           */
+  --accent: oklch(0.22 0.008 262);        /* dark blue tint                        */
+  --accent-foreground: oklch(0.648 0.19 262);
+  --destructive: oklch(0.6 0.245 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.24 0 0);              /* #333333  ink-muted-80 as separator    */
+  --input: oklch(0.18 0.002 285);
+  --ring: oklch(0.648 0.19 262);          /* #2997ff  focus ring on dark           */
+  --chart-1: oklch(0.648 0.19 262);
+  --chart-2: oklch(0.74 0.196 145);       /* #30D158 dark Apple green */
+  --chart-3: oklch(0.6 0.245 27);
+  --chart-4: oklch(0.73 0.18 55);
+  --chart-5: oklch(0.7 0.18 310);
+  --sidebar: oklch(0.1 0.002 285);        /* deeper than bg for sidebar separation */
+  --sidebar-foreground: oklch(1 0 0);
+  --sidebar-primary: oklch(0.648 0.19 262);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.22 0.008 262);
+  --sidebar-accent-foreground: oklch(0.648 0.19 262);
+  --sidebar-border: oklch(0.24 0 0);
+  --sidebar-ring: oklch(0.648 0.19 262);
+  --avatar-green: oklch(0.74 0.196 145);  /* #30D158 dark mode Apple green */
+  --avatar-green-foreground: oklch(0.4815 0.0944 118.43);
+  --lyrics-highlight: var(--avatar-green);
+  --lyrics-text: var(--muted-foreground);
+  --lyrics-bg: var(--muted);
+}
+
+@theme inline {
+  /* SF Pro Display/Text on Apple devices; system-ui/Geist elsewhere */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+               'Geist', sans-serif;
+  --font-mono: 'SF Mono', 'Geist Mono', ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 10px);  /* ~8px  = {rounded.sm} utility buttons  */
+  --radius-md: calc(var(--radius) - 7px);   /* ~11px = {rounded.md} pearl capsules   */
+  --radius-lg: var(--radius);               /* 18px  = {rounded.lg} store/cards      */
+  --radius-xl: calc(var(--radius) + 4px);   /* ~22px = large wrappers                */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* avatar-color — Apple system green (#34C759 light / #30D158 dark) */
+  --color-avatar-color: var(--avatar-green);
+  --color-avatar-color-foreground: var(--avatar-green-foreground);
+
+  /* lyrics player */
+  --color-lyrics-bg: var(--lyrics-bg);
+  --color-lyrics-text: var(--lyrics-text);
+  --color-lyrics-highlight: var(--lyrics-highlight);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    /* Apple body: SF Pro Text 17px / 400 / -0.374px tracking (DESIGN.md) */
+    @apply bg-background text-foreground antialiased;
+    font-size: 17px;
+    letter-spacing: -0.374px;
+  }
+}
+
+/* Layout container — max 1440px matches Apple product grid width (DESIGN.md) */
+.layout-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .layout-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout-container {
+    padding-inline: 2rem;
+  }
+}
+
+/* Hide scrollbar */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animation delays */
+.delay-75 {
+  animation-delay: 75ms;
+}
+
+.delay-150 {
+  animation-delay: 150ms;
+}
+
+/* Frosted glass — sub-nav / sticky bars (DESIGN.md sub-nav-frosted) */
+.apple-frosted {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Product shadow — only for product renders resting on a surface (DESIGN.md) */
+.apple-product-shadow {
+  box-shadow: rgba(0, 0, 0, 0.22) 3px 5px 30px 0;
+}
+
+/* Button press micro-interaction — universal active state (DESIGN.md) */
+.apple-press:active {
+  transform: scale(0.95);
+}
+
+/* Lyrics player mask — fade edges for scroll context (voice-avatar) */
+.lyrics-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+}
