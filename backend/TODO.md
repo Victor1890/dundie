@@ -13,13 +13,14 @@ ordered by priority within each group. Check items off as you go.
       un-installed package and is the current Python packaging convention.
 - [ ] **Add `pyproject.toml`** as the single source of build/dependency/tooling config
       (PEP 517/518/621). Retire any `requirements.txt` in favor of `[project.dependencies]`
-      and `[project.optional-dependencies]` (e.g. `dev`, `cuda`, `cpu`).
+      and `[project.optional-dependencies]` (e.g. `dev`, `docs`).
 - [ ] **Pin dependency ranges, not exact versions**, for a library-like project (e.g.
       `torch>=2.5,<3.0`) unless you specifically need reproducible pinning — if so, ship
       a `uv.lock` / `poetry.lock` alongside loose `pyproject.toml` ranges.
-- [ ] **Split CUDA vs CPU/Apple Silicon dependencies into extras**
-      (`pip install dundie-voice[cuda]` vs `dundie-voice[cpu]`) instead of both backends
-      always being importable/required.
+- [ ] ~~Split CUDA vs CPU/Apple Silicon dependencies into extras~~ — **superseded**:
+      `qwen-tts` is being dropped; `faster-qwen3-tts` becomes the single TTS backend.
+      No extras split needed for TTS specifically. See note in section 2 on
+      confirming/pinning Apple Silicon (MPS) support before relying on it.
 - [ ] **Add `__main__.py`** (already flagged as missing) so the package is runnable via
       `python -m dundie_voice`.
 - [ ] **Add `models.py` (or `schemas.py`)** — centralize the WebSocket message shapes
@@ -37,10 +38,30 @@ ordered by priority within each group. Check items off as you go.
 - [ ] **Formalize a `SessionManager` class** — owns the `_handlers` dict, handles
       creation, lookup, idle-timeout eviction, and graceful teardown. Keeps `main.py` thin.
 - [ ] **Define explicit engine interfaces (Protocols/ABCs)** for VAD, STT, LLM, TTS
-      (`VADEngine`, `STTEngine`, `LLMEngine`, `TTSEngine`). Right now the dual
-      implementations (Silero/RMS, Faster-Qwen3/Qwen3) are duck-typed — formal interfaces
-      make it trivially easy for outside contributors to add a new backend (e.g. Deepgram
-      STT, ElevenLabs TTS) without reading engine internals.
+      (`VADEngine`, `STTEngine`, `LLMEngine`, `TTSEngine`). Both VAD and TTS are
+      consolidating to single backends (Silero, `faster-qwen3-tts`), so these interfaces
+      are now forward-looking rather than reconciling existing duplication — still worth
+      defining, since it's what makes adding a future backend (e.g. WebRTC VAD, Deepgram
+      STT, ElevenLabs TTS) a clean drop-in instead of a rewrite.
+- [ ] **Simplify `engine/vad.py` away** — remove the RMS VAD implementation and
+      `RMSVADConfig` entirely; Silero becomes the single VAD engine. Drop any
+      RMS-specific test file (`test_vad_compare.py` benchmark becomes obsolete, or
+      repurpose it as a Silero regression baseline instead of a comparison).
+- [ ] **Simplify `engine/tts.py` to a single backend** — remove the `FasterQwen3TTS` /
+      `Qwen3TTS` branch entirely; drop `qwen-tts` and any dependency (e.g. `librosa`) that
+      existed only to support it. One less code path, one less thing to test.
+- [ ] **Pin `faster-qwen3-tts` to a release that includes MPS support** — Apple Silicon
+      (MPS) support is currently in an **open, unmerged PR** upstream
+      (andimarafioti/faster-qwen3-tts#119), still under discussion (the maintainer is
+      weighing `mlx-audio` as a possibly-faster alternative for Mac). Do not assume
+      Apple Silicon works until that PR (or an equivalent) merges and ships in a release.
+      Track it, and:
+      - Pin `faster-qwen3-tts` to an exact version/commit once you adopt MPS support,
+        rather than a loose `>=` range, since this is pre-merge functionality.
+      - Document in the README exactly which platforms are verified working (CUDA
+        confirmed; Apple Silicon "experimental / pending upstream PR", CPU-only TBD).
+      - Revisit this item once #119 merges — re-test on real Apple Silicon hardware
+        before advertising support publicly.
 - [ ] **Extract a `Pipeline` orchestrator** out of `SessionHandler` — the VAD→STT→LLM→TTS
       wiring is currently coordination logic mixed with connection/session concerns.
       Separating "pipeline" from "session/transport" makes both easier to test in
@@ -142,9 +163,11 @@ ordered by priority within each group. Check items off as you go.
 - [ ] **`CODE_OF_CONDUCT.md`** — use the Contributor Covenant template.
 - [ ] **Fix the docs/code mismatch** — README currently documents `/stats`, which doesn't
       exist; audit all documented behavior against actual code before publishing.
-- [ ] **Add architecture decision records (ADRs)** for non-obvious choices (why dual VAD,
-      why dual TTS backend, why 24kHz, etc.) — `docs/adr/0001-...md`. Very valuable for
-      future contributors who'll otherwise ask "why not just use X."
+- [ ] **Add architecture decision records (ADRs)** for non-obvious choices (why Silero
+      over RMS/WebRTC VAD, why `faster-qwen3-tts` as the sole TTS backend, why 24kHz,
+      etc.) — `docs/adr/0001-...md`. Very valuable for future contributors who'll
+      otherwise ask "why not just use X," and a natural place to record *why* the RMS
+      and `qwen-tts` paths were removed (not just that they were).
 
 ## 8. Open-Source Repo Hygiene
 
@@ -161,7 +184,8 @@ ordered by priority within each group. Check items off as you go.
 
 - [ ] **Model warm-up at startup**, not lazy-on-first-request, to avoid first-user latency
       spike (verify current behavior first).
-- [ ] **Per-session engine override** (e.g. force CPU TTS for a session) for future tiering.
+- [ ] **Per-session device override** (e.g. force a session onto CPU/MPS vs. CUDA once
+      `faster-qwen3-tts`'s device auto-detection is in place) for future tiering.
 - [ ] **Auto language detection** for STT if `STTConfig.language` is currently pinned.
 - [ ] **Persona registry** — generalize the current single system-prompt-from-file
       pattern (`prompts/teachers/emma.txt`) into a small pluggable persona system
