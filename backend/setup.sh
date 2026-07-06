@@ -23,22 +23,21 @@ if [ -f "$DIR/.venv/bin/python" ]; then
 else
     echo "Creating venv and installing dependencies..."
     uv venv .venv --python 3.10
-    uv pip install -e . --python .venv/bin/python
 
     echo "3. Detect CUDA and install torch with GPU support if available"
     echo "Checking for NVIDIA GPU..."
 
     if command nvidia-smi &>/dev/null; then
         echo "NVIDIA GPU detected, installing PyTorch with CUDA 12.8 support..."
-        uv pip install torch==2.5.1 torchvision torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu128 --python .venv/bin/python
+        uv pip install "torch>=2.5,<3.0" torchvision "torchaudio>=2.5,<3.0" --index-url https://download.pytorch.org/whl/cu128 --python .venv/bin/python
     else
         echo "No NVIDIA GPU detected, using CPU-only or MPS PyTorch."
-        uv pip install torch==2.5.1 torchvision torchaudio==2.5.1 --python .venv/bin/python
+        uv pip install "torch>=2.5,<3.0" torchvision "torchaudio>=2.5,<3.0" --python .venv/bin/python
     fi
 
     echo "4. Install remaining dependencies"
     echo "Installing remaining dependencies..."
-    uv pip install numpy==1.26.4 fastapi==0.136.1 uvicorn==0.47.0 httpx==0.28.1 faster-whisper==1.2.1 qwen-tts==0.1.1 "faster-qwen3-tts>=0.2.6" "transformers>=4.57" librosa==0.11.0 soundfile==0.14.0 --python .venv/bin/python
+    uv pip install -e ".[dev]" --python .venv/bin/python
 fi
 
 echo ""
