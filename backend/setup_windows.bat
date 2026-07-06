@@ -47,7 +47,7 @@ if exist ".venv\Scripts\python.exe" (
 
     REM 5. Install remaining dependencies
     echo Installing remaining dependencies...
-    uv pip install numpy==1.26.4 fastapi==0.136.1 uvicorn==0.47.0 httpx==0.28.1 faster-whisper==1.2.1 qwen-tts==0.1.1 "faster-qwen3-tts>=0.2.6" "transformers>=4.57" librosa==0.11.0 soundfile==0.14.0 --python .venv\Scripts\python.exe
+    uv pip install -e ".[dev]" --python .venv\Scripts\python.exe
 )
 
 REM 6. Verify CUDA

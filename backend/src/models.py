@@ -1,0 +1,73 @@
+"""Pydantic models for WebSocket message shapes."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, Field
+
+
+class PartialTranscription(BaseModel):
+    """Sent during speech with live transcription."""
+
+    type: Literal["partial_transcription"] = "partial_transcription"
+    text: str
+    confidence: float
+
+
+class FullTranscription(BaseModel):
+    """Sent when speech ends with final transcription."""
+
+    type: Literal["full_transcription"] = "full_transcription"
+    text: str
+    confidence: float
+
+
+class ChunkResponse(BaseModel):
+    """Streaming LLM text chunk."""
+
+    type: Literal["chunk_response"] = "chunk_response"
+    text: str
+    done: bool = False
+
+
+class FullResponse(BaseModel):
+    """Complete LLM response with latency."""
+
+    type: Literal["full_response"] = "full_response"
+    text: str
+    latency_ms: float
+    done: bool = True
+
+
+class Interrupted(BaseModel):
+    """Assistant was interrupted by user barge-in."""
+
+    type: Literal["interrupted"] = "interrupted"
+
+
+class ErrorMessage(BaseModel):
+    """Error sent to client."""
+
+    type: Literal["error"] = "error"
+    message: str
+
+
+class Overloaded(BaseModel):
+    """Server under pressure, dropping audio chunks."""
+
+    type: Literal["overloaded"] = "overloaded"
+
+
+ServerMessage = Annotated[
+    Union[
+        PartialTranscription,
+        FullTranscription,
+        ChunkResponse,
+        FullResponse,
+        Interrupted,
+        ErrorMessage,
+        Overloaded,
+    ],
+    Field(discriminator="type"),
+]

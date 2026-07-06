@@ -9,7 +9,7 @@ ordered by priority within each group. Check items off as you go.
 ## 1. Project Structure & Packaging
 
 - [ ] **Adopt `src/` layout** — move `main.py`, `session.py`, `engine/`, `config.py` under
-      `src/dundie_voice/` (or your package name). Prevents accidental imports of the
+      `src/` (or your package name). Prevents accidental imports of the
       un-installed package and is the current Python packaging convention.
 - [ ] **Add `pyproject.toml`** as the single source of build/dependency/tooling config
       (PEP 517/518/621). Retire any `requirements.txt` in favor of `[project.dependencies]`
@@ -22,7 +22,7 @@ ordered by priority within each group. Check items off as you go.
       No extras split needed for TTS specifically. See note in section 2 on
       confirming/pinning Apple Silicon (MPS) support before relying on it.
 - [ ] **Add `__main__.py`** (already flagged as missing) so the package is runnable via
-      `python -m dundie_voice`.
+      `python -m src`.
 - [ ] **Add `models.py` (or `schemas.py`)** — centralize the WebSocket message shapes
       (`partial_transcription`, `full_response`, `error`, etc.) as Pydantic models instead
       of hand-built dicts. Gives you validation, docs, and versioning for free.
