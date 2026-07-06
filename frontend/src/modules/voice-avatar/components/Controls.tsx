@@ -13,14 +13,15 @@ interface CallControlsProps {
 export function CallControls({ isMuted, isListening, onMute, onEndCall }: CallControlsProps) {
 	return (
 		<div className="flex items-center justify-center gap-2 px-6 py-3 max-w-full w-full">
-			<div className="flex items-center justify-center gap-2 bg-foreground backdrop-blur-sm px-6 py-3 rounded-lg">
+			<div className="flex items-center justify-center gap-2 bg-card backdrop-blur-sm px-6 py-3 rounded-lg">
 				<Button
 					onClick={onMute}
+					aria-pressed={isMuted}
+					variant={isMuted ? "destructive" : "ghost"}
 					className={cn(
-						"relative w-auto flex justify-center items-center duration-300 gap-2 transition-all px-10 py-6 border-none bg-foreground hover:bg-primary text-black",
-						// isMuted
-						// 	? "bg-destructive/10 text-destructive"
-						// 	: "hover:bg-muted text-foreground",
+						isMuted
+							? "text-destructive-foreground hover:bg-destructive/90"
+							: "text-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted dark:hover:text-foreground",
 					)}
 				>
 					{isMuted ? (
@@ -33,11 +34,8 @@ export function CallControls({ isMuted, isListening, onMute, onEndCall }: CallCo
 
 				<Divider orientation="vertical" className="h-6" />
 
-				<Button
-					onClick={onEndCall}
-					className="relative w-auto flex justify-center items-center duration-300 gap-2 transition-all px-10 py-6 bg-foreground hover:bg-primary text-black"
-				>
-					<PhoneOff className="size-5 stroke-destructive" />
+				<Button onClick={onEndCall} variant="ghost" className="hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive">
+					<PhoneOff className="size-5" />
 					<span className="text-sm font-medium">End call</span>
 				</Button>
 			</div>

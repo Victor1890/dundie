@@ -16,7 +16,11 @@ export class BaseFetchProvider {
 	private readonly headers: HeadersInit;
 	private readonly config?: RequestInit;
 
-	constructor(api = getAPIBase(), headers: HeadersInit = {}, config: RequestInit = {}) {
+	constructor(
+		api = getAPIBase(),
+		headers: HeadersInit = {},
+		config: RequestInit = {},
+	) {
 		this.api = api;
 		this.headers = {
 			"Content-Type": "application/json",
@@ -28,11 +32,11 @@ export class BaseFetchProvider {
 		};
 	}
 
-	private _params<TQuery extends object = object>(params: TQuery): string {
+	private _params(params: Record<string, any>): string {
 		return Object.keys(params)
 			.map((key) => {
-				const vParam = params[key as keyof typeof params];
-				const value = typeof vParam === typeof {} ? JSON.stringify(vParam) : vParam;
+				let value = params[key];
+				value = typeof value == typeof {} ? JSON.stringify(value) : value;
 				return `${key}=${value}`;
 			})
 			.join("&");
@@ -47,15 +51,18 @@ export class BaseFetchProvider {
 		// Try to safely read JSON first when appropriate
 		try {
 			const contentType = response.headers.get("content-type") || "";
-			if (contentType.includes("application/json") || contentType.includes("+json")) {
+			if (
+				contentType.includes("application/json") ||
+				contentType.includes("+json")
+			) {
 				try {
-					const data = await response.clone().json();
+					const data: any = await response.clone().json();
 					if (data) {
 						const hasError = data?.error;
 						const hasMessage = data?.message;
 
 						if (hasError?.code !== undefined && hasError?.code !== null) {
-							const mapped = ERROR_CODE_MESSAGES[hasError.code];
+							const mapped = (ERROR_CODE_MESSAGES as any)[hasError.code];
 							if (mapped) return String(mapped);
 						}
 
@@ -79,14 +86,17 @@ export class BaseFetchProvider {
 		try {
 			const text = (await response.clone().text()).trim();
 			if (text) {
-				if ((text.startsWith("{") && text.endsWith("}")) || (text.startsWith("[") && text.endsWith("]"))) {
+				if (
+					(text.startsWith("{") && text.endsWith("}")) ||
+					(text.startsWith("[") && text.endsWith("]"))
+				) {
 					try {
-						const data = JSON.parse(text);
+						const data: any = JSON.parse(text);
 						const hasError = data?.error;
 						const hasMessage = data?.message;
 
 						if (hasError?.code !== undefined && hasError?.code !== null) {
-							const mapped = ERROR_CODE_MESSAGES[hasError.code];
+							const mapped = (ERROR_CODE_MESSAGES as any)[hasError.code];
 							if (mapped) return String(mapped);
 						}
 
@@ -110,16 +120,23 @@ export class BaseFetchProvider {
 		return fallback;
 	}
 
-	protected async get<TResponse = unknown, TQuery extends object = object, THeaders extends HeadersInit = Headers>(
+	protected async get<
+		TResponse = unknown,
+		TQuery extends object = {},
+		THeaders extends HeadersInit = {},
+	>(
 		url: string,
 		query: TQuery = {} as TQuery,
 		headers: THeaders = {} as THeaders,
 	): Promise<TResponse> {
 		const _isParam = Object.keys(query).length > 0;
-		const response = await fetch(`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`, {
-			...this.config,
-			headers: { ...this.headers, ...headers },
-		});
+		const response = await fetch(
+			`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`,
+			{
+				...this.config,
+				headers: { ...this.headers, ...headers },
+			},
+		);
 
 		if (!response.ok) {
 			throw new Error(await this._extractErrorMessage(response));
@@ -130,18 +147,26 @@ export class BaseFetchProvider {
 
 	protected async _post<
 		TResponse = unknown,
-		TPayload extends object = object,
-		TQuery extends object = object,
-		THeaders extends HeadersInit = Headers,
-	>(url: string, data: TPayload, query: TQuery = {} as TQuery, headers: THeaders = {} as THeaders): Promise<TResponse> {
+		TPayload extends object = {},
+		TQuery extends object = {},
+		THeaders extends HeadersInit = {},
+	>(
+		url: string,
+		data: TPayload,
+		query: TQuery = {} as TQuery,
+		headers: THeaders = {} as THeaders,
+	): Promise<TResponse> {
 		const _isParam = Object.keys(query).length > 0;
 
-		const response = await fetch(`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`, {
-			...this.config,
-			method: "POST",
-			headers: { ...this.headers, ...headers },
-			body: JSON.stringify(data),
-		});
+		const response = await fetch(
+			`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`,
+			{
+				...this.config,
+				method: "POST",
+				headers: { ...this.headers, ...headers },
+				body: JSON.stringify(data),
+			},
+		);
 
 		if (!response.ok) {
 			throw new Error(await this._extractErrorMessage(response));
@@ -152,18 +177,26 @@ export class BaseFetchProvider {
 
 	protected async _update<
 		TResponse = unknown,
-		TPayload extends object = object,
-		TQuery extends object = object,
-		THeaders extends HeadersInit = Headers,
-	>(url: string, data: TPayload, query: TQuery = {} as TQuery, headers: THeaders = {} as THeaders): Promise<TResponse> {
+		TPayload extends object = {},
+		TQuery extends object = {},
+		THeaders extends HeadersInit = {},
+	>(
+		url: string,
+		data: TPayload,
+		query: TQuery = {} as TQuery,
+		headers: THeaders = {} as THeaders,
+	): Promise<TResponse> {
 		const _isParam = Object.keys(query).length > 0;
 
-		const response = await fetch(`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`, {
-			...this.config,
-			method: "PATCH",
-			headers: { ...this.headers, ...headers },
-			body: JSON.stringify(data),
-		});
+		const response = await fetch(
+			`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`,
+			{
+				...this.config,
+				method: "PATCH",
+				headers: { ...this.headers, ...headers },
+				body: JSON.stringify(data),
+			},
+		);
 
 		if (!response.ok) {
 			throw new Error(await this._extractErrorMessage(response));
@@ -172,18 +205,25 @@ export class BaseFetchProvider {
 		return response.json();
 	}
 
-	protected async _delete<TResponse = unknown, TQuery extends object = object, THeaders extends HeadersInit = Headers>(
+	protected async _delete<
+		TResponse = unknown,
+		TQuery extends object = {},
+		THeaders extends HeadersInit = {},
+	>(
 		url: string,
 		query: TQuery = {} as TQuery,
 		headers: THeaders = {} as THeaders,
 	): Promise<TResponse> {
 		const _isParam = Object.keys(query).length > 0;
 
-		const response = await fetch(`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`, {
-			...this.config,
-			method: "DELETE",
-			headers: { ...this.headers, ...headers },
-		});
+		const response = await fetch(
+			`${this.api}${url}${_isParam ? `?${this._params(query)}` : ""}`,
+			{
+				...this.config,
+				method: "DELETE",
+				headers: { ...this.headers, ...headers },
+			},
+		);
 
 		if (!response.ok) {
 			throw new Error(await this._extractErrorMessage(response));

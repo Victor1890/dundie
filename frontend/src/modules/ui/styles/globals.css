@@ -3,124 +3,130 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Apple.com design system — DESIGN.md
- *
- * Hex reference:
- *   Action Blue    #0066cc  primary interactive, CTAs, links
- *   Focus Blue     #0071e3  keyboard focus ring
- *   Sky Link Blue  #2997ff  primary on dark surfaces
- *   Ink            #1d1d1f  all text on light surfaces
- *   Canvas         #ffffff  cards, elevated surfaces
- *   Parchment      #f5f5f7  page bg, alternating tiles, footer
- *   Surface Pearl  #fafafc  secondary / ghost buttons
- *   Hairline       #e0e0e0  utility card / chip borders (1px)
- *   Divider Soft   #f0f0f0  ghost button ring, soft dividers
- *   Body Muted     #cccccc  secondary copy on dark tiles
- *   Ink Muted 48   #7a7a7a  disabled text, fine print
- *   Ink Muted 80   #333333  body on Pearl surface / dark separator
- *   Surface Tile 1 #272729  primary dark tile / card bg
- *   Surface Tile 2 #2a2a2c  adjacent dark tile variant
- *   Surface Black  #000000  global nav, video bg
- *
- * Radius scale (DESIGN.md rounded.*):
- *   xs 5px · sm 8px · md 11px · lg 18px · pill 9999px
- *   --radius = 1.125rem (18px) → radius-lg = {rounded.lg} store cards
- *   Use rounded-full for pills (CTAs, search input, option chips)
- */
-
-/* ── Light: parchment bg / white cards ──────────────────────────────────── */
 :root {
-  --background: oklch(0.969 0.002 285);   /* #f5f5f7  canvas-parchment, page bg    */
-  --foreground: oklch(0.8952 0.039 115.14);   /* #1d1d1f  ink, primary label           */
-  --card: oklch(1 0 0);                   /* #ffffff  canvas, elevated card surface */
-  --card-foreground: oklch(0.8952 0.039 115.14);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.8952 0.039 115.14);
-  --primary: oklch(0.8366 0.0622 115.78); /* #34C759 */
-  --primary-foreground: oklch(1 0 0);     /* #ffffff  on-primary                   */
-  --secondary: oklch(0.985 0.002 285);    /* #fafafc  surface-pearl, ghost buttons */
-  --secondary-foreground: oklch(0.8952 0.039 115.14);
-  --muted: oklch(0.969 0.002 285);        /* #f5f5f7  parchment, muted bg          */
-  --muted-foreground: oklch(0.535 0 0);   /* #7a7a7a  ink-muted-48, fine print     */
-  --accent: oklch(0.945 0.014 262);       /* soft Action Blue tint                 */
-  --accent-foreground: oklch(0.49 0.198 262);
-  --destructive: oklch(0.577 0.245 27);   /* standard red for error / danger       */
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.9 0 0);               /* #e0e0e0  hairline, card/chip borders  */
-  --input: oklch(1 0 0);                  /* #ffffff  input surface                */
-  --ring: oklch(0.52 0.215 262);          /* #0071e3  Focus Blue, keyboard ring    */
-  --chart-1: oklch(0.49 0.198 262);       /* Action Blue */
-  --chart-2: oklch(0.8366 0.0622 115.78);      /* Apple green */
-  --chart-3: oklch(0.577 0.245 27);       /* red         */
-  --chart-4: oklch(0.72 0.18 55);         /* orange      */
-  --chart-5: oklch(0.68 0.18 310);        /* purple      */
-  --radius: 1.125rem;                     /* 18px = {rounded.lg} store/utility cards */
-  --sidebar: oklch(0.955 0.003 285);      /* #efeff4  macOS sidebar                */
-  --sidebar-foreground: oklch(0.8952 0.039 115.14);
-  --sidebar-primary: oklch(0.49 0.198 262);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.945 0.014 262);
-  --sidebar-accent-foreground: oklch(0.49 0.198 262);
-  --sidebar-border: oklch(0.9 0 0);
-  --sidebar-ring: oklch(0.52 0.215 262);
-  
-  /* Voice avatar — Apple system green, distinct from Action Blue primary */
-  --avatar-green: oklch(0.8366 0.0622 115.78); /* #34C759 */
-  --avatar-green-foreground: oklch(0.4815 0.0944 118.43);
-  
-  /* Lyrics player — maps to avatar-green (voice-specific highlight) */
-  --lyrics-bg: oklch(0.25 0.06 190);
-  --lyrics-text: oklch(0.65 0.08 190);
-  --lyrics-highlight: oklch(0.98 0 0);
+  --background: #faf9f8;
+  --foreground: #1c1a18;
+  --card: #ffffff;
+  --card-foreground: #1c1a18;
+  --popover: #ffffff;
+  --popover-foreground: #1c1a18;
+  --primary: #f8a300;
+  --primary-foreground: #060606;
+  --primary-glow: rgba(248,163,0,0.15);
+  --info: #818cf8;
+  --info-foreground: #ffffff;
+  --success: #34d399;
+  --success-foreground: #060606;
+  --secondary: #efeeec;
+  --secondary-foreground: #1c1a18;
+  --muted: #efeeec;
+  --muted-foreground: #73716e;
+  --accent: #ffbc00;
+  --accent-foreground: #060606;
+  --destructive: #e7000f;
+  --destructive-foreground: #ffffff;
+  --border: #dededc;
+  --input: #ffffff;
+  --ring: #f8a300;
+  --chart-1: #f8a300;
+  --chart-2: #ffbc00;
+  --chart-3: #e7000f;
+  --chart-4: #f77f00;
+  --chart-5: #ba73ea;
+  --sidebar: #f6f5f4;
+  --sidebar-foreground: #1c1a18;
+  --sidebar-primary: #f8a300;
+  --sidebar-primary-foreground: #060606;
+  --sidebar-accent: #efeeec;
+  --sidebar-accent-foreground: #1c1a18;
+  --sidebar-border: #dededc;
+  --sidebar-ring: #f8a300;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius: 1.125rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+  --header-height: 5.125rem;
 }
 
-/* ── Dark: surface-tile-1 bg / sky-link-blue primary ────────────────────── */
 .dark {
-  --background: oklch(0.135 0.002 285);   /* #1c1c1e  iOS dark system background  */
-  --foreground: oklch(1 0 0);             /* #ffffff  on-dark                      */
-  --card: oklch(0.18 0.002 285);          /* #272729  surface-tile-1               */
-  --card-foreground: oklch(1 0 0);
-  --popover: oklch(0.18 0.002 285);
-  --popover-foreground: oklch(1 0 0);
-  --primary: oklch(0.648 0.19 262);       /* #2997ff  sky-link-blue on dark tiles  */
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.19 0.002 285);     /* #2a2a2c  surface-tile-2               */
-  --secondary-foreground: oklch(1 0 0);
-  --muted: oklch(0.18 0.002 285);         /* #272729  surface-tile-1               */
-  --muted-foreground: oklch(0.83 0 0);    /* #cccccc  body-muted on dark           */
-  --accent: oklch(0.22 0.008 262);        /* dark blue tint                        */
-  --accent-foreground: oklch(0.648 0.19 262);
-  --destructive: oklch(0.6 0.245 27);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.24 0 0);              /* #333333  ink-muted-80 as separator    */
-  --input: oklch(0.18 0.002 285);
-  --ring: oklch(0.648 0.19 262);          /* #2997ff  focus ring on dark           */
-  --chart-1: oklch(0.648 0.19 262);
-  --chart-2: oklch(0.74 0.196 145);       /* #30D158 dark Apple green */
-  --chart-3: oklch(0.6 0.245 27);
-  --chart-4: oklch(0.73 0.18 55);
-  --chart-5: oklch(0.7 0.18 310);
-  --sidebar: oklch(0.1 0.002 285);        /* deeper than bg for sidebar separation */
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: oklch(0.648 0.19 262);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.22 0.008 262);
-  --sidebar-accent-foreground: oklch(0.648 0.19 262);
-  --sidebar-border: oklch(0.24 0 0);
-  --sidebar-ring: oklch(0.648 0.19 262);
-  --avatar-green: oklch(0.74 0.196 145);  /* #30D158 dark mode Apple green */
-  --avatar-green-foreground: oklch(0.4815 0.0944 118.43);
-  --lyrics-highlight: var(--avatar-green);
-  --lyrics-text: var(--muted-foreground);
-  --lyrics-bg: var(--muted);
+  --background: #0a0a0a;
+  --foreground: #fef2f2;
+  --card: #0d0d0f;
+  --card-foreground: #f8f8f9;
+  --popover: #0d0d0f;
+  --popover-foreground: #f8f8f9;
+  --primary: #f8a300;
+  --primary-foreground: #060606;
+  --primary-glow: rgba(248,163,0,0.15);
+  --info: #818cf8;
+  --info-foreground: #ffffff;
+  --success: #34d399;
+  --success-foreground: #060606;
+  --secondary: #141415;
+  --secondary-foreground: #f8f8f9;
+  --muted: #0d0d0f;
+  --muted-foreground: #8f8f90;
+  --accent: #ffbc00;
+  --accent-foreground: #060606;
+  --destructive: #f0001b;
+  --destructive-foreground: #ffffff;
+  --border: #1a1a1b;
+  --input: #0d0d0f;
+  --ring: #f8a300;
+  --chart-1: #f8a300;
+  --chart-2: #ffbc00;
+  --chart-3: #f0001b;
+  --chart-4: #fb8304;
+  --chart-5: #c07af1;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #fef2f2;
+  --sidebar-primary: #f8a300;
+  --sidebar-primary-foreground: #060606;
+  --sidebar-accent: #141415;
+  --sidebar-accent-foreground: #f8f8f9;
+  --sidebar-border: #1a1a1b;
+  --sidebar-ring: #f8a300;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius: 0.625rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
 }
 
 @theme inline {
-  /* SF Pro Display/Text on Apple devices; system-ui/Geist elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text',
                'Geist', sans-serif;
   --font-mono: 'SF Mono', 'Geist Mono', ui-monospace, monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -129,6 +135,11 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-glow: var(--primary-glow);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -145,10 +156,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 10px);  /* ~8px  = {rounded.sm} utility buttons  */
-  --radius-md: calc(var(--radius) - 7px);   /* ~11px = {rounded.md} pearl capsules   */
-  --radius-lg: var(--radius);               /* 18px  = {rounded.lg} store/cards      */
-  --radius-xl: calc(var(--radius) + 4px);   /* ~22px = large wrappers                */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -157,14 +164,25 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  /* avatar-color — Apple system green (#34C759 light / #30D158 dark) */
   --color-avatar-color: var(--avatar-green);
   --color-avatar-color-foreground: var(--avatar-green-foreground);
-
-  /* lyrics player */
   --color-lyrics-bg: var(--lyrics-bg);
   --color-lyrics-text: var(--lyrics-text);
   --color-lyrics-highlight: var(--lyrics-highlight);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
 }
 
 @layer base {
@@ -172,14 +190,12 @@
     @apply border-border outline-ring/50;
   }
   body {
-    /* Apple body: SF Pro Text 17px / 400 / -0.374px tracking (DESIGN.md) */
     @apply bg-background text-foreground antialiased;
     font-size: 17px;
     letter-spacing: -0.374px;
   }
 }
 
-/* Layout container — max 1440px matches Apple product grid width (DESIGN.md) */
 .layout-container {
   width: 100%;
   max-width: 1440px;
@@ -199,42 +215,6 @@
   }
 }
 
-/* Hide scrollbar */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-/* Animation delays */
-.delay-75 {
-  animation-delay: 75ms;
-}
-
-.delay-150 {
-  animation-delay: 150ms;
-}
-
-/* Frosted glass — sub-nav / sticky bars (DESIGN.md sub-nav-frosted) */
-.apple-frosted {
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-}
-
-/* Product shadow — only for product renders resting on a surface (DESIGN.md) */
-.apple-product-shadow {
-  box-shadow: rgba(0, 0, 0, 0.22) 3px 5px 30px 0;
-}
-
-/* Button press micro-interaction — universal active state (DESIGN.md) */
-.apple-press:active {
-  transform: scale(0.95);
-}
-
-/* Lyrics player mask — fade edges for scroll context (voice-avatar) */
 .lyrics-mask {
   mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);

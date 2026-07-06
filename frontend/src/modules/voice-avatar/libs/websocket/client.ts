@@ -175,7 +175,33 @@ export class WebSocketEndpointClient<TInboundMessage = unknown, TOutboundMessage
 			return this._config.serializeMessage(message);
 		}
 
-		return message as WebSocketOutboundPayload;
+		switch (this._config.messageFormat) {
+			case "json": {
+				if (typeof message === "string") {
+					return message;
+				}
+
+				return JSON.stringify(message);
+			}
+			case "text": {
+				if (typeof message === "string") {
+					return message;
+				}
+
+				return JSON.stringify(message);
+			}
+			case "binary": {
+				if (message instanceof ArrayBuffer || message instanceof Blob || ArrayBuffer.isView(message)) {
+					return message;
+				}
+
+				throw new Error(
+					`Binary endpoint '${this._config.key}' expects ArrayBuffer, Blob, or ArrayBufferView payloads.`,
+				);
+			}
+			default:
+				throw new Error(`Unsupported message format '${this._config.messageFormat}'.`);
+		}
 	}
 
 	private _enqueuePayload(payload: WebSocketOutboundPayload): void {

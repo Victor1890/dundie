@@ -37,11 +37,7 @@ export function LyricsDisplay({ lyrics, currentTime }: LyricsDisplayProps) {
 	return (
 		<div
 			ref={containerRef}
-			style={{
-				maskImage: "linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)",
-				WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)",
-			}}
-			className="h-full overflow-y-auto scrollbar-hide px-6 py-10"
+			className="lyrics-mask h-full overflow-y-auto scrollbar-hide px-6 py-10"
 		>
 			<div className="flex flex-col gap-6 py-20">
 				{lyrics.map((line, index) => {

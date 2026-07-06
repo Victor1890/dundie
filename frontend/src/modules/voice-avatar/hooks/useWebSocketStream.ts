@@ -9,7 +9,7 @@ type WsMessage =
 	  }
 	| {
 			type: "full_transcription" | "full_response" | "chunk_response" | "partial_transcription";
-			text: string;
+      text: string;
 			confidence: number;
 	  }
 	| {
@@ -65,6 +65,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		manager.registerEndpoint<string>({
 			key: "transcriptions",
 			path: `/transcriptions/${SESSION_ID_KEY}`,
+			serializeMessage: (msg: any) => msg,
 			parseMessage: async (rawData: unknown) => {
 				if (rawData instanceof ArrayBuffer) {
 					return { type: "audio", audio: rawData };

@@ -7,12 +7,12 @@ export function Header() {
 	const { callDuration } = useVoiceChatStore();
 
 	return (
-		<header className=" bg-background">
-			<div className="layout-container">
+		<header className="bg-background">
+			<div className="layout-container bg-card/30">
 				<div className="relative z-10 px-5 py-4 md:p-4 shrink-0 flex justify-between items-center h-20.5">
 					<div className="flex items-center gap-2">
-						<AudioWaveform className="size-5 stroke-black" />
-						<span className="text-sm font-medium text-black">Dundie</span>
+						<AudioWaveform className="size-5 stroke-foreground" />
+						<span className="text-sm font-medium text-foreground">Dundie</span>
 					</div>
 
 					<div className="flex items-center justify-center flex-col gap-">

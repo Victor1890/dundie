@@ -119,9 +119,8 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 			// canvas buffer = 1.56 * container * dpr → fraction = 0.5 / 1.56 ≈ 0.32
 			const baseRadius = Math.min(width, height) * 0.32;
 
-			// const [r, g, b] = colorRgbRef.current;
-			const rgba = () => `rgb(78.04% 81.18% 63.14%)`;
-			// const rgba = (a: number) => `rgba({r},${g},${b},${a})`;
+			const [r, g, b] = colorRgbRef.current;
+			const rgba = (a = 1) => `rgba(${r},${g},${b},${a})`;
 
 			ctx.clearRect(0, 0, width, height);
 			ctx.save();
@@ -228,7 +227,9 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 						)}
 					/>
 					<div
-						className={cn("absolute inset-0 rounded-full bg-avatar-color/10 transition-all duration-200")}
+						className={cn(
+							"absolute inset-0 rounded-full bg-avatar-color/10 transition-all duration-200",
+						)}
 						style={{ transform: `scale(${isPlaying ? 1.2 : 1})` }}
 					/>
 					<div
@@ -245,7 +246,10 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 
 	return (
 		<div className="flex flex-col items-center">
-			<div ref={containerRef} className="relative w-32 h-32 md:w-44 md:h-44 rounded-full" />
+			<div
+				ref={containerRef}
+				className="relative w-32 h-32 md:w-44 md:h-44 rounded-full"
+			/>
 		</div>
 	);
 }

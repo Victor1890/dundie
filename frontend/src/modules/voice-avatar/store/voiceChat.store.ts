@@ -5,14 +5,12 @@ interface VoiceChatState {
 	isListening: boolean;
 	isSpeaking: boolean;
 	isCallActive: boolean;
-	showLyrics: boolean;
 	callDuration: number;
 
 	toggleMute: () => void;
 	setIsListening: (listening: boolean) => void;
 	setIsSpeaking: (speaking: boolean) => void;
 	setIsCallActive: (active: boolean) => void;
-	toggleLyrics: () => void;
 	incrementDuration: () => void;
 	reset: () => void;
 }
@@ -53,10 +51,6 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 		}
 	},
 
-	toggleLyrics: () => {
-		set((state) => ({ showLyrics: !state.showLyrics }));
-	},
-
 	incrementDuration: () => {
 		set((state) => ({ callDuration: state.callDuration + 1 }));
 	},
@@ -67,7 +61,6 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 			isListening: false,
 			isSpeaking: false,
 			isCallActive: false,
-			showLyrics: false,
 			callDuration: 0,
 		});
 	},
