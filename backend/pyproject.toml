@@ -19,7 +19,7 @@ dependencies = [
     "torchvision",
     "torchaudio>=2.5,<3.0",
     "numpy>=1.26,<2.0",
-    "fastapi>=0.136,<1.0",
+    "fastapi[standard]",
     "uvicorn>=0.47,<1.0",
     "httpx>=0.28,<1.0",
     "faster-whisper>=1.2,<2.0",

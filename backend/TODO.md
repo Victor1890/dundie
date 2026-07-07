@@ -32,22 +32,22 @@ ordered by priority within each group. Check items off as you go.
 
 ## 2. Architecture / Core Fixes (blockers for public use)
 
-- [ ] **Per-connection `SessionHandler`** — fix the shared-instance bug; each WebSocket
+- [x] **Per-connection `SessionHandler`** — fix the shared-instance bug; each WebSocket
       gets its own handler, stored in the existing (currently unused) `_handlers` dict,
       keyed by `session_id`, and cleaned up on disconnect.
-- [ ] **Formalize a `SessionManager` class** — owns the `_handlers` dict, handles
+- [x] **Formalize a `SessionManager` class** — owns the `_handlers` dict, handles
       creation, lookup, idle-timeout eviction, and graceful teardown. Keeps `main.py` thin.
-- [ ] **Define explicit engine interfaces (Protocols/ABCs)** for VAD, STT, LLM, TTS
+- [x] **Define explicit engine interfaces (Protocols/ABCs)** for VAD, STT, LLM, TTS
       (`VADEngine`, `STTEngine`, `LLMEngine`, `TTSEngine`). Both VAD and TTS are
       consolidating to single backends (Silero, `faster-qwen3-tts`), so these interfaces
       are now forward-looking rather than reconciling existing duplication — still worth
       defining, since it's what makes adding a future backend (e.g. WebRTC VAD, Deepgram
       STT, ElevenLabs TTS) a clean drop-in instead of a rewrite.
-- [ ] **Simplify `engine/vad.py` away** — remove the RMS VAD implementation and
+- [x] **Simplify `engine/vad.py` away** — remove the RMS VAD implementation and
       `RMSVADConfig` entirely; Silero becomes the single VAD engine. Drop any
       RMS-specific test file (`test_vad_compare.py` benchmark becomes obsolete, or
       repurpose it as a Silero regression baseline instead of a comparison).
-- [ ] **Simplify `engine/tts.py` to a single backend** — remove the `FasterQwen3TTS` /
+- [x] **Simplify `engine/tts.py` to a single backend** — remove the `FasterQwen3TTS` /
       `Qwen3TTS` branch entirely; drop `qwen-tts` and any dependency (e.g. `librosa`) that
       existed only to support it. One less code path, one less thing to test.
 - [ ] **Pin `faster-qwen3-tts` to a release that includes MPS support** — Apple Silicon
@@ -87,7 +87,7 @@ ordered by priority within each group. Check items off as you go.
 
 - [ ] **Replace all `print()` with `logging`** (`session.py`) — configure one logger per
       module (`logger = logging.getLogger(__name__)`), consistent format, level via env var.
-- [ ] **Remove duplicate `EchoCancellerConfig`** — keep the one in `config.py`, import it
+- [x] **Remove duplicate `EchoCancellerConfig`** — keep the one in `config.py`, import it
       in `echo_canceller.py`.
 - [ ] **Full type hints everywhere**, no bare `object` (`tts.py`) — run `mypy --strict` in
       CI and fix incrementally; add `py.typed` marker file once clean.
