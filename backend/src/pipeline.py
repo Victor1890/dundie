@@ -16,6 +16,7 @@ import torch
 from config import AppConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.echo_canceller import EchoCanceller
+from engine.filters import HallucinationFilter
 from engine.llm import LLMEngine
 from engine.protocols import SpeechState
 from engine.stt import SpeechToText
@@ -78,6 +79,7 @@ class Pipeline:
         self._tts = TextToSpeech(config.tts)
         self._conversation = ConversationManager()
         self._echo = EchoCanceller(config.echo)
+        self._filter = HallucinationFilter(config.filter)
 
         # Callbacks
         self._on_message = on_message
@@ -138,13 +140,18 @@ class Pipeline:
                 logger.debug("STT returned empty text - skipping response")
                 return
 
+            filtered = self._filter.check(stt_result)
+            if filtered is None:
+                logger.debug("STT output filtered by hallucination filter")
+                return
+
             await self._on_message(
                 FullTranscription(
-                    text=stt_result.text, confidence=stt_result.confidence
+                    text=filtered.text, confidence=filtered.confidence
                 ).model_dump()
             )
 
-            self._conversation.user_stopped_speaking(stt_result.text)
+            self._conversation.user_stopped_speaking(filtered.text)
             self._last_partial_text = ""
             self._last_partial_time = 0.0
 

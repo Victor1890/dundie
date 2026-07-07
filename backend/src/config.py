@@ -46,6 +46,15 @@ class EchoCancellerConfig:
     enabled: bool = True
 
 
+@dataclass(frozen=True)
+class FilterConfig:
+    """Hallucination filter settings."""
+
+    min_confidence: float = 0.3
+    max_repetition: int = 3
+    enabled: bool = True
+
+
 def _read_system_prompts():
     try:
         with open("prompts/teachers/emma.txt", "r", encoding="utf-8") as f:
@@ -100,6 +109,7 @@ class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     tts: TTSConfig = field(default_factory=TTSConfig)
     echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)
+    filter: FilterConfig = field(default_factory=FilterConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
