@@ -8,27 +8,27 @@ ordered by priority within each group. Check items off as you go.
 
 ## 1. Project Structure & Packaging
 
-- [ ] **Adopt `src/` layout** — move `main.py`, `session.py`, `engine/`, `config.py` under
+- [x] **Adopt `src/` layout** — move `main.py`, `session.py`, `engine/`, `config.py` under
       `src/` (or your package name). Prevents accidental imports of the
       un-installed package and is the current Python packaging convention.
-- [ ] **Add `pyproject.toml`** as the single source of build/dependency/tooling config
+- [x] **Add `pyproject.toml`** as the single source of build/dependency/tooling config
       (PEP 517/518/621). Retire any `requirements.txt` in favor of `[project.dependencies]`
       and `[project.optional-dependencies]` (e.g. `dev`, `docs`).
-- [ ] **Pin dependency ranges, not exact versions**, for a library-like project (e.g.
+- [x] **Pin dependency ranges, not exact versions**, for a library-like project (e.g.
       `torch>=2.5,<3.0`) unless you specifically need reproducible pinning — if so, ship
       a `uv.lock` / `poetry.lock` alongside loose `pyproject.toml` ranges.
-- [ ] ~~Split CUDA vs CPU/Apple Silicon dependencies into extras~~ — **superseded**:
+- [x] ~~Split CUDA vs CPU/Apple Silicon dependencies into extras~~ — **superseded**:
       `qwen-tts` is being dropped; `faster-qwen3-tts` becomes the single TTS backend.
       No extras split needed for TTS specifically. See note in section 2 on
       confirming/pinning Apple Silicon (MPS) support before relying on it.
-- [ ] **Add `__main__.py`** (already flagged as missing) so the package is runnable via
+- [x] **Add `__main__.py`** (already flagged as missing) so the package is runnable via
       `python -m src`.
-- [ ] **Add `models.py` (or `schemas.py`)** — centralize the WebSocket message shapes
+- [x] **Add `models.py` (or `schemas.py`)** — centralize the WebSocket message shapes
       (`partial_transcription`, `full_response`, `error`, etc.) as Pydantic models instead
       of hand-built dicts. Gives you validation, docs, and versioning for free.
-- [ ] **Choose and declare a versioning scheme** (SemVer) and add a `__version__` in the
+- [x] **Choose and declare a versioning scheme** (SemVer) and add a `__version__` in the
       package `__init__.py`, sourced from `pyproject.toml` via `importlib.metadata`.
-- [ ] **Add a `CHANGELOG.md`** (Keep a Changelog format) starting from v0.1.0.
+- [x] **Add a `CHANGELOG.md`** (Keep a Changelog format) starting from v0.1.0.
 
 ## 2. Architecture / Core Fixes (blockers for public use)
 

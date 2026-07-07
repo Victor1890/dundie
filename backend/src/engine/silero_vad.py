@@ -5,11 +5,10 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass
-from enum import Enum, auto
 
 import torch
 from config import SileroVADConfig
+from engine.protocols import SpeechState, VADResult
 
 # Browser sends 24kHz audio; Silero requires 16kHz
 INPUT_SAMPLE_RATE = 24000
@@ -33,27 +32,6 @@ except ImportError:
             mode="linear",
             align_corners=False,
         ).squeeze()
-
-
-class SpeechState(Enum):
-    """Current speech state."""
-
-    SILENCE = auto()
-    SPEAKING = auto()
-    JUST_STARTED = auto()
-    JUST_ENDED = auto()
-
-
-@dataclass(frozen=True)
-class VADResult:
-    """Result of VAD processing."""
-
-    is_speech: bool
-    confidence: float
-    state: SpeechState
-    speech_duration_ms: float
-    silence_duration_ms: float
-    audio_chunk: torch.Tensor | None = None
 
 
 class VADEngine:
@@ -100,7 +78,7 @@ class VADEngine:
         self._min_speech_chunks: int = max(1, int(config.min_speech_ms / 32))
         self._min_silence_chunks: int = max(1, int(config.min_silence_ms / 32))
 
-    def process(self, audio_chunk: torch.Tensor):
+    def process(self, audio_chunk: torch.Tensor) -> VADResult:
         """Process a 24kHz Float32 audio chunk.
 
         Args:
@@ -250,7 +228,7 @@ class VADEngine:
             audio_chunk=audio_for_result,
         )
 
-    def reset(self):
+    def reset(self) -> None:
         """Reset state between utterances."""
         with self._lock:
             self._is_speech = False
