@@ -20,8 +20,10 @@ from engine.llm import LLMEngine
 from engine.protocols import SpeechState
 from engine.stt import SpeechToText
 from engine.tts import TextToSpeech
+from errors import ErrorCode
 from models import (
     ChunkResponse,
+    ErrorMessage,
     FullResponse,
     FullTranscription,
     Interrupted,
@@ -201,6 +203,13 @@ class Pipeline:
 
         except Exception as e:
             logger.error(f"LLM streaming error: {e}")
+            await self._on_message(
+                ErrorMessage(
+                    code=ErrorCode.LLM_ERROR,
+                    message=str(e),
+                    retryable=True,
+                ).model_dump()
+            )
             accumulated_text = ["Sorry, something went wrong."]
 
         full_text = "".join(accumulated_text)
@@ -253,6 +262,13 @@ class Pipeline:
 
         except Exception as e:
             logger.error(f"TTS streaming error: {e}")
+            await self._on_message(
+                ErrorMessage(
+                    code=ErrorCode.TTS_ERROR,
+                    message=str(e),
+                    retryable=True,
+                ).model_dump()
+            )
 
         total_ms = (time.perf_counter() - tts_start) * 1000
         logger.debug(f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")

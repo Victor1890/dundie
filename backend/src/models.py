@@ -50,7 +50,9 @@ class ErrorMessage(BaseModel):
     """Error sent to client."""
 
     type: Literal["error"] = "error"
+    code: str
     message: str
+    retryable: bool
 
 
 class Overloaded(BaseModel):

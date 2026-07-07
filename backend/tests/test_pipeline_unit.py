@@ -10,8 +10,10 @@ import pytest
 import torch
 from config import AppConfig
 from engine.protocols import SpeechState, TranscriptionResult, VADResult
+from errors import ErrorCode
 from models import (
     ChunkResponse,
+    ErrorMessage,
     FullResponse,
     FullTranscription,
     Interrupted,
@@ -368,3 +370,86 @@ class TestSessionHandlerDelegation:
             handler.set_handle_audio(on_audio)
 
             assert handler.state == SessionState.THINKING
+
+
+class TestLLMError:
+    def test_llm_error_sends_error_message(self, config, messages, on_message, on_audio):
+        class FailingLLM:
+            async def generate_stream(self, messages, system_prompt=None):
+                raise RuntimeError("connection refused")
+                yield  # make it async generator
+
+            async def close(self):
+                pass
+
+        p = _build_pipeline(config, on_message, on_audio, llm=FailingLLM())
+        p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
+
+        asyncio.get_event_loop().run_until_complete(
+            p.process_audio(torch.ones(768))
+        )
+
+        errors = [m for m in messages if m["type"] == "error"]
+        assert len(errors) == 1
+        validated = ErrorMessage.model_validate(errors[0])
+        assert validated.code == ErrorCode.LLM_ERROR
+        assert validated.retryable is True
+        assert "connection refused" in validated.message
+
+
+class TestTTSError:
+    def test_tts_error_sends_error_message(self, config, messages, on_message, on_audio):
+        class FailingTTS:
+            async def synthesize_stream(self, text, chunk_size=None):
+                raise RuntimeError("model not loaded")
+                yield  # make it async generator
+
+            async def close(self):
+                pass
+
+        llm = FakeLLM(chunks=["hi"])
+        p = _build_pipeline(config, on_message, on_audio, llm=llm, tts=FailingTTS())
+        p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
+
+        asyncio.get_event_loop().run_until_complete(
+            p.process_audio(torch.ones(768))
+        )
+
+        errors = [m for m in messages if m["type"] == "error"]
+        assert len(errors) == 1
+        validated = ErrorMessage.model_validate(errors[0])
+        assert validated.code == ErrorCode.TTS_ERROR
+        assert validated.retryable is True
+
+
+class TestSessionManagerConflict:
+    def test_create_rejects_duplicate_session_id(self):
+        from session_manager import SessionConflictError, SessionManager
+
+        config = AppConfig()
+        sm = SessionManager(config)
+        sm.create("s1")
+        with pytest.raises(SessionConflictError):
+            sm.create("s1")
+
+    def test_active_sessions_includes_close_callback(self):
+        from session_manager import SessionManager
+
+        config = AppConfig()
+        sm = SessionManager(config)
+        callback = AsyncMock()
+        sm.create("s1", close_callback=callback)
+        sessions = sm.active_sessions()
+        assert len(sessions) == 1
+        assert sessions[0][0] == "s1"
+        assert sessions[0][2] is callback
+
+    def test_remove_then_create_works(self):
+        from session_manager import SessionManager
+
+        config = AppConfig()
+        sm = SessionManager(config)
+        sm.create("s1")
+        sm.remove("s1")
+        sm.create("s1")  # should not raise
+        assert sm.active_count == 1
