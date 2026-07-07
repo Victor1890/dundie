@@ -23,7 +23,7 @@ dependencies = [
     "uvicorn>=0.47,<1.0",
     "httpx>=0.28,<1.0",
     "faster-whisper>=1.2,<2.0",
-    "faster-qwen3-tts>=0.2.6",
+    "faster-qwen3-tts @ git+https://github.com/Victor1890/faster-qwen3-tts.git@feat/mlx-silicon",
     "transformers>=4.57",
     "soundfile>=0.14,<1.0",
     "onnxruntime>=1.16,<1.24",

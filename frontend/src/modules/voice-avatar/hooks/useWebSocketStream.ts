@@ -22,7 +22,8 @@ export interface WebSocketStreamOptions {
 	playAudioChuck?: (rawAudio: ArrayBuffer) => void;
 }
 
-const SESSION_ID_KEY = "voice_avatar_session_id";
+// Replace static constant with a generator
+const SESSION_ID_KEY = `voice_${crypto.randomUUID()}`;
 
 export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;

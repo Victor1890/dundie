@@ -12,7 +12,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
-
+from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
 import numpy as np
 import torch
 
@@ -51,24 +51,16 @@ class TextToSpeech:
             self._config, "model_id", "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
         )
 
-        if not torch.cuda.is_available():
-            raise RuntimeError(
-                "faster-qwen3-tts requires CUDA. No CPU/MPS fallback available."
-            )
-
-        from faster_qwen3_tts import FasterQwen3TTS
-
         print(f"  Loading FasterQwen3TTS ({model_id}, cuda)...")
         start = time.time()
 
         self._model = FasterQwen3TTS.from_pretrained(
             model_id,
-            device="cuda",
-            dtype=torch.bfloat16,
+            device=get_optimal_device(),
+            dtype=torch.bfloat16 if get_optimal_device() == "cpu" else torch.float32,
             attn_implementation="sdpa",
         )
 
-        self._backend = "faster"
         print(f"  FasterQwen3TTS ready in {time.time() - start:.1f}s")
 
     def _to_float32(self, audio: Any) -> np.ndarray:
@@ -172,6 +164,5 @@ class TextToSpeech:
     async def close(self):
         """Release model resources."""
         self._model = None
-        self._backend = "none"
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
