@@ -9,9 +9,11 @@ from contextlib import asynccontextmanager
 import numpy as np
 import torch
 from config import AppConfig, get_device, validate_config
+from errors import ErrorCode
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from session_manager import SessionManager
+from models import ErrorMessage, Overloaded
+from session_manager import SessionConflictError, SessionManager
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,21 @@ async def lifespan(_app: FastAPI):
     yield
 
     logger.info("Shutting down voice assistant")
+    if _session_manager:
+        for session_id, handler, close_cb in _session_manager.active_sessions():
+            try:
+                await handler.interrupt()
+            except Exception:
+                pass
+            try:
+                await handler.shutdown()
+            except Exception:
+                pass
+            if close_cb:
+                try:
+                    await close_cb()
+                except Exception:
+                    pass
     _session_manager = None
 
 
@@ -60,7 +77,18 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
-    session_handler = _session_manager.create(session_id)
+    async def close_ws():
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+    try:
+        session_handler = _session_manager.create(session_id, close_callback=close_ws)
+    except SessionConflictError:
+        logger.warning(f"[{session_id}] Rejected: session already active")
+        await websocket.close(code=4409, reason="Session already active")
+        return
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
@@ -88,6 +116,10 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
                     logger.warning(
                         f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)"
                     )
+                try:
+                    await websocket.send_json(Overloaded().model_dump())
+                except Exception:
+                    pass
                 continue
 
             async def limited_handle():
@@ -102,7 +134,13 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     except Exception as e:
         logger.error(f"[{session_id}] Error: {e}")
         try:
-            await websocket.send_json({"type": "error", "message": str(e)})
+            await websocket.send_json(
+                ErrorMessage(
+                    code=ErrorCode.INTERNAL_ERROR,
+                    message=str(e),
+                    retryable=False,
+                ).model_dump()
+            )
         except Exception:
             pass
 

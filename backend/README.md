@@ -40,6 +40,16 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 
 > The server starts on `http://localhost:4000`. Send float32 audio at 24kHz over WebSocket, receive JSON responses.
 
+## Platform Support
+
+| Platform | STT | LLM | TTS | Status |
+|---|---|---|---|---|
+| **CUDA (NVIDIA)** | Faster-Whisper | OpenAI-compatible | faster-qwen3-tts | Verified |
+| **Apple Silicon (MPS)** | Experimental | OpenAI-compatible | Not supported | Experimental |
+| **CPU only** | Slow (not recommended) | OpenAI-compatible | Not supported | Untested |
+
+> TTS requires CUDA. On non-CUDA platforms, the pipeline runs VAD → STT → LLM without TTS.
+
 ## Architecture
 
 ```

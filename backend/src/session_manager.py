@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+import time
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Awaitable, Callable
 
 if TYPE_CHECKING:
     from config import AppConfig
@@ -12,34 +14,121 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class SessionConflictError(Exception):
+    """Raised when a session_id is already actively connected."""
+
+
+@dataclass
+class ManagedSession:
+    """A session handler paired with its close callback."""
+
+    handler: SessionHandler
+    close_callback: Callable[[], Awaitable[None]] | None = None
+
+
+@dataclass
+class DisconnectedSession:
+    """A session handler in the grace-period pool after disconnect."""
+
+    handler: SessionHandler
+    disconnected_at: float
+
+
 class SessionManager:
     """Owns the per-session handler dict.
 
     Each WebSocket connection gets its own SessionHandler via ``create()``.
-    Handlers are keyed by ``session_id`` and removed on disconnect via
-    ``remove()``.
+    On disconnect, handlers move to a grace-period pool so a reconnecting
+    client can resume within the window.
     """
 
     def __init__(self, config: AppConfig) -> None:
         self._config = config
-        self._handlers: dict[str, SessionHandler] = {}
+        self._sessions: dict[str, ManagedSession] = {}
+        self._disconnected: dict[str, DisconnectedSession] = {}
 
-    def create(self, session_id: str) -> SessionHandler:
-        """Create a fresh SessionHandler for *session_id* and register it."""
+    def create(
+        self,
+        session_id: str,
+        close_callback: Callable[[], Awaitable[None]] | None = None,
+    ) -> SessionHandler:
+        """Create or reconnect a session handler.
+
+        Three cases:
+        1. In disconnected pool + within grace → reattach.
+        2. In active sessions → reject (SessionConflictError).
+        3. Neither → fresh create.
+
+        Raises ``SessionConflictError`` if *session_id* is already active.
+        """
+        self._evict_expired()
+
+        # Case 1: reconnecting from disconnected pool
+        if session_id in self._disconnected:
+            disconnected = self._disconnected.pop(session_id)
+            session = ManagedSession(
+                handler=disconnected.handler, close_callback=close_callback
+            )
+            self._sessions[session_id] = session
+            logger.info(f"[{session_id}] Reconnected (active: {self.active_count})")
+            return disconnected.handler
+
+        # Case 2: already actively connected → reject
+        if session_id in self._sessions:
+            raise SessionConflictError(session_id)
+
+        # Case 3: fresh create
         from session import SessionHandler  # avoid circular import at module level
 
         handler = SessionHandler(self._config)
-        self._handlers[session_id] = handler
+        self._sessions[session_id] = ManagedSession(
+            handler=handler, close_callback=close_callback
+        )
         logger.info(f"[{session_id}] Handler created (active: {self.active_count})")
         return handler
 
     def get(self, session_id: str) -> SessionHandler | None:
-        return self._handlers.get(session_id)
+        session = self._sessions.get(session_id)
+        return session.handler if session else None
 
     def remove(self, session_id: str) -> None:
-        self._handlers.pop(session_id, None)
-        logger.info(f"[{session_id}] Handler removed (active: {self.active_count})")
+        """Move session to disconnected pool for grace period."""
+        session = self._sessions.pop(session_id, None)
+        if session:
+            self._disconnected[session_id] = DisconnectedSession(
+                handler=session.handler, disconnected_at=time.time()
+            )
+            logger.info(
+                f"[{session_id}] Disconnected (active: {self.active_count}, "
+                f"grace pool: {len(self._disconnected)})"
+            )
+
+    def active_sessions(
+        self,
+    ) -> list[tuple[str, SessionHandler, Callable[[], Awaitable[None]] | None]]:
+        """Return (session_id, handler, close_callback) for all active sessions."""
+        return [
+            (sid, s.handler, s.close_callback)
+            for sid, s in self._sessions.items()
+        ]
+
+    def _evict_expired(self) -> None:
+        """Remove disconnected sessions past the grace period."""
+        now = time.time()
+        grace = self._config.reconnect_grace_period_s
+        expired = [
+            sid
+            for sid, ds in self._disconnected.items()
+            if now - ds.disconnected_at > grace
+        ]
+        for sid in expired:
+            self._disconnected.pop(sid)
+            logger.info(f"[{sid}] Grace period expired, evicted")
 
     @property
     def active_count(self) -> int:
-        return len(self._handlers)
+        return len(self._sessions)
+
+    @property
+    def grace_pool_count(self) -> int:
+        return len(self._disconnected)
