@@ -62,6 +62,7 @@ def _read_system_prompts():
     except FileNotFoundError:
         return ""
 
+
 @dataclass(frozen=True)
 class LLMConfig:
     """LLM settings."""
@@ -73,6 +74,7 @@ class LLMConfig:
     temperature: float = 0.8
     timeout_s: float = 30.0
     system_prompt: str = field(default_factory=_read_system_prompts)
+
 
 @dataclass(frozen=True)
 class TTSConfig:
