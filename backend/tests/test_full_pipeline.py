@@ -23,12 +23,13 @@ import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from config import AppConfig, RMSVADConfig, get_device
+from config import AppConfig, get_device
 from engine.conversation import ConversationManager
 from engine.llm import LLMEngine
+from engine.protocols import SpeechState
+from engine.silero_vad import VADEngine
 from engine.stt import SpeechToText
 from engine.tts import TextToSpeech
-from engine.vad import SpeechState, VADEngine
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"
@@ -80,7 +81,7 @@ def load_audio(path: str) -> torch.Tensor:
 
 async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
     """Run VAD -> STT -> LLM -> TTS on audio chunks."""
-    vad = VADEngine(RMSVADConfig())
+    vad = VADEngine(config.vad)
     stt = SpeechToText(config.stt)
     llm = LLMEngine(config.llm)
     tts = TextToSpeech(config.tts)
@@ -252,7 +253,7 @@ async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
 
 
 async def main():
-    config = AppConfig(vad_type="rms")
+    config = AppConfig()
 
     device = get_device() if config.stt.device == "auto" else config.stt.device
     print(f"Device: {device}")

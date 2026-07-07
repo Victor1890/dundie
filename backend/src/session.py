@@ -8,10 +8,11 @@ from enum import Enum, auto
 from typing import Protocol
 
 import torch
-from config import AppConfig, RMSVADConfig, SileroVADConfig
+from config import AppConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.echo_canceller import EchoCanceller
 from engine.llm import LLMEngine
+from engine.protocols import SpeechState
 from engine.stt import SpeechToText
 from engine.tts import TextToSpeech
 
@@ -47,20 +48,10 @@ class SessionHandler:
     def __init__(self, config: AppConfig):
         self._config = config
 
-        if self._config.vad_type == "silero":
-            from engine.silero_vad import SpeechState as SileroSpeechState
-            from engine.silero_vad import VADEngine as SileroVADEngine
+        from engine.silero_vad import VADEngine as SileroVADEngine
 
-            self._vad_config = SileroVADConfig()
-            self._vad = SileroVADEngine(self._vad_config)
-            self._speech_state = SileroSpeechState
-        else:
-            from engine.vad import SpeechState as RMSSpeechState
-            from engine.vad import VADEngine
-
-            self._vad_config = RMSVADConfig()
-            self._vad = VADEngine(self._vad_config)
-            self._speech_state = RMSSpeechState
+        self._vad_config = SileroVADConfig()
+        self._vad = SileroVADEngine(self._vad_config)
 
         self._stt = SpeechToText(self._config.stt)
         self._llm = LLMEngine(self._config.llm)
@@ -113,7 +104,7 @@ class SessionHandler:
         vad_result = self._vad.process(audio)
 
         # Handle state transitions
-        if vad_result.state == self._speech_state.JUST_STARTED:
+        if vad_result.state == SpeechState.JUST_STARTED:
             print(f"Listening the voice user: {self._state}")
 
             if self._state in (SessionState.THINKING, SessionState.SPEAKING):
@@ -124,7 +115,7 @@ class SessionHandler:
             self._state = SessionState.LISTENING
             self._conversation.user_started_speaking()
 
-        elif vad_result.state == self._speech_state.JUST_ENDED:
+        elif vad_result.state == SpeechState.JUST_ENDED:
             if vad_result.audio_chunk is None:
                 print("STT returned empty text - skipping response")
                 return
@@ -164,7 +155,7 @@ class SessionHandler:
             # Generate response
             await self._generate_response()
 
-        elif vad_result.state == self._speech_state.SPEAKING:
+        elif vad_result.state == SpeechState.SPEAKING:
             # Partial STT: periodically transcribe accumulated audio
             if self._config.stt.enable_partial:
                 now = time.time() * 1000
@@ -183,7 +174,7 @@ class SessionHandler:
                                 "confidence": partial_result.confidence,
                             })
 
-        elif vad_result.state == self._speech_state.SILENCE:
+        elif vad_result.state == SpeechState.SILENCE:
             if self._conversation.state == ConversationState.IDLE:
                 self._state = SessionState.IDLE
 

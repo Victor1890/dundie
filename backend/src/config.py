@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, Union
 
 
 @dataclass(frozen=True)
@@ -17,25 +16,13 @@ class AudioConfig:
 
 @dataclass(frozen=True)
 class SileroVADConfig:
-    """Silero VAD settings (used when vad_type='silero')."""
+    """Silero VAD settings."""
 
     threshold: float = 0.65
     min_speech_ms: int = 100
     min_silence_ms: int = 400
     echo_cooldown_ms: int = 500
     pre_roll_chunks: int = 3
-
-
-@dataclass(frozen=True)
-class RMSVADConfig:
-    """Voice Activity Detection settings."""
-
-    threshold: float = 800
-    max_phrase_chunks: int = 150
-    min_silence_chunks: int = 5
-    pre_roll_chunks: int = 3
-    sample_rate: int = 16000
-    echo_cooldown_ms: int = 150
 
 
 @dataclass(frozen=True)
@@ -107,10 +94,9 @@ class LatencyConfig:
 class AppConfig:
     """Root configuration."""
 
-    vad_type: Literal["rms", "silero"] = "silero"
     audio: AudioConfig = field(default_factory=AudioConfig)
     stt: STTConfig = field(default_factory=STTConfig)
-    vad: Union[SileroVADConfig, RMSVADConfig] = field(default_factory=RMSVADConfig)
+    vad: SileroVADConfig = field(default_factory=SileroVADConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     tts: TTSConfig = field(default_factory=TTSConfig)
     echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)

@@ -11,18 +11,19 @@ import torch
 from config import AppConfig, get_device, validate_config
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from session import SessionHandler
+from session_manager import SessionManager
 
 logger = logging.getLogger(__name__)
 
-# Global config
 _config = AppConfig()
+_session_manager: SessionManager | None = None
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Application lifespan handler."""
-    # Startup
+    global _session_manager
+
     warnings = validate_config(_config)
     for w in warnings:
         logger.warning(w)
@@ -31,13 +32,12 @@ async def lifespan(_app: FastAPI):
     logger.info(f"Starting voice assistant on device: {device}")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
 
-    global handler_instance
-    handler_instance = SessionHandler(_config)
+    _session_manager = SessionManager(_config)
 
     yield
 
-    # Shutdown
     logger.info("Shutting down voice assistant")
+    _session_manager = None
 
 
 app = FastAPI(
@@ -55,18 +55,12 @@ app.add_middleware(
 )
 
 
-_handlers: dict[str, SessionHandler] = {}
-
-
 @app.websocket("/ws/transcriptions/{session_id}")
 async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info(f"[{session_id}] Client connected")
 
-    if session_id not in _handlers:
-        _handlers[session_id] = handler_instance
-
-    session_handler = _handlers[session_id]
+    session_handler = _session_manager.create(session_id)
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
@@ -113,7 +107,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
             pass
 
     finally:
-        _handlers.pop(session_id, None)
+        _session_manager.remove(session_id)
         await session_handler.shutdown()
         try:
             await websocket.close()

@@ -8,19 +8,10 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from dataclasses import dataclass
 
 import numpy as np
 import torch
-
-
-@dataclass(frozen=True)
-class EchoCancellerConfig:
-    """Echo cancellation settings."""
-
-    buffer_ms: int = 1000
-    similarity_threshold: float = 0.6
-    enabled: bool = True
+from config import EchoCancellerConfig
 
 
 class EchoCanceller:

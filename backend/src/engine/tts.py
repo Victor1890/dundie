@@ -1,11 +1,7 @@
-"""Text-to-Speech with dual backend: FasterQwen3TTS (CUDA) / Qwen3TTS (fallback).
+"""Text-to-Speech using faster-qwen3-tts.
 
 Outputs 24kHz float32 PCM audio.
-
-On NVIDIA GPUs: uses faster-qwen3-tts with CUDA graph capture for true streaming
-(TTFA ~150-700ms depending on GPU).
-
-On Apple Silicon / CPU: falls back to qwen-tts with batch synthesis.
+Uses CUDA graph capture for true streaming (TTFA ~150-700ms depending on GPU).
 """
 
 from __future__ import annotations
@@ -19,7 +15,6 @@ from typing import Any
 
 import numpy as np
 import torch
-from utils import is_apple_silicon
 
 TARGET_SAMPLE_RATE = 24000
 
@@ -35,7 +30,7 @@ class TTSResult:
 
 
 class TextToSpeech:
-    """Dual-backend TTS: FasterQwen3TTS on CUDA, Qwen3TTS on Apple M4 / CPU.
+    """TTS using faster-qwen3-tts with CUDA graph acceleration.
 
     Generates speech using a preset speaker voice.
     Outputs 24kHz float32 mono audio.
@@ -51,22 +46,16 @@ class TextToSpeech:
         self._load_model()
 
     def _load_model(self):
-        """Load TTS model: try faster-qwen3-tts on CUDA, fall back to qwen-tts."""
+        """Load faster-qwen3-tts model."""
         model_id = getattr(
             self._config, "model_id", "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
         )
 
-        if torch.cuda.is_available():
-            try:
-                self._load_faster(model_id)
-                return
-            except (ImportError, ValueError, Exception) as e:
-                print(f"  faster-qwen3-tts unavailable ({e}), falling back to qwen-tts")
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "faster-qwen3-tts requires CUDA. No CPU/MPS fallback available."
+            )
 
-        self._load_qwen(model_id)
-
-    def _load_faster(self, model_id: str):
-        """Load faster-qwen3-tts with CUDA graph acceleration."""
         from faster_qwen3_tts import FasterQwen3TTS
 
         print(f"  Loading FasterQwen3TTS ({model_id}, cuda)...")
@@ -76,39 +65,11 @@ class TextToSpeech:
             model_id,
             device="cuda",
             dtype=torch.bfloat16,
-            attn_implementation="sdpa"
+            attn_implementation="sdpa",
         )
 
         self._backend = "faster"
         print(f"  FasterQwen3TTS ready in {time.time() - start:.1f}s")
-
-    def _load_qwen(self, model_id: str):
-        """Load qwen-tts (fallback for Apple M4 / CPU)."""
-        from qwen_tts import Qwen3TTSModel
-
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.bfloat16 if device == "cuda" else torch.float32
-
-        print(f"  Loading Qwen3-TTS ({model_id}, device={device})...")
-        start = time.time()
-
-        self._model = Qwen3TTSModel.from_pretrained(
-            model_id,
-            device_map=f"{device}:0" if device == "cuda" else "cpu",
-            dtype=dtype,
-            attn_implementation="sdpa" if is_apple_silicon() else "flash_attention_2",
-        )
-
-        self._backend = "qwen"
-        print(f"  Qwen3-TTS ready in {time.time() - start:.1f}s")
-
-    def _resample_if_needed(self, audio: np.ndarray, src_sr: int) -> np.ndarray:
-        """Resample audio to TARGET_SAMPLE_RATE if needed."""
-        if src_sr == TARGET_SAMPLE_RATE:
-            return audio
-        import librosa
-
-        return librosa.resample(audio, orig_sr=src_sr, target_sr=TARGET_SAMPLE_RATE)
 
     def _to_float32(self, audio: Any) -> np.ndarray:
         """Convert model output to float32 numpy array."""
@@ -134,12 +95,12 @@ class TextToSpeech:
 
         start_time = time.perf_counter()
 
-        if self._backend == "faster":
-            audio_np, sr = self._synthesize_faster(text)
-        else:
-            audio_np, sr = self._synthesize_qwen(text)
-
-        audio_np = self._resample_if_needed(audio_np, sr)
+        audio_list, sr = self._model.generate_custom_voice(
+            text=text,
+            speaker=self._speaker,
+            language=self._language,
+        )
+        audio_np = self._to_float32(audio_list[0])
 
         duration_ms = (len(audio_np) / TARGET_SAMPLE_RATE) * 1000
         latency_ms = (time.perf_counter() - start_time) * 1000
@@ -151,26 +112,6 @@ class TextToSpeech:
             latency_ms=latency_ms,
         )
 
-    def _synthesize_faster(self, text: str) -> tuple[np.ndarray, int]:
-        """Batch synthesis via faster-qwen3-tts."""
-        audio_list, sr = self._model.generate_custom_voice(
-            text=text,
-            speaker=self._speaker,
-            language=self._language,
-        )
-        audio_np = self._to_float32(audio_list[0])
-        return audio_np, sr
-
-    def _synthesize_qwen(self, text: str) -> tuple[np.ndarray, int]:
-        """Batch synthesis via qwen-tts (fallback)."""
-        wavs, sr = self._model.generate_custom_voice(
-            text=text,
-            language=self._language,
-            speaker=self._speaker,
-        )
-        audio_np = self._to_float32(wavs[0])
-        return audio_np, sr
-
     # ------------------------------------------------------------------
     # Streaming synthesis
     # ------------------------------------------------------------------
@@ -180,18 +121,11 @@ class TextToSpeech:
         text: str,
         chunk_size: int | None = None,
     ) -> AsyncIterator[bytes]:
-        """Synthesize speech and stream audio chunks.
-
-        On CUDA (faster backend): true streaming — audio chunks are yielded
-        as they are generated, giving low TTFA (~150-700ms).
-
-        On Apple M4 / CPU (qwen fallback): generates full audio first,
-        then yields fixed-size chunks.
+        """Synthesize speech and stream audio chunks via CUDA graphs.
 
         Args:
             text: Text to convert to speech.
-            chunk_size: Codec steps per chunk for faster backend (default from config).
-                        Ignored on qwen fallback (uses fixed 4800 samples = 200ms).
+            chunk_size: Codec steps per chunk (default from config).
 
         Yields:
             Binary audio chunks (float32 PCM).
@@ -199,12 +133,8 @@ class TextToSpeech:
         if self._model is None:
             raise RuntimeError("Model not loaded")
 
-        if self._backend == "faster":
-            async for chunk in self._stream_faster(text, chunk_size or self._chunk_size):
-                yield chunk
-        else:
-            async for chunk in self._stream_qwen(text):
-                yield chunk
+        async for chunk in self._stream_faster(text, chunk_size or self._chunk_size):
+            yield chunk
 
     async def _stream_faster(self, text: str, chunk_size: int) -> AsyncIterator[bytes]:
         """True streaming via faster-qwen3-tts CUDA graphs.
@@ -234,15 +164,6 @@ class TextToSpeech:
             if chunk is None:
                 break
             yield chunk
-
-    async def _stream_qwen(self, text: str) -> AsyncIterator[bytes]:
-        """Batch synthesis then chunked delivery (qwen-tts fallback)."""
-        result = await asyncio.to_thread(self.synthesize, text)
-        audio = result.audio
-        chunk_samples = 4800  # 200ms at 24kHz
-
-        for i in range(0, len(audio), chunk_samples):
-            yield audio[i : i + chunk_samples].astype(np.float32).tobytes()
 
     # ------------------------------------------------------------------
     # Cleanup
