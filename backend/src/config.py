@@ -113,6 +113,7 @@ class AppConfig:
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
+    reconnect_grace_period_s: float = 30.0
 
 
 def get_device() -> str:
