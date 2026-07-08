@@ -7,14 +7,17 @@ Uses CUDA graph capture for true streaming (TTFA ~150-700ms depending on GPU).
 from __future__ import annotations
 
 import asyncio
+import logging
 import queue
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Any
+from src.config import TTSConfig
 from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
 import numpy as np
 import torch
+
+logger = logging.getLogger(__name__)
 
 TARGET_SAMPLE_RATE = 24000
 
@@ -36,22 +39,20 @@ class TextToSpeech:
     Outputs 24kHz float32 mono audio.
     """
 
-    def __init__(self, config: object):
+    def __init__(self, config: TTSConfig):
         self._config = config
-        self._speaker: str = getattr(config, "speaker", "Serena")
-        self._language: str = getattr(config, "language", "English")
-        self._chunk_size: int = getattr(config, "chunk_size", 8)
-        self._model: Any = None
+        self._speaker: str = config.speaker
+        self._language: str = config.language
+        self._chunk_size: int = config.chunk_size
+        self._model: FasterQwen3TTS | None = None
         self._backend: str = "none"
         self._load_model()
 
-    def _load_model(self):
+    def _load_model(self) -> None:
         """Load faster-qwen3-tts model."""
-        model_id = getattr(
-            self._config, "model_id", "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
-        )
+        model_id = self._config.model_id
 
-        print(f"  Loading FasterQwen3TTS ({model_id}, cuda)...")
+        logger.info("Loading FasterQwen3TTS (%s, %s)", model_id, get_optimal_device())
         start = time.time()
 
         self._model = FasterQwen3TTS.from_pretrained(
@@ -61,9 +62,9 @@ class TextToSpeech:
             attn_implementation="sdpa",
         )
 
-        print(f"  FasterQwen3TTS ready in {time.time() - start:.1f}s")
+        logger.info("FasterQwen3TTS ready in %.1fs", time.time() - start)
 
-    def _to_float32(self, audio: Any) -> np.ndarray:
+    def _to_float32(self, audio: torch.Tensor | np.ndarray) -> np.ndarray:
         """Convert model output to float32 numpy array."""
         if isinstance(audio, torch.Tensor):
             return audio.detach().cpu().float().numpy()
