@@ -66,9 +66,7 @@ class SessionManager:
         # Case 1: reconnecting from disconnected pool
         if session_id in self._disconnected:
             disconnected = self._disconnected.pop(session_id)
-            session = ManagedSession(
-                handler=disconnected.handler, close_callback=close_callback
-            )
+            session = ManagedSession(handler=disconnected.handler, close_callback=close_callback)
             self._sessions[session_id] = session
             logger.info(f"[{session_id}] Reconnected (active: {self.active_count})")
             return disconnected.handler
@@ -81,9 +79,7 @@ class SessionManager:
         from session import SessionHandler  # avoid circular import at module level
 
         handler = SessionHandler(self._config)
-        self._sessions[session_id] = ManagedSession(
-            handler=handler, close_callback=close_callback
-        )
+        self._sessions[session_id] = ManagedSession(handler=handler, close_callback=close_callback)
         logger.info(f"[{session_id}] Handler created (active: {self.active_count})")
         return handler
 
@@ -107,19 +103,14 @@ class SessionManager:
         self,
     ) -> list[tuple[str, SessionHandler, Callable[[], Awaitable[None]] | None]]:
         """Return (session_id, handler, close_callback) for all active sessions."""
-        return [
-            (sid, s.handler, s.close_callback)
-            for sid, s in self._sessions.items()
-        ]
+        return [(sid, s.handler, s.close_callback) for sid, s in self._sessions.items()]
 
     def _evict_expired(self) -> None:
         """Remove disconnected sessions past the grace period."""
         now = time.time()
         grace = self._config.reconnect_grace_period_s
         expired = [
-            sid
-            for sid, ds in self._disconnected.items()
-            if now - ds.disconnected_at > grace
+            sid for sid, ds in self._disconnected.items() if now - ds.disconnected_at > grace
         ]
         for sid in expired:
             self._disconnected.pop(sid)

@@ -166,12 +166,8 @@ async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
         tts_ms = (time.perf_counter() - tts_start) * 1000
         tts_total_ms += tts_ms
 
-        print(
-            f"  [TTS] Audio: {result.duration_ms:.0f}ms ({len(result.audio)} samples)"
-        )
-        print(
-            f"  [TTS] Latency: {tts_ms:.0f}ms | RTF: {tts_ms / result.duration_ms:.2f}x"
-        )
+        print(f"  [TTS] Audio: {result.duration_ms:.0f}ms ({len(result.audio)} samples)")
+        print(f"  [TTS] Latency: {tts_ms:.0f}ms | RTF: {tts_ms / result.duration_ms:.2f}x")
 
         # Save output WAV
         output_file = os.path.join(OUTPUT_DIR, f"pipeline_turn_{turn_num:02d}.wav")
@@ -194,14 +190,10 @@ async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
         timestamp = i / SAMPLE_RATE
 
         if vad_result.state == SpeechState.JUST_STARTED:
-            print(
-                f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})"
-            )
+            print(f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})")
 
         elif vad_result.state == SpeechState.JUST_ENDED:
-            print(
-                f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})"
-            )
+            print(f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})")
 
             if vad_result.audio_chunk is None:
                 continue
@@ -212,9 +204,7 @@ async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
     # Handle EOF: if VAD is still in speech state, process remaining audio
     vad_stats = vad.stats
     if vad_stats.get("is_speech") and vad_stats.get("buffer_size", 0) > 0:
-        print(
-            f"\n[EOF] VAD still has pending speech (buffer_size={vad_stats['buffer_size']})"
-        )
+        print(f"\n[EOF] VAD still has pending speech (buffer_size={vad_stats['buffer_size']})")
         # Force reset to get any remaining audio
         vad.reset()
 
@@ -243,9 +233,7 @@ async def run_full_pipeline(audio: torch.Tensor, config: AppConfig):
         save_wav(combined_audio, combined_file)
         combined_duration_ms = (len(combined_audio) / SAMPLE_RATE) * 1000
         print(f"\n  Combined audio: {combined_file}")
-        print(
-            f"  Combined duration: {combined_duration_ms:.0f}ms ({len(combined_audio)} samples)"
-        )
+        print(f"  Combined duration: {combined_duration_ms:.0f}ms ({len(combined_audio)} samples)")
 
     # Cleanup
     await llm.close()

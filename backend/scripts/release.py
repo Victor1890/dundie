@@ -69,10 +69,14 @@ def bump_version(version: str, bump_type: str) -> str:
 
 # ── Shell helpers ────────────────────────────────────────────────────────────
 
+
 def run(cmd: str, *, cwd: Path = ROOT, capture: bool = True) -> str:
     """Run a shell command and return its stripped stdout."""
     result = subprocess.run(
-        cmd, shell=True, cwd=cwd, text=True,
+        cmd,
+        shell=True,
+        cwd=cwd,
+        text=True,
         capture_output=capture,
     )
     if result.returncode != 0:
@@ -121,6 +125,7 @@ def normalize_repo_url(raw_url: Optional[str]) -> str:
 
 # ── Temp file cleanup ────────────────────────────────────────────────────────
 
+
 def cleanup_temp_release_notes() -> None:
     try:
         TEMP_RELEASE_NOTES_PATH.unlink(missing_ok=True)
@@ -129,6 +134,7 @@ def cleanup_temp_release_notes() -> None:
 
 
 # ── Git helpers ──────────────────────────────────────────────────────────────
+
 
 def get_last_tag() -> Optional[str]:
     try:
@@ -210,6 +216,7 @@ def build_release_people_section(people: dict[str, list[str]]) -> str:
 
 # ── Changelog ────────────────────────────────────────────────────────────────
 
+
 def categorize_commits(commits: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
     categories: dict[str, list[dict[str, str]]] = {
         "breaking": [],
@@ -272,6 +279,7 @@ def update_changelog(new_entry: str) -> None:
 
 # ── Release context / state ─────────────────────────────────────────────────
 
+
 @dataclass
 class ReleaseContext:
     bump: str
@@ -303,15 +311,14 @@ def create_release_context(bump: str) -> ReleaseContext:
         new_version=bump_version(current_version, bump),
         original_version_file_content=VERSION_FILE.read_text(encoding="utf-8"),
         original_changelog_content=(
-            CHANGELOG_PATH.read_text(encoding="utf-8")
-            if CHANGELOG_PATH.exists()
-            else None
+            CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else None
         ),
         release_start_head=run("git rev-parse HEAD", cwd=REPO_ROOT),
     )
 
 
 # ── Release steps ───────────────────────────────────────────────────────────
+
 
 def ensure_release_preconditions() -> None:
     current_branch = run("git branch --show-current", cwd=REPO_ROOT)
@@ -373,9 +380,9 @@ def create_github_release(ctx: ReleaseContext, release_notes_entry: str) -> None
 
     try:
         run_visible(
-            f'gh release create v{ctx.new_version} '
+            f"gh release create v{ctx.new_version} "
             f'--title "v{ctx.new_version}" '
-            f'--notes-file .release-notes-tmp.md',
+            f"--notes-file .release-notes-tmp.md",
             cwd=ROOT,
         )
         print(f"✅ Release v{ctx.new_version} created on GitHub")
@@ -394,6 +401,7 @@ def create_github_release(ctx: ReleaseContext, release_notes_entry: str) -> None
 
 
 # ── Rollback ─────────────────────────────────────────────────────────────────
+
 
 def rollback_release(ctx: ReleaseContext, state: ReleaseState) -> None:
     if state.rollback_started or state.release_finished:
@@ -450,6 +458,7 @@ def rollback_release(ctx: ReleaseContext, state: ReleaseState) -> None:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
+
 def get_requested_bump() -> str:
     if len(sys.argv) < 2 or sys.argv[1] not in VALID_BUMPS:
         fail(f"Usage: python scripts/release.py <{'|'.join(VALID_BUMPS)}>")
@@ -457,6 +466,7 @@ def get_requested_bump() -> str:
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     bump = get_requested_bump()

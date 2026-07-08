@@ -16,6 +16,7 @@ import torch
 
 # ── VAD data types (canonical definitions) ────────────────────────────
 
+
 class SpeechState(Enum):
     """Current speech state."""
 
@@ -39,6 +40,7 @@ class VADResult:
 
 # ── STT data types ────────────────────────────────────────────────────
 
+
 @dataclass(frozen=True)
 class TranscriptionResult:
     """Result of STT processing."""
@@ -49,6 +51,7 @@ class TranscriptionResult:
 
 
 # ── Engine protocols ──────────────────────────────────────────────────
+
 
 @runtime_checkable
 class VADEngine(Protocol):

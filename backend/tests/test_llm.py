@@ -33,9 +33,7 @@ async def test_generate():
     engine = LLMEngine(config)
 
     messages = [
-        ConversationTurn(
-            role="user", content="You are Teacher English, tell me a short story."
-        ),
+        ConversationTurn(role="user", content="You are Teacher English, tell me a short story."),
     ]
 
     print("--- generate() ---")
@@ -55,9 +53,7 @@ async def test_generate_stream():
     engine = LLMEngine(config)
 
     messages = [
-        ConversationTurn(
-            role="user", content="You are Teacher English, tell me a short story."
-        ),
+        ConversationTurn(role="user", content="You are Teacher English, tell me a short story."),
     ]
 
     print("--- generate_stream() ---")

@@ -128,14 +128,10 @@ class Pipeline:
             # Pre-STT noise gate
             amplitude = vad_result.audio_chunk.abs().max().item()
             if amplitude < 0.01:
-                logger.debug(
-                    f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})"
-                )
+                logger.debug(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
                 return
 
-            stt_result = await asyncio.to_thread(
-                self._stt.transcribe, vad_result.audio_chunk
-            )
+            stt_result = await asyncio.to_thread(self._stt.transcribe, vad_result.audio_chunk)
 
             if not stt_result.text.strip():
                 logger.debug("STT returned empty text - skipping response")
@@ -147,9 +143,7 @@ class Pipeline:
                 return
 
             await self._on_message(
-                FullTranscription(
-                    text=filtered.text, confidence=filtered.confidence
-                ).model_dump()
+                FullTranscription(text=filtered.text, confidence=filtered.confidence).model_dump()
             )
 
             self._conversation.user_stopped_speaking(filtered.text)
@@ -168,10 +162,7 @@ class Pipeline:
                         partial_result = await asyncio.to_thread(
                             self._stt.transcribe_partial, accumulated
                         )
-                        if (
-                            partial_result.text
-                            and partial_result.text != self._last_partial_text
-                        ):
+                        if partial_result.text and partial_result.text != self._last_partial_text:
                             self._last_partial_text = partial_result.text
                             await self._on_message(
                                 PartialTranscription(
@@ -223,11 +214,7 @@ class Pipeline:
         full_text = "".join(accumulated_text)
         llm_latency_ms = (time.perf_counter() - start_time) * 1000
 
-        await self._on_message(
-            FullResponse(
-                text=full_text, latency_ms=llm_latency_ms
-            ).model_dump()
-        )
+        await self._on_message(FullResponse(text=full_text, latency_ms=llm_latency_ms).model_dump())
 
         if self._interrupt_event.is_set():
             self._conversation.assistant_stopped_speaking(full_text)
