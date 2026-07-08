@@ -8,6 +8,7 @@ packages = ["engine", "prompts"]
 
 [tool.setuptools.package-data]
 prompts = ["**/*.txt"]
+"*" = ["py.typed"]
 
 [project]
 name = "dundie-backend"
