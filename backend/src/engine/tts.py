@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
 
-from src.config import TTSConfig
+from config import TTSConfig
 
 logger = logging.getLogger(__name__)
 
