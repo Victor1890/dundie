@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import torch
+
 from config import AppConfig
 from engine.protocols import SpeechState, TranscriptionResult, VADResult
 from errors import ErrorCode
@@ -195,9 +196,7 @@ class TestPipelineState:
     def test_state_transitions_to_listening(self, config, on_message, on_audio):
         p = _build_pipeline(config, on_message, on_audio)
         p._vad.configure([_make_vad_result(SpeechState.JUST_STARTED)])
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.zeros(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.zeros(768)))
         assert p.state == SessionState.LISTENING
 
 
@@ -208,9 +207,7 @@ class TestFullTranscriptionMessage:
         p = _build_pipeline(config, on_message, on_audio, stt=stt)
         p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         assert len(messages) >= 1
         full_tx = messages[0]
@@ -228,9 +225,7 @@ class TestPartialTranscriptionMessage:
         p._last_partial_time = 0  # allow immediate partial
         p._config.stt.enable_partial = True
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         partial_msgs = [m for m in messages if m["type"] == "partial_transcription"]
         assert len(partial_msgs) == 1
@@ -244,9 +239,7 @@ class TestChunkResponseMessage:
         p = _build_pipeline(config, on_message, on_audio, llm=llm)
         p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         chunks = [m for m in messages if m["type"] == "chunk_response"]
         assert len(chunks) == 2
@@ -261,9 +254,7 @@ class TestFullResponseMessage:
         p = _build_pipeline(config, on_message, on_audio, llm=llm)
         p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         full = [m for m in messages if m["type"] == "full_response"]
         assert len(full) == 1
@@ -294,9 +285,7 @@ class TestEchoCancellation:
         echo = FakeEchoCanceller()
         echo.is_echo = lambda audio: True  # type: ignore[assignment]
         p = _build_pipeline(config, on_message, on_audio, echo=echo)
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
         assert len(messages) == 0
 
 
@@ -345,9 +334,7 @@ class TestSessionHandlerDelegation:
 
         handler = SessionHandler(config)
         # No callbacks set — pipeline is None
-        asyncio.get_event_loop().run_until_complete(
-            handler.handle_audio(torch.zeros(768))
-        )
+        asyncio.get_event_loop().run_until_complete(handler.handle_audio(torch.zeros(768)))
         # Should not raise — just log
 
     def test_state_delegates_to_pipeline(self, config, on_message, on_audio):
@@ -385,9 +372,7 @@ class TestLLMError:
         p = _build_pipeline(config, on_message, on_audio, llm=FailingLLM())
         p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         errors = [m for m in messages if m["type"] == "error"]
         assert len(errors) == 1
@@ -411,9 +396,7 @@ class TestTTSError:
         p = _build_pipeline(config, on_message, on_audio, llm=llm, tts=FailingTTS())
         p._vad.configure([_make_vad_result(SpeechState.JUST_ENDED, torch.ones(768))])
 
-        asyncio.get_event_loop().run_until_complete(
-            p.process_audio(torch.ones(768))
-        )
+        asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
         errors = [m for m in messages if m["type"] == "error"]
         assert len(errors) == 1

@@ -7,6 +7,7 @@ import time
 from collections import deque
 
 import torch
+
 from config import SileroVADConfig
 from engine.protocols import SpeechState, VADResult
 
@@ -193,10 +194,7 @@ class VADEngine:
                         state = SpeechState.SILENCE
                         audio_for_result = None
                     # Gate 2: Amplitude check (reject noise/silence)
-                    elif (
-                        audio_for_result is not None
-                        and audio_for_result.abs().max() < 0.01
-                    ):
+                    elif audio_for_result is not None and audio_for_result.abs().max() < 0.01:
                         state = SpeechState.SILENCE
                         audio_for_result = None
                     else:

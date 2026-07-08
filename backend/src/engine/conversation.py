@@ -63,9 +63,7 @@ class ConversationManager:
         Returns:
             The created Turn.
         """
-        duration_ms = (
-            (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
-        )
+        duration_ms = (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
 
         turn = Turn(
             speaker=Speaker.USER,
@@ -90,9 +88,7 @@ class ConversationManager:
         Returns:
             The created Turn.
         """
-        duration_ms = (
-            (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
-        )
+        duration_ms = (time.time() - self._turn_start) * 1000 if self._turn_start else 0.0
 
         turn = Turn(
             speaker=Speaker.ASSISTANT,
@@ -110,8 +106,7 @@ class ConversationManager:
             List of {"role": "...", "content": "..."} dicts.
         """
         return [
-            ConversationTurn(role=turn.speaker.value, content=turn.text)
-            for turn in self._history
+            ConversationTurn(role=turn.speaker.value, content=turn.text) for turn in self._history
         ]
 
     @property

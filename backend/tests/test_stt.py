@@ -45,9 +45,7 @@ def test_stt(audio: torch.Tensor):
         align_corners=False,
     ).squeeze()
 
-    print(
-        f"Resampled to 24kHz: {len(resampler)} samples ({len(resampler) / 24000:.2f}s)\n"
-    )
+    print(f"Resampled to 24kHz: {len(resampler)} samples ({len(resampler) / 24000:.2f}s)\n")
 
     result = stt.transcribe(resampler)
 

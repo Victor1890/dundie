@@ -43,16 +43,13 @@ class SessionHandler:
             return
         from pipeline import build_pipeline
 
-        self._pipeline = build_pipeline(
-            self._config, self._handle_tts, self._handle_audio
-        )
+        self._pipeline = build_pipeline(self._config, self._handle_tts, self._handle_audio)
 
     async def handle_audio(self, audio: torch.Tensor) -> None:
         """Process incoming audio chunk. Delegates to Pipeline."""
         if self._pipeline is None:
             logger.error(
-                "handle_audio called but pipeline not built — "
-                "callbacks not both registered"
+                "handle_audio called but pipeline not built — callbacks not both registered"
             )
             return
         await self._pipeline.process_audio(audio)

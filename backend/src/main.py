@@ -8,10 +8,11 @@ from contextlib import asynccontextmanager
 
 import numpy as np
 import torch
-from config import AppConfig, get_device, validate_config
-from errors import ErrorCode
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+
+from config import AppConfig, get_device, validate_config
+from errors import ErrorCode
 from models import ErrorMessage, Overloaded
 from session_manager import SessionConflictError, SessionManager
 
@@ -113,9 +114,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
             if semaphore.locked():
                 dropped_chunks += 1
                 if dropped_chunks % 10 == 1:
-                    logger.warning(
-                        f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)"
-                    )
+                    logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
                 try:
                     await websocket.send_json(Overloaded().model_dump())
                 except Exception:

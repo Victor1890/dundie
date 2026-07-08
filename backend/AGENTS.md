@@ -2,7 +2,7 @@
 
 This file gives Claude (or any AI coding agent) the context needed to work safely and
 effectively in this repository. Read this before making changes. This file reflects the
-actual state of `main` as of commit `f5f64f4` — verify against current code if it's been
+actual state of `main` as of commit `0a04ddd` (HEAD) — verify against current code if it's been
 a while, since this project has a history of docs drifting from reality.
 
 ## Project overview
@@ -75,8 +75,11 @@ FastAPI app (main.py)
 - **`Pipeline` owns orchestration**: the VAD state machine, STT calls, the
   HallucinationFilter gate, LLM streaming, TTS streaming, barge-in/interrupt. `SessionState`
   (IDLE → LISTENING → THINKING → SPEAKING → IDLE) lives here — there is deliberately only
-  one state enum for this; do not introduce a second one (e.g. a `PipelineState`) if you
-  ever see this duplicated, that's a bug, not a feature.
+  one *transport* state enum here. `ConversationState` (conversation.py) is a separate,
+  intentional enum for conversation-turn history — pipeline.py uses both. Don't duplicate
+  `SessionState` (e.g. a `PipelineState`); that *would* be a bug. The two existing enums
+  serve distinct concerns: SessionState = VAD/transport lifecycle, ConversationState =
+  turn history.
 - **One `SessionHandler`/`Pipeline` per WebSocket connection — always.** This was a
   historical critical bug (a single global handler shared across every connection, leaking
   VAD state/history/echo buffers between users). It's fixed. Never reintroduce shared
@@ -148,7 +151,8 @@ third broken-test carryover in this project's history.
   `test_pipeline_unit.py`, `test_errors.py`, `test_filters.py`, `test_reconnection.py`.
   Keep these fast and hermetic.
 - **Integration tests need a live LLM server at `localhost:1234`** and/or GPU:
-  `test_llm.py`, `test_pipeline.py`, `test_full_pipeline.py`, `test_stt.py`, `test_tts.py`.
+  `test_llm.py`, `test_pipeline.py`, `test_full_pipeline.py`, `test_stt.py`, `test_tts.py`,
+  `test_vad.py` (manual — run via `python tests/test_vad.py`, needs a real audio file in `recordings/`).
 - **`test_pipeline_unit.py` is the multi-session-isolation regression suite** — if you
   touch `SessionManager`, `SessionHandler`, or `Pipeline`, run it and don't weaken it.
 
@@ -159,10 +163,11 @@ third broken-test carryover in this project's history.
   without a deliberate decision — check `CHANGELOG.md`/`docs/adr/` (if present) for why
   they were removed. Note: `CHANGELOG.md` currently still describes "Dual VAD engines"
   and "dual TTS backends" as if present — that's stale, not a signal to restore them.
-- **Apple Silicon (MPS) for `faster-qwen3-tts` depends on an unmerged upstream PR**
-  (`andimarafioti/faster-qwen3-tts#119`). Currently CUDA-only per the dependency table.
-  Check the PR's actual status and the pin in `pyproject.toml` before claiming or
-  assuming Apple Silicon works.
+- **Apple Silicon (MPS) is now supported** as of commit `0a04ddd`. `tts.py` selects the
+  device via `get_optimal_device()` (returns `mps` on Apple Silicon), and `pyproject.toml`
+  pins `faster-qwen3-tts` to the `Victor1890/faster-qwen3-tts@feat/mlx-silicon` fork branch
+  — not upstream. MPS support lives in that fork branch until it lands upstream; verify the
+  pin/branch before assuming stock upstream works.
 - **`pyproject.toml` TOML syntax:** inline tables use `=`, not `:`, even for string keys
   (`package-dir = {"" = "src"}`, not `{"": "src"}`). `uv` can partially succeed despite
   this parse error, masking the root cause.
@@ -178,11 +183,11 @@ been implemented — none of these appear anywhere in the most recent diagnostic
 Treat these as still outstanding unless you've personally confirmed otherwise by reading
 `main.py`:
 - No confirmed authentication on the WebSocket endpoint.
-- CORS status not confirmed — check for `allow_origins=["*"]` before assuming it's locked
-  down.
+- CORS is wide open: `main.py:66-72` sets `allow_origins=["*"]` with `allow_credentials=True`
+  — an invalid/spec-rejected combination. Lock down origins before production.
 - No confirmed rate limiting on new connections.
 - No confirmed max-frame-size check on incoming binary audio.
-- **Hardcoded secret still present:** `config.py:63`, `api_key: str =
+- **Hardcoded secret still present:** `config.py:73`, `api_key: str =
   "lm-studio-api-key"` as a `LLMConfig` default. No `.env.example` exists yet.
 
 ## Documentation hygiene

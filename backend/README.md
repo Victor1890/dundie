@@ -45,10 +45,10 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 | Platform | STT | LLM | TTS | Status |
 |---|---|---|---|---|
 | **CUDA (NVIDIA)** | Faster-Whisper | OpenAI-compatible | faster-qwen3-tts | Verified |
-| **Apple Silicon (MPS)** | Experimental | OpenAI-compatible | Not supported | Experimental |
+| **Apple Silicon (MPS)** | Experimental | OpenAI-compatible | faster-qwen3-tts (fork pin) | Experimental |
 | **CPU only** | Slow (not recommended) | OpenAI-compatible | Not supported | Untested |
 
-> TTS requires CUDA. On non-CUDA platforms, the pipeline runs VAD → STT → LLM without TTS.
+> TTS requires CUDA or Apple Silicon (MPS via fork pin). CPU-only: pipeline runs VAD → STT → LLM without TTS.
 
 ## Architecture
 

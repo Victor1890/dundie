@@ -11,6 +11,7 @@ from collections import deque
 
 import numpy as np
 import torch
+
 from config import EchoCancellerConfig
 
 
@@ -25,9 +26,7 @@ class EchoCanceller:
         self._config = config
         self._sample_rate = sample_rate
         # Buffer stores (audio_numpy, timestamp) tuples
-        self._buffer: deque[tuple[np.ndarray, float]] = deque(
-            maxlen=config.buffer_ms
-        )
+        self._buffer: deque[tuple[np.ndarray, float]] = deque(maxlen=config.buffer_ms)
 
     def store_tts_audio(self, chunk: bytes) -> None:
         """Store TTS output for echo reference.
@@ -51,7 +50,7 @@ class EchoCanceller:
             return False
 
         mic_np = mic_audio.cpu().numpy().astype(np.float32)
-        mic_rms = float(np.sqrt(np.mean(mic_np ** 2)))
+        mic_rms = float(np.sqrt(np.mean(mic_np**2)))
 
         # Silence is not echo
         if mic_rms < 0.001:
@@ -66,7 +65,7 @@ class EchoCanceller:
             if now - tts_time > buffer_window_s:
                 break
 
-            tts_rms = float(np.sqrt(np.mean(tts_audio ** 2)))
+            tts_rms = float(np.sqrt(np.mean(tts_audio**2)))
             if tts_rms < 0.001:
                 continue
 

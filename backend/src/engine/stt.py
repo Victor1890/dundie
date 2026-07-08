@@ -8,8 +8,9 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 import torchaudio
-from config import STTConfig
 from faster_whisper import WhisperModel
+
+from config import STTConfig
 
 
 @dataclass(frozen=True)
@@ -73,9 +74,7 @@ class SpeechToText:
         audio_np = audio_16k.cpu().numpy()
 
         # Sanitize: clamp to [-1, 1] and replace NaN/Inf
-        audio_np = np.clip(
-            np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0
-        )
+        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
 
         # Transcribe
         segments, info = self._model.transcribe(
@@ -118,9 +117,7 @@ class SpeechToText:
             audio_16k = self._resample_manual(audio, 24000, 16000)
 
         audio_np = audio_16k.cpu().numpy()
-        audio_np = np.clip(
-            np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0
-        )
+        audio_np = np.clip(np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
 
         segments, info = self._model.transcribe(
             audio_np,
@@ -142,9 +139,7 @@ class SpeechToText:
         )
 
     @staticmethod
-    def _resample_manual(
-        audio: torch.Tensor, orig_sr: int, target_sr: int
-    ) -> torch.Tensor:
+    def _resample_manual(audio: torch.Tensor, orig_sr: int, target_sr: int) -> torch.Tensor:
         """Manual resampling using linear interpolation."""
         if orig_sr == target_sr:
             return audio
@@ -152,6 +147,4 @@ class SpeechToText:
         ratio = target_sr / orig_sr
         new_length = int(len(audio) * ratio)
         indices = torch.linspace(0, len(audio) - 1, new_length)
-        return torch.interp(
-            indices, torch.arange(len(audio).float(), device=audio.device), audio
-        )
+        return torch.interp(indices, torch.arange(len(audio).float(), device=audio.device), audio)

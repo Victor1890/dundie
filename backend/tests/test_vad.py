@@ -50,9 +50,9 @@ def test_silero_vad(audio: torch.Tensor) -> dict:
     speech_chunks = 0
     total_chunks = (len(audio) + CHUNK_SIZE - 1) // CHUNK_SIZE
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("SILERO VAD")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(f"  Threshold: {config.threshold}")
     print(f"  Min silence ms: {config.min_silence_ms}")
     print(f"  Pre-roll chunks: {config.pre_roll_chunks}")
@@ -88,22 +88,20 @@ def print_results(result: dict):
     starts = sum(1 for _, s, _ in events if s == "START")
     ends = sum(1 for _, s, _ in events if s == "END")
 
-    print(f"\n  Events detected:")
+    print("\n  Events detected:")
     if not events:
         print("    (none)")
     for ts, state, conf in events:
         label = "SPEECH START" if state == "START" else "SPEECH END"
         print(f"    {ts:6.2f}s  {label}  (confidence: {conf:.4f})")
 
-    print(f"\n  Summary:")
+    print("\n  Summary:")
     print(f"    Phrases:       {starts}")
     print(f"    START events:  {starts}")
     print(f"    END events:    {ends}")
     print(f"    Balanced:      {'Yes' if starts == ends else 'No'}")
     print(f"    Speech chunks: {result['speech_chunks']}/{result['total_chunks']}")
-    print(
-        f"    Speech ratio:  {result['speech_chunks'] / result['total_chunks'] * 100:.1f}%"
-    )
+    print(f"    Speech ratio:  {result['speech_chunks'] / result['total_chunks'] * 100:.1f}%")
 
     if starts > 0 and starts > ends:
         print(f"\n    NOTE: {starts - ends} phrase(s) started but file ends before silence.")
@@ -112,9 +110,7 @@ def print_results(result: dict):
 if __name__ == "__main__":
     print(f"Loading: {AUDIO_FILE}")
     audio, sr = load_audio(AUDIO_FILE)
-    print(
-        f"  Sample rate: {sr}Hz | Duration: {len(audio)/sr:.2f}s | Samples: {len(audio)}"
-    )
+    print(f"  Sample rate: {sr}Hz | Duration: {len(audio) / sr:.2f}s | Samples: {len(audio)}")
 
     silero_result = test_silero_vad(audio)
     print_results(silero_result)

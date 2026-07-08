@@ -80,14 +80,10 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
 
         # Log speech events
         if vad_result.state == SpeechState.JUST_STARTED:
-            print(
-                f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})"
-            )
+            print(f"\n[{timestamp:6.2f}s] SPEECH START (RMS: {vad_result.confidence:.0f})")
 
         elif vad_result.state == SpeechState.JUST_ENDED:
-            print(
-                f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})"
-            )
+            print(f"[{timestamp:6.2f}s] SPEECH END   (RMS: {vad_result.confidence:.0f})")
 
             if vad_result.audio_chunk is None:
                 continue
@@ -190,9 +186,7 @@ async def run_pipeline(audio: torch.Tensor, config: AppConfig):
     print(f"  Total time: {total_ms:.0f}ms")
     print(f"  STT total:  {stt_total_ms:.0f}ms")
     print(f"  LLM total:  {llm_total_ms:.0f}ms")
-    print(
-        f"  Pipeline:   {total_ms / (len(audio) / SAMPLE_RATE) * 100:.0f}% of real-time"
-    )
+    print(f"  Pipeline:   {total_ms / (len(audio) / SAMPLE_RATE) * 100:.0f}% of real-time")
 
     await llm.close()
 
