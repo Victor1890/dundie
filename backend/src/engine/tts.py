@@ -12,10 +12,12 @@ import queue
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from src.config import TTSConfig
-from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
+
 import numpy as np
 import torch
+from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
+
+from src.config import TTSConfig
 
 logger = logging.getLogger(__name__)
 

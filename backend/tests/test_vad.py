@@ -88,14 +88,14 @@ def print_results(result: dict):
     starts = sum(1 for _, s, _ in events if s == "START")
     ends = sum(1 for _, s, _ in events if s == "END")
 
-    print(f"\n  Events detected:")
+    print("\n  Events detected:")
     if not events:
         print("    (none)")
     for ts, state, conf in events:
         label = "SPEECH START" if state == "START" else "SPEECH END"
         print(f"    {ts:6.2f}s  {label}  (confidence: {conf:.4f})")
 
-    print(f"\n  Summary:")
+    print("\n  Summary:")
     print(f"    Phrases:       {starts}")
     print(f"    START events:  {starts}")
     print(f"    END events:    {ends}")

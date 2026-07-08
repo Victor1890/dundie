@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from config import AppConfig
 from session_manager import SessionConflictError, SessionManager
 

@@ -93,9 +93,9 @@ def fail(msg: str) -> None:
 
 def normalize_repo_url(raw_url: Optional[str]) -> str:
     """Normalize git remote URLs into browser-safe HTTPS URLs."""
-    
+
     DEFAULT_REPO_URL = "https://github.com/Victor1890/dundie-v1"
-    
+
     if not raw_url or not isinstance(raw_url, str):
         return DEFAULT_REPO_URL
 
@@ -230,7 +230,9 @@ def categorize_commits(commits: list[dict[str, str]]) -> dict[str, list[dict[str
     return categories
 
 
-def build_changelog(version: str, categories: dict[str, list[dict[str, str]]], repo_url: str) -> str:
+def build_changelog(
+    version: str, categories: dict[str, list[dict[str, str]]], repo_url: str
+) -> str:
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     md = f"## [{version}]({repo_url}/releases/tag/v{version}) ({date})\n\n"
 
@@ -300,7 +302,11 @@ def create_release_context(bump: str) -> ReleaseContext:
         current_version=current_version,
         new_version=bump_version(current_version, bump),
         original_version_file_content=VERSION_FILE.read_text(encoding="utf-8"),
-        original_changelog_content=CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else None,
+        original_changelog_content=(
+            CHANGELOG_PATH.read_text(encoding="utf-8")
+            if CHANGELOG_PATH.exists()
+            else None
+        ),
         release_start_head=run("git rev-parse HEAD", cwd=REPO_ROOT),
     )
 
@@ -315,7 +321,7 @@ def ensure_release_preconditions() -> None:
     status = run("git status --porcelain -- .", cwd=REPO_ROOT)
     dirty = [f for f in status.splitlines() if f.strip()]
     if dirty:
-        fail(f"There are uncommitted changes:\n" + "\n".join(dirty))
+        fail("There are uncommitted changes:\n" + "\n".join(dirty))
 
 
 def generate_release_notes(ctx: ReleaseContext) -> tuple[str, str]:
@@ -375,7 +381,8 @@ def create_github_release(ctx: ReleaseContext, release_notes_entry: str) -> None
         print(f"✅ Release v{ctx.new_version} created on GitHub")
     except (subprocess.CalledProcessError, RuntimeError):
         print(
-            "⚠️  Could not create the release on GitHub (do you have gh installed and authenticated?)",
+            "⚠️  Could not create the release on GitHub"
+            " (do you have gh installed and authenticated?)",
             file=sys.stderr,
         )
         print(
@@ -399,7 +406,8 @@ def rollback_release(ctx: ReleaseContext, state: ReleaseState) -> None:
 
     if state.remote_publish_started or state.branch_pushed or state.tag_pushed:
         print(
-            "⚠️  Remote publication already started. Skipping local history rollback to avoid divergence.",
+            "⚠️  Remote publication already started."
+            " Skipping local history rollback to avoid divergence.",
             file=sys.stderr,
         )
         if state.tag_pushed and not state.branch_pushed:
@@ -461,7 +469,11 @@ def main() -> None:
         if state.release_finished:
             sys.exit(0)
         if state.rollback_started:
-            print(f"\n⚠️  Received {sig_name} while rollback was already running. Exiting immediately.", file=sys.stderr)
+            print(
+                f"\n⚠️  Received {sig_name} while rollback was already running."
+                " Exiting immediately.",
+                file=sys.stderr,
+            )
             sys.exit(EXIT_CODES.get("sigint" if signum == signal.SIGINT else "sigterm", 1))
         print(f"\n⚠️  Received {sig_name}. Canceling release...", file=sys.stderr)
         rollback_release(ctx, state)

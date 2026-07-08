@@ -7,6 +7,7 @@ import time
 from collections import deque
 
 import torch
+
 from config import SileroVADConfig
 from engine.protocols import SpeechState, VADResult
 

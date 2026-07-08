@@ -14,7 +14,6 @@ from typing import Protocol, runtime_checkable
 
 import torch
 
-
 # ── VAD data types (canonical definitions) ────────────────────────────
 
 class SpeechState(Enum):

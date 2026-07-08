@@ -8,8 +8,9 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 import torchaudio
-from config import STTConfig
 from faster_whisper import WhisperModel
+
+from config import STTConfig
 
 
 @dataclass(frozen=True)

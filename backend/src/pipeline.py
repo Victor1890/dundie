@@ -13,6 +13,7 @@ from enum import Enum, auto
 from typing import Protocol
 
 import torch
+
 from config import AppConfig, SileroVADConfig
 from engine.conversation import ConversationManager, ConversationState
 from engine.echo_canceller import EchoCanceller

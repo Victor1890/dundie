@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 from errors import ErrorCode
 from models import ErrorMessage
 
