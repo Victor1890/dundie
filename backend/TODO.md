@@ -50,7 +50,7 @@ ordered by priority within each group. Check items off as you go.
 - [x] **Simplify `engine/tts.py` to a single backend** — remove the `FasterQwen3TTS` /
       `Qwen3TTS` branch entirely; drop `qwen-tts` and any dependency (e.g. `librosa`) that
       existed only to support it. One less code path, one less thing to test.
-- [ ] **Pin `faster-qwen3-tts` to a release that includes MPS support** — Apple Silicon
+- [x] **Pin `faster-qwen3-tts` to a release that includes MPS support** — Apple Silicon
       (MPS) support is currently in an **open, unmerged PR** upstream
       (andimarafioti/faster-qwen3-tts#119), still under discussion (the maintainer is
       weighing `mlx-audio` as a possibly-faster alternative for Mac). Do not assume
@@ -62,42 +62,42 @@ ordered by priority within each group. Check items off as you go.
         confirmed; Apple Silicon "experimental / pending upstream PR", CPU-only TBD).
       - Revisit this item once #119 merges — re-test on real Apple Silicon hardware
         before advertising support publicly.
-- [ ] **Extract a `Pipeline` orchestrator** out of `SessionHandler` — the VAD→STT→LLM→TTS
+- [x] **Extract a `Pipeline` orchestrator** out of `SessionHandler` — the VAD→STT→LLM→TTS
       wiring is currently coordination logic mixed with connection/session concerns.
       Separating "pipeline" from "session/transport" makes both easier to test in
       isolation and reusable outside a WebSocket context (e.g. batch/offline mode, CLI).
-- [ ] **Dependency injection for engines** — construct engines from `AppConfig` in one
+- [x] **Dependency injection for engines** — construct engines from `AppConfig` in one
       composition root (e.g. a `build_pipeline(config)` factory) rather than each module
       reaching into config directly. Makes swapping implementations and mocking in tests
       much easier.
-- [ ] **Hallucination filter** (`engine/filters.py`, planned but never built) — implement
+- [x] **Hallucination filter** (`engine/filters.py`, planned but never built) — implement
       basic heuristics (repetition detection, confidence thresholding, known Whisper
       artifact phrases on silence) before STT output reaches the LLM.
-- [ ] **Structured error taxonomy** — define an `ErrorCode` enum and have every failure
+- [x] **Structured error taxonomy** — define an `ErrorCode` enum and have every failure
       path (LLM timeout, STT failure, TTS failure) emit a typed `{"type": "error", "code":
       ..., "message": ..., "retryable": bool}` instead of ad hoc strings.
-- [ ] **Backpressure signaling** — when the semaphore drops chunks, send the client an
+- [x] **Backpressure signaling** — when the semaphore drops chunks, send the client an
       explicit `{"type": "overloaded"}` event instead of only logging server-side.
-- [ ] **Graceful shutdown** — `lifespan` should await draining/cancelling all active
+- [x] **Graceful shutdown** — `lifespan` should await draining/cancelling all active
       `SessionHandler` tasks and notify connected clients before the process exits.
-- [ ] **Reconnection support** — allow a client to resume a session (short grace window
+- [x] **Reconnection support** — allow a client to resume a session (short grace window
       keyed by `session_id`) instead of losing all state on any WS drop.
 
 ## 3. Code Quality & Consistency
 
-- [ ] **Replace all `print()` with `logging`** (`session.py`) — configure one logger per
+- [x] **Replace all `print()` with `logging`** (`session.py`) — configure one logger per
       module (`logger = logging.getLogger(__name__)`), consistent format, level via env var.
 - [x] **Remove duplicate `EchoCancellerConfig`** — keep the one in `config.py`, import it
       in `echo_canceller.py`.
-- [ ] **Full type hints everywhere**, no bare `object` (`tts.py`) — run `mypy --strict` in
+- [x] **Full type hints everywhere**, no bare `object` (`tts.py`) — run `mypy --strict` in
       CI and fix incrementally; add `py.typed` marker file once clean.
-- [ ] **Adopt `ruff`** for linting + formatting (replaces flake8/isort/black in one tool) —
+- [x] **Adopt `ruff`** for linting + formatting (replaces flake8/isort/black in one tool) —
       fast, single config in `pyproject.toml`.
-- [ ] **Set up `pre-commit`** with hooks for ruff, mypy, trailing whitespace, and
+- [x] **Set up `pre-commit`** with hooks for ruff, mypy, trailing whitespace, and
       conventional-commit message linting (`commitizen` or `pre-commit-hooks`).
-- [ ] **Docstrings on all public classes/functions** (Google or NumPy style — pick one and
+- [x] **Docstrings on all public classes/functions** (Google or NumPy style — pick one and
       note it in `CONTRIBUTING.md`) so `pdoc`/`mkdocstrings` can generate API docs later.
-- [ ] **Remove dead/inconsistent None-checks** (`session.py:96-106`) — either make the
+- [x] **Remove dead/inconsistent None-checks** (`session.py:96-106`) — either make the
       attribute genuinely optional and check consistently, or remove the check.
 
 ## 4. Testing & CI
