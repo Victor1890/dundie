@@ -4,7 +4,7 @@ Simulates the complete voice assistant loop:
   Input Audio -> STT -> LLM -> TTS -> Output Audio (WAV)
 
 Usage:
-  python test/test_full_pipeline.py
+  python tests/test_full_pipeline.py
 
 Prerequisites:
   - Input WAV in recordings/voice_avatar_session_id.wav
