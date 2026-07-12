@@ -37,7 +37,7 @@ before running anything path-relative.
 
 ```
 backend/src/
-├── main.py                  FastAPI app, WS endpoint (/ws/transcriptions), lifespan
+├── main.py                  FastAPI app, lifespan, mounts routers + /health
 ├── api/
 │   └── routes.py            public_router + private_router aggregator (psm-style)
 ├── domains/
@@ -51,7 +51,9 @@ backend/src/
 │   │   ├── service.py       get_user_service FastAPI dep (yields UserRepository)
 │   │   └── repository.py    UserRepository: get_by_uuid, get_by_email, create (async)
 │   └── session/
-│       ├── router.py        (reserved for future REST session endpoints)
+│       ├── router.py        private_route: POST /sessions (REST) + WS /ws/transcriptions
+│       ├── service.py       SessionService + get_session_manager() lazy singleton
+│       ├── schema.py        SessionResponse(session_id, status)
 │       ├── handler.py       SessionHandler — per-WS transport, lazy-builds Pipeline
 │       ├── manager.py       SessionManager — lifecycle + grace pool + one-session-per-user lock
 │       └── repository.py    create_db_session, save_message, close_db_session (async)
@@ -84,14 +86,22 @@ backend/src/
 ```
 FastAPI app (main.py)
   ├─ public_router + private_router (api/routes.py)
-  │    └─ auth: register, login (public) + /me, /logout (private, cookie-auth)
-  ├─ SessionManager (domains/session/manager.py)
-  │    └─ SessionHandler (domains/session/handler.py) — one per WS connection
-  │         └─ Pipeline (pipeline.py) — lazy-built once both callbacks are set
-  │              ├─ VADEngine, HallucinationFilter, STTEngine, LLMEngine, TTSEngine
-  │              ├─ EchoCanceller, ConversationManager
-  └─ WS: /ws/transcriptions — cookie auth + one-session-per-user lock
+  │    ├─ auth: register, login (public) + /me, /logout (private, cookie-auth)
+  │    └─ session: POST /sessions (private, cookie-auth) — creates session for logged user
+  ├─ session router (domains/session/router.py) — mounted directly in main.py
+  │    └─ WS /ws/transcriptions — cookie auth, joins session created via POST /sessions
+  ├─ SessionManager (domains/session/manager.py) — lazy singleton via get_session_manager()
+  │    └─ SessionHandler (domains/session/handler.py) — one per session, lazy-builds Pipeline
+  └─ Pipeline (pipeline.py) — VAD→STT→LLM→TTS, built when WS sets callbacks
 ```
+
+**Two-step session flow:**
+1. `POST /api/v1/sessions` (cookie-authed) → `SessionService.create_session(user_uuid)` →
+   generates UUID, creates DB `Session` row, registers `SessionHandler` in `SessionManager`
+   (no Pipeline yet — no callbacks set) → returns `SessionResponse(session_id, status)`.
+2. `/ws/transcriptions` (cookie-authed WS) → `get_active_by_user(user_uuid)` → if no session:
+   **4404** "POST /api/v1/sessions first" → if found: set callbacks (Pipeline builds now) →
+   send `SessionReady` → audio loop. One-session-per-user lock enforced at `POST /sessions`.
 
 - **`SessionHandler` owns no engines.** It lazily builds a `Pipeline` (via
   `build_pipeline`) once `set_handle_tts()` and `set_handle_audio()` are both called. All
@@ -118,8 +128,9 @@ FastAPI app (main.py)
   - `SessionConflictError` — raised if a `session_id` collides with a still-active
     connection, so reconnect/create can never silently orphan a running session's engines.
   - `get_active_by_user(user_uuid)` — reverse index returning the active session_id for a
-    user, used by the WS handler to enforce one-session-per-user lock.
-  If you touch session creation logic, preserve these checks.
+    user, used by the WS handler to find the session created via `POST /sessions`.
+  - Lazy singleton via `get_session_manager()` in `domains/session/service.py` — NOT
+    initialized in lifespan. Created on first `POST /sessions` or WS connect.
 
 ## Lazy imports — intentional, not accidental
 
@@ -138,16 +149,19 @@ you'll likely reintroduce the circular import or an import-time CUDA load.
 All 8 message models in `models.py` are actively used via `.model_dump()` — not dead
 code. `ErrorMessage` carries a typed `ErrorCode` (`llm_timeout`, `llm_error`, `stt_error`,
 `tts_error`, `internal_error`) plus `retryable: bool`. `Overloaded` is sent on backpressure
-(`main.py`), not just logged. `SessionReady` is sent after WS auth + session creation to
-inform the client of the server-generated session UUID. If you add a new message type, add
-a model for it in the same change — don't add a raw dict.
+(`domains/session/router.py`), not just logged. `SessionReady` is sent after WS joins an
+existing session to inform the client of the session UUID. If you add a new message type,
+add a model for it in the same change — don't add a raw dict.
 
-**WS handshake flow** (`/ws/transcriptions`, no path param):
-1. Client connects → server reads `auth_token` cookie → verify JWT → get `user_uuid`.
-2. `SessionManager.get_active_by_user(user_uuid)` → if active session exists → close 4409.
-3. Server generates `session_uuid` (UUID4), creates DB `Session` row.
-4. Server sends `{"type":"session_ready","session_id":"<uuid>"}`.
-5. Audio loop begins, keyed internally by session_uuid.
+**Session flow (two-step):**
+1. **`POST /api/v1/sessions`** (private, cookie-authed) → creates session, returns `session_id`.
+2. **`/ws/transcriptions`** (WS, cookie-authed) → looks up session by `user_uuid` via
+   `get_active_by_user()` → if found: sets callbacks, sends `SessionReady`, starts audio loop.
+   If not found: close 4404.
+
+**One-session-per-user lock:** enforced at `POST /sessions` → 409 if user already has active session.
+WS endpoint only checks: session exists (4404 if not). Lazy singleton `SessionManager` is
+NOT initialized in lifespan — created on first `POST /sessions` or WS connect.
 
 ## Conventions & style
 
@@ -180,7 +194,7 @@ third broken-test carryover in this project's history.
   once — don't add a third instance.
 - **Unit tests use mocked engines**, no GPU/live server needed:
   `test_pipeline_unit.py`, `test_errors.py`, `test_filters.py`, `test_reconnection.py`,
-  `test_auth_me.py`, `test_ws_auth.py`.
+  `test_auth_me.py`, `test_ws_auth.py`, `test_session_create.py`.
   Keep these fast and hermetic.
 - **Integration tests need a live LLM server at `localhost:1234`** and/or GPU:
   `test_llm.py`, `test_pipeline.py`, `test_full_pipeline.py`, `test_stt.py`, `test_tts.py`,

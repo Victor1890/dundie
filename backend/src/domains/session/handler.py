@@ -104,3 +104,8 @@ class SessionHandler:
 
             return SessionState.IDLE
         return self._pipeline.state
+
+    @property
+    def session_db_id(self) -> int | None:
+        """DB session ID — set at creation, used by WS finally to close DB row."""
+        return self._session_db_id

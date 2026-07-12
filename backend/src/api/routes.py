@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from domains.auth.router import private_route as auth_private_route
 from domains.auth.router import public_route as auth_public_route
 from domains.auth.service import AuthService
+from domains.session.router import private_route as session_private_route
 
 public_router = APIRouter(prefix="/api/v1")
 private_router = APIRouter(
@@ -14,3 +15,4 @@ private_router = APIRouter(
 
 public_router.include_router(auth_public_route)
 private_router.include_router(auth_private_route)
+private_router.include_router(session_private_route)
