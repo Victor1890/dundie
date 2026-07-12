@@ -2,8 +2,8 @@
 
 This file gives Claude (or any AI coding agent) the context needed to work safely and
 effectively in this repository. Read this before making changes. This file reflects the
-actual state of `main` as of commit `0a04ddd` (HEAD) — verify against current code if it's been
-a while, since this project has a history of docs drifting from reality.
+actual state of `feat/improve-arch` as of commit `bcbfedb` (HEAD) — verify against current
+code if it's been a while, since this project has a history of docs drifting from reality.
 
 ## Project overview
 
@@ -37,34 +37,60 @@ before running anything path-relative.
 
 ```
 backend/src/
-├── main.py                  FastAPI app, WS endpoint, lifespan (graceful shutdown implemented)
-├── session.py                SessionHandler — transport-only, ~80 lines, lazy-builds Pipeline
-├── pipeline.py                Pipeline — VAD→STT→LLM→TTS orchestrator, ~316 lines
-├── session_manager.py         SessionManager — lifecycle + reconnection grace pool
-├── config.py                  Frozen dataclass config tree (AppConfig root)
-├── models.py                  7 Pydantic message models — ALL used via model_dump()
-├── errors.py                  ErrorCode enum for structured error taxonomy
+├── main.py                  FastAPI app, WS endpoint (/ws/transcriptions), lifespan
+├── api/
+│   └── routes.py            public_router + private_router aggregator (psm-style)
+├── domains/
+│   ├── auth/
+│   │   ├── router.py        public_route (register/login) + private_route (/me, /logout)
+│   │   ├── service.py       AuthService: create_jwt, verify_token (Cookie), get_user_logged
+│   │   ├── jwt.py           create_jwt / verify_token free functions
+│   │   └── deps.py          verify_ws_cookie (WS-specific, cookie-based)
+│   ├── users/
+│   │   ├── schema.py        RegisterRequest, LoginRequest, TokenResponse, UserResponse
+│   │   ├── service.py       get_user_service FastAPI dep (yields UserRepository)
+│   │   └── repository.py    UserRepository: get_by_uuid, get_by_email, create (async)
+│   └── session/
+│       ├── router.py        (reserved for future REST session endpoints)
+│       ├── handler.py       SessionHandler — per-WS transport, lazy-builds Pipeline
+│       ├── manager.py       SessionManager — lifecycle + grace pool + one-session-per-user lock
+│       └── repository.py    create_db_session, save_message, close_db_session (async)
+├── db/
+│   ├── database.py          Async SQLAlchemy engine + get_db dep
+│   └── models/
+│       ├── __init__.py      re-exports Base, User, Session, Message
+│       ├── base.py          DeclarativeBase + shared id/uuid/created_at/updated_at/deleted_at
+│       ├── user.py          User ORM
+│       ├── session.py       Session ORM
+│       └── message.py       Message ORM
+├── pipeline.py              Pipeline — VAD→STT→LLM→TTS orchestrator, ~316 lines
+├── config.py                Frozen dataclass config tree (AppConfig root)
+├── models.py                8 Pydantic WS message models — ALL used via model_dump()
+├── errors.py                ErrorCode enum for structured error taxonomy
 ├── prompts/teachers/emma.txt  System prompt, loaded at config time
 └── engine/
-    ├── protocols.py           VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + shared types
-    ├── silero_vad.py          Silero neural VAD — the ONLY VAD backend
-    ├── stt.py                 Faster-Whisper STT
-    ├── llm.py                 OpenAI-compatible streaming LLM client
-    ├── tts.py                 faster-qwen3-tts — the ONLY TTS backend, CUDA only
-    ├── echo_canceller.py      RMS-correlation echo detection
-    ├── filters.py             HallucinationFilter — runs on STT output before LLM
-    └── conversation.py        Turn history + conversation state machine
+    ├── protocols.py         VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + shared types
+    ├── silero_vad.py        Silero neural VAD — the ONLY VAD backend
+    ├── stt.py               Faster-Whisper STT
+    ├── llm.py               OpenAI-compatible streaming LLM client
+    ├── tts.py               faster-qwen3-tts — the ONLY TTS backend, CUDA only
+    ├── echo_canceller.py    RMS-correlation echo detection
+    ├── filters.py           HallucinationFilter — runs on STT output before LLM
+    └── conversation.py      Turn history + conversation state machine
 ```
 
 ## Architecture — how the pieces fit
 
 ```
 FastAPI app (main.py)
-  └─ SessionManager (session_manager.py)
-       └─ SessionHandler (session.py) — one per WebSocket connection, transport-only
-            └─ Pipeline (pipeline.py) — lazy-built once both callbacks are set
-                 ├─ VADEngine, HallucinationFilter, STTEngine, LLMEngine, TTSEngine
-                 ├─ EchoCanceller, ConversationManager
+  ├─ public_router + private_router (api/routes.py)
+  │    └─ auth: register, login (public) + /me, /logout (private, cookie-auth)
+  ├─ SessionManager (domains/session/manager.py)
+  │    └─ SessionHandler (domains/session/handler.py) — one per WS connection
+  │         └─ Pipeline (pipeline.py) — lazy-built once both callbacks are set
+  │              ├─ VADEngine, HallucinationFilter, STTEngine, LLMEngine, TTSEngine
+  │              ├─ EchoCanceller, ConversationManager
+  └─ WS: /ws/transcriptions — cookie auth + one-session-per-user lock
 ```
 
 - **`SessionHandler` owns no engines.** It lazily builds a `Pipeline` (via
@@ -91,13 +117,15 @@ FastAPI app (main.py)
     default 30s in `AppConfig`).
   - `SessionConflictError` — raised if a `session_id` collides with a still-active
     connection, so reconnect/create can never silently orphan a running session's engines.
-    If you touch session creation logic, preserve this check.
+  - `get_active_by_user(user_uuid)` — reverse index returning the active session_id for a
+    user, used by the WS handler to enforce one-session-per-user lock.
+  If you touch session creation logic, preserve these checks.
 
 ## Lazy imports — intentional, not accidental
 
 Three lazy imports exist specifically to avoid circular imports / early CUDA loading:
-- `session_manager.py` lazy-imports `SessionHandler` inside `create()`.
-- `session.py` lazy-imports `build_pipeline`/`SessionState`/callbacks inside
+- `domains/session/manager.py` lazy-imports `SessionHandler` inside `create()`.
+- `domains/session/handler.py` lazy-imports `build_pipeline`/`SessionState`/callbacks inside
   `_try_build_pipeline()`.
 - `pipeline.py` lazy-imports `SileroVADEngine` inside `__init__()` — avoids loading CUDA
   at module import time.
@@ -107,16 +135,19 @@ you'll likely reintroduce the circular import or an import-time CUDA load.
 
 ## WebSocket protocol
 
-All 7 message models in `models.py` are actively used via `.model_dump()` — not dead
+All 8 message models in `models.py` are actively used via `.model_dump()` — not dead
 code. `ErrorMessage` carries a typed `ErrorCode` (`llm_timeout`, `llm_error`, `stt_error`,
 `tts_error`, `internal_error`) plus `retryable: bool`. `Overloaded` is sent on backpressure
-(`main.py`), not just logged. If you add a new message type, add a model for it in the
-same change — don't add a raw dict.
+(`main.py`), not just logged. `SessionReady` is sent after WS auth + session creation to
+inform the client of the server-generated session UUID. If you add a new message type, add
+a model for it in the same change — don't add a raw dict.
 
-**Pending, not yet true on `main`:** the `stage2-architecture` branch has an unmerged
-commit (`7bb37e8`) migrating these 7 models from Pydantic to stdlib dataclasses. On
-`main`, they are still Pydantic — don't assume the dataclass migration is live unless
-you've confirmed you're on that branch and it's actually merged.
+**WS handshake flow** (`/ws/transcriptions`, no path param):
+1. Client connects → server reads `auth_token` cookie → verify JWT → get `user_uuid`.
+2. `SessionManager.get_active_by_user(user_uuid)` → if active session exists → close 4409.
+3. Server generates `session_uuid` (UUID4), creates DB `Session` row.
+4. Server sends `{"type":"session_ready","session_id":"<uuid>"}`.
+5. Audio loop begins, keyed internally by session_uuid.
 
 ## Conventions & style
 
@@ -148,7 +179,8 @@ third broken-test carryover in this project's history.
   signature change complete.** This project has broken tests via refactors more than
   once — don't add a third instance.
 - **Unit tests use mocked engines**, no GPU/live server needed:
-  `test_pipeline_unit.py`, `test_errors.py`, `test_filters.py`, `test_reconnection.py`.
+  `test_pipeline_unit.py`, `test_errors.py`, `test_filters.py`, `test_reconnection.py`,
+  `test_auth_me.py`, `test_ws_auth.py`.
   Keep these fast and hermetic.
 - **Integration tests need a live LLM server at `localhost:1234`** and/or GPU:
   `test_llm.py`, `test_pipeline.py`, `test_full_pipeline.py`, `test_stt.py`, `test_tts.py`,
@@ -174,16 +206,23 @@ third broken-test carryover in this project's history.
 - **Reconnection + session hijacking:** `SessionManager`'s reconnection grace pool resumes
   a session by `session_id` alone. There is currently no auth tying reconnection to the
   original client — this is a known, flagged, unresolved risk. Revisit once auth exists.
+- **Single-cookie one-session-per-user lock:** `auth_token` JWT carries only `user_uuid`
+  (`sub`). The WS handler looks up active sessions by `user_uuid` via
+  `SessionManager.get_active_by_user()`. Second WS connect for same user → 4409. This
+  design breaks when multi-session-per-user is needed — the server can't distinguish
+  WHICH session to resume. Add second `session_token` cookie or `sid` JWT claim before
+  lifting the one-session lock.
 
 ## Security posture — verify directly, do not assume
 
-Nothing in the current architecture (Pipeline extraction, SessionManager, error handling,
-reconnection) implies auth, CORS lockdown, rate limiting, or frame-size validation have
-been implemented — none of these appear anywhere in the most recent diagnostic of `main`.
 Treat these as still outstanding unless you've personally confirmed otherwise by reading
 `main.py`:
-- No confirmed authentication on the WebSocket endpoint.
-- CORS is wide open: `main.py:66-72` sets `allow_origins=["*"]` with `allow_credentials=True`
+- ✅ **WebSocket authentication:** cookie-based (`auth_token`), verifies JWT on connect.
+  One-session-per-user lock rejects duplicates with 4409.
+- ✅ **REST authentication:** `private_router` protected by `Depends(AuthService.verify_token)`
+  reads `auth_token` cookie. `/auth/me` returns `UserResponse`, `/auth/logout` clears cookie.
+- ✅ **register/login** set `auth_token` cookie via `response.set_cookie()`.
+- CORS is wide open: `main.py` sets `allow_origins=["*"]` with `allow_credentials=True`
   — an invalid/spec-rejected combination. Lock down origins before production.
 - No confirmed rate limiting on new connections.
 - No confirmed max-frame-size check on incoming binary audio.
