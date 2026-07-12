@@ -10,18 +10,18 @@ import asyncio
 import logging
 import time
 from enum import Enum, auto
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import torch
 
-from config import AppConfig, SileroVADConfig
-from engine.conversation import ConversationManager, ConversationState
-from engine.echo_canceller import EchoCanceller
-from engine.filters import HallucinationFilter
-from engine.llm import LLMEngine
-from engine.protocols import SpeechState
-from engine.stt import SpeechToText
-from engine.tts import TextToSpeech
+from config import AppConfig
+from engine.conversation import ConversationManager as _ConversationManager
+from engine.conversation import ConversationState
+from engine.protocols import LLMEngine, SpeechState, STTEngine, TTSEngine, VADEngine
+
+if TYPE_CHECKING:
+    from engine.echo_canceller import EchoCanceller
+    from engine.filters import HallucinationFilter
 from errors import ErrorCode
 from models import (
     ChunkResponse,
@@ -65,22 +65,28 @@ class Pipeline:
 
     def __init__(
         self,
-        config: AppConfig,
+        *,
+        vad: VADEngine,
+        stt: STTEngine,
+        llm: LLMEngine,
+        tts: TTSEngine,
+        echo: EchoCanceller,
+        filter: HallucinationFilter,
+        conversation: _ConversationManager,
         on_message: ResponseCallback,
         on_audio: AudioCallback,
+        config: AppConfig,
     ) -> None:
         self._config = config
 
-        # Engines
-        from engine.silero_vad import VADEngine as SileroVADEngine
-
-        self._vad = SileroVADEngine(SileroVADConfig())
-        self._stt = SpeechToText(config.stt)
-        self._llm = LLMEngine(config.llm)
-        self._tts = TextToSpeech(config.tts)
-        self._conversation = ConversationManager()
-        self._echo = EchoCanceller(config.echo)
-        self._filter = HallucinationFilter(config.filter)
+        # Engines (all injected — no construction here)
+        self._vad = vad
+        self._stt = stt
+        self._llm = llm
+        self._tts = tts
+        self._conversation = conversation
+        self._echo = echo
+        self._filter = filter
 
         # Callbacks
         self._on_message = on_message
@@ -300,5 +306,28 @@ def build_pipeline(
     on_message: ResponseCallback,
     on_audio: AudioCallback,
 ) -> Pipeline:
-    """Create a Pipeline wired to the given callbacks."""
-    return Pipeline(config, on_message, on_audio)
+    """Create a Pipeline wired to the given callbacks.
+
+    Engine construction lives here (the composition root) — not in Pipeline.__init__.
+    All concrete imports are lazy to avoid CUDA / heavy-dep loading at module import.
+    """
+    from engine.conversation import ConversationManager
+    from engine.echo_canceller import EchoCanceller
+    from engine.filters import HallucinationFilter
+    from engine.llm import LLMEngine
+    from engine.silero_vad import VADEngine as SileroVADEngine
+    from engine.stt import SpeechToText
+    from engine.tts import TextToSpeech
+
+    return Pipeline(
+        vad=SileroVADEngine(config.vad),
+        stt=SpeechToText(config.stt),
+        llm=LLMEngine(config.llm),
+        tts=TextToSpeech(config.tts),
+        echo=EchoCanceller(config.echo),
+        filter=HallucinationFilter(config.filter),
+        conversation=ConversationManager(),
+        on_message=on_message,
+        on_audio=on_audio,
+        config=config,
+    )

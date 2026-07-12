@@ -27,26 +27,6 @@ def get_config() -> LLMConfig:
     )
 
 
-async def test_generate():
-    """Test non-streaming generation."""
-    config = get_config()
-    engine = LLMEngine(config)
-
-    messages = [
-        ConversationTurn(role="user", content="You are Teacher English, tell me a short story."),
-    ]
-
-    print("--- generate() ---")
-    result = await engine.generate(messages, system_prompt="Be concise.")
-    print(f'  Text:     "{result.text}"')
-    print(f"  Latency:  {result.latency_ms:.0f}ms")
-    print(f"  Tokens:   {result.tokens_generated}")
-    print(f"  Model:    {result.model}")
-    print()
-
-    await engine.close()
-
-
 async def test_generate_stream():
     """Test streaming generation."""
     config = get_config()
@@ -59,7 +39,6 @@ async def test_generate_stream():
     print("--- generate_stream() ---")
     full_text = []
     async for chunk in engine.generate_stream(messages, system_prompt="Be concise."):
-        # print(f'  chunk: "{chunk}"')
         full_text.append(chunk)
 
     print(f'  Full:  "{"".join(full_text)}"')
@@ -69,7 +48,6 @@ async def test_generate_stream():
 
 
 async def main():
-    await test_generate()
     await test_generate_stream()
 
 
