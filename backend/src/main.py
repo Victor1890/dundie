@@ -6,10 +6,9 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-import jwt
 import numpy as np
 import torch
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import get_config, get_device, validate_config
@@ -18,7 +17,7 @@ from domains.auth.jwt import verify_token
 from domains.session.manager import SessionConflictError, SessionManager
 from domains.session.repository import close_db_session, create_db_session, save_message
 from errors import ErrorCode
-from models import ErrorMessage, Overloaded
+from models import ErrorMessage, Overloaded, SessionReady
 
 logger = logging.getLogger(__name__)
 
@@ -90,21 +89,38 @@ app.include_router(public_router)
 app.include_router(private_router)
 
 
-@app.websocket("/ws/transcriptions/{session_id}")
-async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token: str = Query(...)):
+@app.websocket("/ws/transcriptions")
+async def ws_endpoint_transcription(websocket: WebSocket):
     await websocket.accept()
 
-    # Verify JWT token from query param
+    # 1. Cookie auth — read auth_token cookie
+    token = websocket.cookies.get("auth_token")
+    if not token:
+        await websocket.close(code=4401, reason="missing auth_token cookie")
+        return
+
     try:
         user_uuid = verify_token(token, _config.jwt_secret)
-    except jwt.InvalidTokenError:
+    except Exception:
         await websocket.close(code=4401, reason="invalid or expired token")
         return
 
-    logger.info(f"[{session_id}] Client connected (user={user_uuid[:8]}...)")
+    # 2. One-session-per-user lock — reject if user already has active session
+    active_session_id = _session_manager.get_active_by_user(user_uuid)
+    if active_session_id is not None:
+        logger.warning(f"[WS] Rejected: user {user_uuid[:8]}... already has active session")
+        await websocket.close(code=4409, reason="user already has active session")
+        return
 
-    # Create DB session row (fire-and-forget)
-    session_db_id = await create_db_session(session_id, user_uuid)
+    # 3. Server generates session UUID
+    import uuid as _uuid
+
+    session_uuid = str(_uuid.uuid4())
+
+    logger.info(f"[{session_uuid}] Client connected (user={user_uuid[:8]}...)")
+
+    # 4. Create DB session row (fire-and-forget)
+    session_db_id = await create_db_session(session_uuid, user_uuid)
 
     async def close_ws():
         try:
@@ -114,16 +130,19 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token
 
     try:
         session_handler = _session_manager.create(
-            session_id,
+            session_uuid,
             user_uuid=user_uuid,
             session_db_id=session_db_id,
             save_message=save_message,
             close_callback=close_ws,
         )
     except SessionConflictError:
-        logger.warning(f"[{session_id}] Rejected: session already active")
+        logger.warning(f"[{session_uuid}] Rejected: session already active")
         await websocket.close(code=4409, reason="Session already active")
         return
+
+    # 5. Send SessionReady to client
+    await websocket.send_json(SessionReady(session_id=session_uuid).model_dump())
 
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
@@ -138,7 +157,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token
     session_handler.set_handle_audio(send_audio)
 
     try:
-        logger.info(f"[{session_id}] Session initialized")
+        logger.info(f"[{session_uuid}] Session initialized")
 
         while True:
             data = await websocket.receive_bytes()
@@ -148,7 +167,9 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token
             if semaphore.locked():
                 dropped_chunks += 1
                 if dropped_chunks % 10 == 1:
-                    logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
+                    logger.warning(
+                        f"[{session_uuid}] Dropping audio chunks ({dropped_chunks} total)"
+                    )
                 try:
                     await websocket.send_json(Overloaded().model_dump())
                 except Exception:
@@ -162,10 +183,10 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token
             asyncio.create_task(limited_handle())
 
     except WebSocketDisconnect:
-        logger.info(f"[{session_id}] Client disconnected")
+        logger.info(f"[{session_uuid}] Client disconnected")
 
     except Exception as e:
-        logger.error(f"[{session_id}] Error: {e}")
+        logger.error(f"[{session_uuid}] Error: {e}")
         try:
             await websocket.send_json(
                 ErrorMessage(
@@ -178,7 +199,7 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token
             pass
 
     finally:
-        _session_manager.remove(session_id)
+        _session_manager.remove(session_uuid)
         await session_handler.shutdown()
         if session_db_id is not None:
             asyncio.create_task(close_db_session(session_db_id))

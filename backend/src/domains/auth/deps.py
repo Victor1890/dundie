@@ -5,23 +5,23 @@ from __future__ import annotations
 import logging
 
 import jwt
-from fastapi import Query, WebSocket
+from fastapi import WebSocket
 
 from config import get_config
 
 logger = logging.getLogger(__name__)
 
 
-async def verify_ws_token(
-    websocket: WebSocket,
-    token: str = Query(...),
-) -> str:
-    """Verify the WS query param token and return user_uuid.
+async def verify_ws_cookie(websocket: WebSocket) -> str:
+    """Verify auth via auth_token cookie and return user_uuid.
 
     Raises WebSocket 4401 on failure.
-    Will be replaced by cookie-based auth in commit 4.
     """
     config = get_config()
+    token = websocket.cookies.get("auth_token")
+    if not token:
+        await websocket.close(code=4401, reason="missing auth_token cookie")
+        raise ValueError("missing auth_token cookie")
     try:
         payload = jwt.decode(token, config.jwt_secret, algorithms=["HS256"])
         user_uuid = payload.get("sub")

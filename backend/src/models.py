@@ -61,6 +61,13 @@ class Overloaded(BaseModel):
     type: Literal["overloaded"] = "overloaded"
 
 
+class SessionReady(BaseModel):
+    """Sent after WS auth + session creation to inform client of session ID."""
+
+    type: Literal["session_ready"] = "session_ready"
+    session_id: str
+
+
 ServerMessage = Annotated[
     Union[
         PartialTranscription,
@@ -70,6 +77,7 @@ ServerMessage = Annotated[
         Interrupted,
         ErrorMessage,
         Overloaded,
+        SessionReady,
     ],
     Field(discriminator="type"),
 ]
