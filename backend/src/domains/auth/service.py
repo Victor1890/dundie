@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 
 import jwt
-from fastapi import Cookie, Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Security, status
 from pydantic import BaseModel
 
+from common.security import auth_cookie_scheme
 from config import AppConfig, get_config
 from db.models import User
 from domains.users.repository import UserRepository
@@ -33,8 +34,8 @@ class AuthService:
 
     @staticmethod
     def verify_token(
+        auth_token: str | None = Security(auth_cookie_scheme),
         config: AppConfig = Depends(get_config),
-        auth_token: str | None = Cookie(default=None, include_in_schema=False),
     ) -> dict:
         if not auth_token:
             raise HTTPException(

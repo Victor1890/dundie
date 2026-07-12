@@ -37,9 +37,19 @@ before running anything path-relative.
 
 ```
 backend/src/
-├── main.py                  FastAPI app, lifespan, mounts routers + /health
+├── main.py                  FastAPI app, lifespan, mounts routers + /health, /api/version
 ├── api/
 │   └── routes.py            public_router + private_router aggregator (psm-style)
+├── common/
+│   ├── openapi.py           custom_openapi — strips default Pydantic 422 schema noise
+│   ├── security.py          APIKeyCookie scheme for Swagger lock icon + dependency injection
+│   ├── schemas/
+│   │   └── base.py          ErrorDetail, ErrorResponse, create_error_response (psm shape)
+│   ├── swagger/
+│   │   └── responses.py     Standard error response dicts for endpoint `responses=`
+│   └── exceptions/
+│       ├── __init__.py      register_exception_handlers(app) — wires global handlers
+│       └── handlers.py      http/validation/generic exception handlers
 ├── domains/
 │   ├── auth/
 │   │   ├── router.py        public_route (register/login) + private_route (/me, /logout)
@@ -172,6 +182,12 @@ NOT initialized in lifespan — created on first `POST /sessions` or WS connect.
   backend for any engine → implement the Protocol, don't special-case in `pipeline.py`.
 - Every WebSocket message goes through its Pydantic model, never a raw dict.
 - Every failure path uses `ErrorMessage`/`ErrorCode`, never an ad hoc error dict.
+- Every REST endpoint has `responses=` (error examples), `summary=`, `description=`.
+  Use `COMMON_ERROR_RESPONSES` / `COMMON_GET_ERROR_RESPONSES` from `common/swagger/responses.py`
+  as the base, override per-status for endpoint-specific messages.
+- Error responses follow psm shape: `{"error": {"code", "message", "details"}}` via
+  `common/schemas/base.py`. HTTPException/RequestValidationError/generic Exception all
+  flow through global handlers in `common/exceptions/handlers.py`.
 - Structural refactors and unrelated cleanup are separate commits (the actual git history
   here is a good model of this — see `c0ef296`, a standalone dead-code-deletion commit
   separate from the `Pipeline` extraction in `89a3238`).

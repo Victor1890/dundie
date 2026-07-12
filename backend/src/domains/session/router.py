@@ -9,6 +9,8 @@ import numpy as np
 import torch
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from common.schemas.base import ErrorResponse
+from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
 from db.models import User
 from domains.auth.jwt import verify_token
@@ -28,7 +30,34 @@ private_route = APIRouter(prefix="/sessions", tags=["session"])
 router = APIRouter()
 
 
-@private_route.post("", response_model=SessionResponse)
+@private_route.post(
+    "",
+    response_model=SessionResponse,
+    summary="Create a new session",
+    description=(
+        "Create a session for the authenticated user. "
+        "Returns session_id to use when connecting to /ws/transcriptions. "
+        "One session per user — 409 if user already has an active session."
+    ),
+    responses={
+        **COMMON_GET_ERROR_RESPONSES,
+        409: {
+            "model": ErrorResponse,
+            "description": "User already has an active session",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": {
+                            "code": "CONFLICT",
+                            "message": "Request conflict.",
+                            "details": "user already has an active session",
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
 async def create_session(user: User = Depends(AuthService.get_user_logged)) -> SessionResponse:
     """Create a new session for the authenticated user.
 

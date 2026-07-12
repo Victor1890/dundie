@@ -10,6 +10,11 @@ import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.schemas.base import ErrorResponse
+from common.swagger.responses import (
+    COMMON_ERROR_RESPONSES,
+    COMMON_GET_ERROR_RESPONSES,
+)
 from config import AppConfig, get_config
 from db.database import get_db
 from db.models import User
@@ -29,7 +34,30 @@ def _get_config() -> AppConfig:
     return get_config()
 
 
-@public_route.post("/register", response_model=TokenResponse)
+@public_route.post(
+    "/register",
+    response_model=TokenResponse,
+    summary="Register a new user",
+    description="Create a new user account and return a JWT in a cookie.",
+    responses={
+        **COMMON_ERROR_RESPONSES,
+        409: {
+            "model": ErrorResponse,
+            "description": "Email already registered",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": {
+                            "code": "CONFLICT",
+                            "message": "Request conflict.",
+                            "details": "email already registered",
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
 async def register(
     req: RegisterRequest,
     response: Response,
@@ -64,7 +92,30 @@ async def register(
     return TokenResponse(jwt=token, user_uuid=user.uuid)
 
 
-@public_route.post("/login", response_model=TokenResponse)
+@public_route.post(
+    "/login",
+    response_model=TokenResponse,
+    summary="Authenticate and get JWT",
+    description="Login with email and password. Sets auth_token cookie.",
+    responses={
+        **COMMON_ERROR_RESPONSES,
+        401: {
+            "model": ErrorResponse,
+            "description": "Invalid credentials",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": {
+                            "code": "UNAUTHENTICATED",
+                            "message": "User is not authenticated.",
+                            "details": "invalid email or password",
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
 async def login(
     req: LoginRequest,
     response: Response,
@@ -89,7 +140,13 @@ async def login(
     return TokenResponse(jwt=token, user_uuid=user.uuid)
 
 
-@private_route.get("/me", response_model=UserResponse)
+@private_route.get(
+    "/me",
+    response_model=UserResponse,
+    summary="Get current user",
+    description="Returns the authenticated user's profile.",
+    responses={**COMMON_GET_ERROR_RESPONSES},
+)
 async def me(user: User = Depends(AuthService.get_user_logged)) -> UserResponse:
     return UserResponse(
         uuid=user.uuid,
@@ -99,7 +156,12 @@ async def me(user: User = Depends(AuthService.get_user_logged)) -> UserResponse:
     )
 
 
-@private_route.post("/logout")
+@private_route.post(
+    "/logout",
+    summary="Logout and clear cookie",
+    description="Delete the auth_token cookie.",
+    responses={**COMMON_GET_ERROR_RESPONSES},
+)
 async def logout(response: Response):
     response.delete_cookie("auth_token")
     return {"detail": "logged out"}
