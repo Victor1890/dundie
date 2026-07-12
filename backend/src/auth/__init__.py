@@ -1,0 +1,1 @@
+"""Authentication package — JWT + bcrypt."""

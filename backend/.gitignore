@@ -8,7 +8,7 @@ build/
 develop-eggs/
 dist/
 downloads/
-models/
+./models/
 eggs/
 .eggs/
 lib/
@@ -38,6 +38,7 @@ ENV/
 # Project specific
 .python-version
 *.wav
+*.db
 output_*/
 basic_audio.wav
 full_conversation.wav

@@ -116,6 +116,8 @@ class AppConfig:
     host: str = "0.0.0.0"
     port: int = 4000
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
+    db_path: str = "dundie.db"
+    jwt_secret: str = ""
     reconnect_grace_period_s: float = 30.0
 
 
@@ -134,6 +136,9 @@ def get_device() -> str:
 def validate_config(config: AppConfig) -> list[str]:
     """Validate config and return warnings."""
     warnings: list[str] = []
+
+    if not config.jwt_secret:
+        warnings.append("JWT_SECRET not set — auth will fail at runtime")
 
     if not config.llm.api_key:
         warnings.append("LLM_API_KEY not set — LLM calls will fail at runtime")
@@ -170,6 +175,8 @@ def get_config() -> AppConfig:
         host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "4000")),
         cors_origins=_parse_origins(os.environ.get("CORS_ORIGINS", "*")),
+        db_path=os.environ.get("DB_PATH", "dundie.db"),
+        jwt_secret=os.environ.get("JWT_SECRET", ""),
         llm=LLMConfig(
             api_key=os.environ.get("LLM_API_KEY", ""),
             base_url=os.environ.get("LLM_BASE_URL", "http://localhost:1234"),

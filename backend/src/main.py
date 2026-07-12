@@ -6,12 +6,16 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
+import jwt
 import numpy as np
 import torch
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from auth.jwt import verify_token
 from config import get_config, get_device, validate_config
+from db.database import create_engine, init_db
+from db.turns import close_db_session, create_db_session, save_message
 from errors import ErrorCode
 from models import ErrorMessage, Overloaded
 from session_manager import SessionConflictError, SessionManager
@@ -20,12 +24,13 @@ logger = logging.getLogger(__name__)
 
 _config = get_config()
 _session_manager: SessionManager | None = None
+_engine = None
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Application lifespan handler."""
-    global _session_manager
+    global _session_manager, _engine
 
     warnings = validate_config(_config)
     for w in warnings:
@@ -34,6 +39,9 @@ async def lifespan(_app: FastAPI):
     device = get_device() if _config.stt.device == "auto" else _config.stt.device
     logger.info(f"Starting voice assistant on device: {device}")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
+
+    _engine = create_engine(_config.db_path)
+    await init_db(_engine)
 
     _session_manager = SessionManager(_config)
 
@@ -56,6 +64,9 @@ async def lifespan(_app: FastAPI):
                 except Exception:
                     pass
     _session_manager = None
+    if _engine:
+        await _engine.dispose()
+        _engine = None
 
 
 app = FastAPI(
@@ -73,10 +84,28 @@ app.add_middleware(
 )
 
 
+from auth.router import router as auth_router  # noqa: E402
+
+app.include_router(auth_router)
+
+
 @app.websocket("/ws/transcriptions/{session_id}")
-async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
+async def ws_endpoint_transcription(
+    websocket: WebSocket, session_id: str, token: str = Query(...)
+):
     await websocket.accept()
-    logger.info(f"[{session_id}] Client connected")
+
+    # Verify JWT token from query param
+    try:
+        user_uuid = verify_token(token, _config.jwt_secret)
+    except jwt.InvalidTokenError:
+        await websocket.close(code=4401, reason="invalid or expired token")
+        return
+
+    logger.info(f"[{session_id}] Client connected (user={user_uuid[:8]}...)")
+
+    # Create DB session row (fire-and-forget)
+    session_db_id = await create_db_session(session_id, user_uuid)
 
     async def close_ws():
         try:
@@ -85,7 +114,13 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
             pass
 
     try:
-        session_handler = _session_manager.create(session_id, close_callback=close_ws)
+        session_handler = _session_manager.create(
+            session_id,
+            user_uuid=user_uuid,
+            session_db_id=session_db_id,
+            save_message=save_message,
+            close_callback=close_ws,
+        )
     except SessionConflictError:
         logger.warning(f"[{session_id}] Rejected: session already active")
         await websocket.close(code=4409, reason="Session already active")
@@ -146,6 +181,8 @@ async def ws_endpoint_transcription(websocket: WebSocket, session_id: str):
     finally:
         _session_manager.remove(session_id)
         await session_handler.shutdown()
+        if session_db_id is not None:
+            asyncio.create_task(close_db_session(session_db_id))
         try:
             await websocket.close()
         except Exception:

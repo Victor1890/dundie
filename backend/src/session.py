@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Awaitable, Callable
 
 import torch
 
@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+SaveMessageFn = Callable[..., Awaitable[None]]
+
 
 class SessionHandler:
     """Per-connection transport layer.
@@ -21,9 +23,18 @@ class SessionHandler:
     Callbacks are set by main.py after construction.
     """
 
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        user_uuid: str | None = None,
+        session_db_id: int | None = None,
+        save_message: SaveMessageFn | None = None,
+    ) -> None:
         self._config = config
-        self._pipeline: Pipeline | None = None  # noqa: F821 — defined at runtime
+        self._user_uuid = user_uuid
+        self._session_db_id = session_db_id
+        self._save_message = save_message
+        self._pipeline = None  # type: ignore[assignment]
         self._handle_tts: ResponseCallback | None = None
         self._handle_audio: AudioCallback | None = None
 
@@ -43,7 +54,25 @@ class SessionHandler:
             return
         from pipeline import build_pipeline
 
-        self._pipeline = build_pipeline(self._config, self._handle_tts, self._handle_audio)
+        on_turn_end = None
+        if self._session_db_id is not None and self._save_message is not None:
+            session_db_id = self._session_db_id
+            save_message = self._save_message
+
+            async def _on_turn_end(
+                user_text: str, assistant_text: str, latency_ms: float
+            ) -> None:
+                await save_message(session_db_id, "user", user_text)
+                await save_message(
+                    session_db_id, "assistant", assistant_text,
+                    latency_ms=latency_ms,
+                )
+
+            on_turn_end = _on_turn_end
+
+        self._pipeline = build_pipeline(
+            self._config, self._handle_tts, self._handle_audio, on_turn_end=on_turn_end
+        )
 
     async def handle_audio(self, audio: torch.Tensor) -> None:
         """Process incoming audio chunk. Delegates to Pipeline."""

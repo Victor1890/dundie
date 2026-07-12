@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable
 
 if TYPE_CHECKING:
     from config import AppConfig
-    from session import SessionHandler
+    from session import SaveMessageFn, SessionHandler
 
 logger = logging.getLogger(__name__)
 
@@ -18,11 +18,16 @@ class SessionConflictError(Exception):
     """Raised when a session_id is already actively connected."""
 
 
+class SessionHijackError(Exception):
+    """Raised when a reconnecting client doesn't match the original owner."""
+
+
 @dataclass
 class ManagedSession:
     """A session handler paired with its close callback."""
 
     handler: SessionHandler
+    user_uuid: str | None = None
     close_callback: Callable[[], Awaitable[None]] | None = None
 
 
@@ -31,7 +36,8 @@ class DisconnectedSession:
     """A session handler in the grace-period pool after disconnect."""
 
     handler: SessionHandler
-    disconnected_at: float
+    user_uuid: str | None = None
+    disconnected_at: float = 0.0
 
 
 class SessionManager:
@@ -50,23 +56,40 @@ class SessionManager:
     def create(
         self,
         session_id: str,
+        user_uuid: str | None = None,
+        session_db_id: int | None = None,
+        save_message: SaveMessageFn | None = None,
         close_callback: Callable[[], Awaitable[None]] | None = None,
     ) -> SessionHandler:
         """Create or reconnect a session handler.
 
         Three cases:
-        1. In disconnected pool + within grace → reattach.
+        1. In disconnected pool + within grace → reattach (if user matches).
         2. In active sessions → reject (SessionConflictError).
         3. Neither → fresh create.
 
         Raises ``SessionConflictError`` if *session_id* is already active.
+        Raises ``SessionHijackError`` if reconnecting user doesn't match original.
         """
         self._evict_expired()
 
         # Case 1: reconnecting from disconnected pool
         if session_id in self._disconnected:
             disconnected = self._disconnected.pop(session_id)
-            session = ManagedSession(handler=disconnected.handler, close_callback=close_callback)
+
+            # Hijack check: reconnecting user must match original owner
+            if (
+                user_uuid is not None
+                and disconnected.user_uuid is not None
+                and user_uuid != disconnected.user_uuid
+            ):
+                raise SessionHijackError(session_id)
+
+            session = ManagedSession(
+                handler=disconnected.handler,
+                user_uuid=user_uuid or disconnected.user_uuid,
+                close_callback=close_callback,
+            )
             self._sessions[session_id] = session
             logger.info(f"[{session_id}] Reconnected (active: {self.active_count})")
             return disconnected.handler
@@ -78,8 +101,15 @@ class SessionManager:
         # Case 3: fresh create
         from session import SessionHandler  # avoid circular import at module level
 
-        handler = SessionHandler(self._config)
-        self._sessions[session_id] = ManagedSession(handler=handler, close_callback=close_callback)
+        handler = SessionHandler(
+            self._config,
+            user_uuid=user_uuid,
+            session_db_id=session_db_id,
+            save_message=save_message,
+        )
+        self._sessions[session_id] = ManagedSession(
+            handler=handler, user_uuid=user_uuid, close_callback=close_callback
+        )
         logger.info(f"[{session_id}] Handler created (active: {self.active_count})")
         return handler
 

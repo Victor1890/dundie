@@ -47,6 +47,12 @@ class AudioCallback(Protocol):
     async def __call__(self, data: bytes) -> None: ...
 
 
+class TurnEndCallback(Protocol):
+    """Protocol for persisting a completed turn (fire-and-forget)."""
+
+    async def __call__(self, user_text: str, assistant_text: str, latency_ms: float) -> None: ...
+
+
 class SessionState(Enum):
     """Current session state."""
 
@@ -75,6 +81,7 @@ class Pipeline:
         conversation: _ConversationManager,
         on_message: ResponseCallback,
         on_audio: AudioCallback,
+        on_turn_end: TurnEndCallback | None = None,
         config: AppConfig,
     ) -> None:
         self._config = config
@@ -91,6 +98,7 @@ class Pipeline:
         # Callbacks
         self._on_message = on_message
         self._on_audio = on_audio
+        self._on_turn_end = on_turn_end
 
         # State
         self._state: SessionState = SessionState.IDLE
@@ -102,6 +110,9 @@ class Pipeline:
         # Partial STT state
         self._last_partial_time: float = 0.0
         self._last_partial_text: str = ""
+
+        # Turn tracking (for on_turn_end callback)
+        self._turn_user_text: str = ""
 
     async def process_audio(self, audio: torch.Tensor) -> None:
         """Process incoming audio chunk.
@@ -152,6 +163,7 @@ class Pipeline:
                 FullTranscription(text=filtered.text, confidence=filtered.confidence).model_dump()
             )
 
+            self._turn_user_text = filtered.text
             self._conversation.user_stopped_speaking(filtered.text)
             self._last_partial_text = ""
             self._last_partial_time = 0.0
@@ -227,6 +239,12 @@ class Pipeline:
             self._is_responding = False
             self._assistant_stop_time = time.time()
             self._state = SessionState.IDLE
+            if self._on_turn_end and self._turn_user_text:
+                user_text = self._turn_user_text
+                self._turn_user_text = ""
+                asyncio.create_task(
+                    self._on_turn_end(user_text, full_text, llm_latency_ms)
+                )
             return
 
         await self._stream_tts(full_text)
@@ -236,6 +254,11 @@ class Pipeline:
         self._is_speaking = False
         self._assistant_stop_time = time.time()
         self._state = SessionState.IDLE
+
+        if self._on_turn_end and self._turn_user_text:
+            user_text = self._turn_user_text
+            self._turn_user_text = ""
+            asyncio.create_task(self._on_turn_end(user_text, full_text, llm_latency_ms))
 
     async def _stream_tts(self, text: str) -> None:
         """Synthesize text to speech and stream audio chunks to client."""
@@ -305,6 +328,7 @@ def build_pipeline(
     config: AppConfig,
     on_message: ResponseCallback,
     on_audio: AudioCallback,
+    on_turn_end: TurnEndCallback | None = None,
 ) -> Pipeline:
     """Create a Pipeline wired to the given callbacks.
 
@@ -329,5 +353,6 @@ def build_pipeline(
         conversation=ConversationManager(),
         on_message=on_message,
         on_audio=on_audio,
+        on_turn_end=on_turn_end,
         config=config,
     )
