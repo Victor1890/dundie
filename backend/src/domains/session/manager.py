@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable
 
 if TYPE_CHECKING:
     from config import AppConfig
-    from session import SaveMessageFn, SessionHandler
+    from domains.session.handler import SaveMessageFn, SessionHandler
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ class SessionManager:
             raise SessionConflictError(session_id)
 
         # Case 3: fresh create
-        from session import SessionHandler  # avoid circular import at module level
+        from domains.session.handler import SessionHandler  # avoid circular import
 
         handler = SessionHandler(
             self._config,

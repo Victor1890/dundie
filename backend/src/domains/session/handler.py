@@ -59,12 +59,12 @@ class SessionHandler:
             session_db_id = self._session_db_id
             save_message = self._save_message
 
-            async def _on_turn_end(
-                user_text: str, assistant_text: str, latency_ms: float
-            ) -> None:
+            async def _on_turn_end(user_text: str, assistant_text: str, latency_ms: float) -> None:
                 await save_message(session_db_id, "user", user_text)
                 await save_message(
-                    session_db_id, "assistant", assistant_text,
+                    session_db_id,
+                    "assistant",
+                    assistant_text,
                     latency_ms=latency_ms,
                 )
 

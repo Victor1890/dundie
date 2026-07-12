@@ -14,11 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import get_config, get_device, validate_config
 from db.database import create_engine, init_db
-from db.turns import close_db_session, create_db_session, save_message
 from domains.auth.jwt import verify_token
+from domains.session.manager import SessionConflictError, SessionManager
+from domains.session.repository import close_db_session, create_db_session, save_message
 from errors import ErrorCode
 from models import ErrorMessage, Overloaded
-from session_manager import SessionConflictError, SessionManager
 
 logger = logging.getLogger(__name__)
 

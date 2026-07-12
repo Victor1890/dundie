@@ -1,8 +1,9 @@
-"""DB helpers for persisting sessions and turn messages."""
+"""Session repository — DB helpers for persisting sessions and turn messages."""
 
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 
@@ -27,7 +28,7 @@ async def create_db_session(session_id: str, user_uuid: str) -> int | None:
             await db.commit()
             await db.refresh(session)
             return session.id
-        return None  # mypy: get_db() always yields once, but be explicit
+        return None
     except Exception:
         logger.exception("Failed to create DB session")
         return None
@@ -59,8 +60,6 @@ async def save_message(
 
 async def close_db_session(session_db_id: int) -> None:
     """Mark session as closed. Fire-and-forget."""
-    from datetime import datetime, timezone
-
     try:
         async for db in get_db():
             result = await db.execute(select(Session).where(Session.id == session_db_id))

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from config import AppConfig
-from session_manager import SessionConflictError, SessionManager
+from domains.session.manager import SessionConflictError, SessionManager
 
 
 def _make_manager(grace_period_s: float = 30.0) -> SessionManager:

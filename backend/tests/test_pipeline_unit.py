@@ -298,7 +298,7 @@ class TestShutdown:
 
 class TestSessionHandlerDelegation:
     def test_handle_audio_delegates_to_pipeline(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
         with patch("pipeline.build_pipeline") as mock_build:
             mock_pipeline = MagicMock()
@@ -315,7 +315,7 @@ class TestSessionHandlerDelegation:
             mock_pipeline.process_audio.assert_awaited_once_with(audio)
 
     def test_handle_audio_logs_when_pipeline_none(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
         handler = SessionHandler(config)
         # No callbacks set — pipeline is None
@@ -323,7 +323,7 @@ class TestSessionHandlerDelegation:
         # Should not raise — just log
 
     def test_state_delegates_to_pipeline(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
         with patch("pipeline.build_pipeline") as mock_build:
             mock_pipeline = MagicMock()
@@ -385,7 +385,7 @@ class TestTTSError:
 
 class TestSessionManagerConflict:
     def test_create_rejects_duplicate_session_id(self):
-        from session_manager import SessionConflictError, SessionManager
+        from domains.session.manager import SessionConflictError, SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)
@@ -394,7 +394,7 @@ class TestSessionManagerConflict:
             sm.create("s1")
 
     def test_active_sessions_includes_close_callback(self):
-        from session_manager import SessionManager
+        from domains.session.manager import SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)
@@ -406,7 +406,7 @@ class TestSessionManagerConflict:
         assert sessions[0][2] is callback
 
     def test_remove_then_create_works(self):
-        from session_manager import SessionManager
+        from domains.session.manager import SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)
