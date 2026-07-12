@@ -12,10 +12,10 @@ import torch
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from auth.jwt import verify_token
 from config import get_config, get_device, validate_config
 from db.database import create_engine, init_db
 from db.turns import close_db_session, create_db_session, save_message
+from domains.auth.jwt import verify_token
 from errors import ErrorCode
 from models import ErrorMessage, Overloaded
 from session_manager import SessionConflictError, SessionManager
@@ -84,15 +84,14 @@ app.add_middleware(
 )
 
 
-from auth.router import router as auth_router  # noqa: E402
+from api.routes import private_router, public_router  # noqa: E402
 
-app.include_router(auth_router)
+app.include_router(public_router)
+app.include_router(private_router)
 
 
 @app.websocket("/ws/transcriptions/{session_id}")
-async def ws_endpoint_transcription(
-    websocket: WebSocket, session_id: str, token: str = Query(...)
-):
+async def ws_endpoint_transcription(websocket: WebSocket, session_id: str, token: str = Query(...)):
     await websocket.accept()
 
     # Verify JWT token from query param
