@@ -2,11 +2,11 @@
 
 import uvicorn
 
-from config import AppConfig
+from config import get_config
 
 
 def main() -> None:
-    config = AppConfig()
+    config = get_config()
     uvicorn.run(
         "main:app",
         host=config.host,

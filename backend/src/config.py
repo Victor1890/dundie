@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 
@@ -67,10 +68,9 @@ def _read_system_prompts():
 class LLMConfig:
     """LLM settings."""
 
-    provider: str = "openai"
-    model_id: str = "google/gemma-4-e2b"
-    base_url: str = "http://localhost:1234"
-    api_key: str = "lm-studio-api-key"
+    model_id: str = ""
+    base_url: str = ""
+    api_key: str = ""
     temperature: float = 0.8
     timeout_s: float = 30.0
     system_prompt: str = field(default_factory=_read_system_prompts)
@@ -115,6 +115,7 @@ class AppConfig:
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
+    cors_origins: list[str] = field(default_factory=lambda: ["*"])
     reconnect_grace_period_s: float = 30.0
 
 
@@ -134,6 +135,9 @@ def validate_config(config: AppConfig) -> list[str]:
     """Validate config and return warnings."""
     warnings: list[str] = []
 
+    if not config.llm.api_key:
+        warnings.append("LLM_API_KEY not set — LLM calls will fail at runtime")
+
     try:
         import torch
 
@@ -147,3 +151,28 @@ def validate_config(config: AppConfig) -> list[str]:
         warnings.append("LLM timeout must be positive")
 
     return warnings
+
+
+def _parse_origins(raw: str) -> list[str]:
+    """Parse comma-separated CORS origins string."""
+    if raw.strip() == "*":
+        return ["*"]
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def get_config() -> AppConfig:
+    """Build AppConfig from environment variables (.env file supported)."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    return AppConfig(
+        host=os.environ.get("HOST", "0.0.0.0"),
+        port=int(os.environ.get("PORT", "4000")),
+        cors_origins=_parse_origins(os.environ.get("CORS_ORIGINS", "*")),
+        llm=LLMConfig(
+            api_key=os.environ.get("LLM_API_KEY", ""),
+            base_url=os.environ.get("LLM_BASE_URL", "http://localhost:1234"),
+            model_id=os.environ.get("LLM_MODEL_ID", "google/gemma-4-e2b"),
+        ),
+    )

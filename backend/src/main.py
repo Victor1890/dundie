@@ -11,14 +11,14 @@ import torch
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from config import AppConfig, get_device, validate_config
+from config import get_config, get_device, validate_config
 from errors import ErrorCode
 from models import ErrorMessage, Overloaded
 from session_manager import SessionConflictError, SessionManager
 
 logger = logging.getLogger(__name__)
 
-_config = AppConfig()
+_config = get_config()
 _session_manager: SessionManager | None = None
 
 
@@ -66,8 +66,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_config.cors_origins,
+    allow_credentials=_config.cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
