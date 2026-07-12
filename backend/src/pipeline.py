@@ -242,9 +242,7 @@ class Pipeline:
             if self._on_turn_end and self._turn_user_text:
                 user_text = self._turn_user_text
                 self._turn_user_text = ""
-                asyncio.create_task(
-                    self._on_turn_end(user_text, full_text, llm_latency_ms)
-                )
+                asyncio.create_task(self._on_turn_end(user_text, full_text, llm_latency_ms))
             return
 
         await self._stream_tts(full_text)
