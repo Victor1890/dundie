@@ -19,10 +19,10 @@ backend, CUDA only), streamed back over a WebSocket. Target: sub-1s total latenc
 
 ```bash
 ./setup.sh                       # or setup_windows.bat — installs deps via uv, detects CUDA
-python -m src                    # entry point, from backend/ (see repo layout below)
+python -m app                    # entry point, from backend/ (see repo layout below)
 pytest                           # full suite — test_llm.py and test_stt.py currently fail, see below
 ruff check . && ruff format .
-mypy src
+mypy app
 ```
 
 Verify these against `pyproject.toml` directly before trusting them — `pytest` markers
@@ -32,11 +32,11 @@ are written to not require GPU/live services.
 
 ## Repo layout
 
-Source lives under `backend/src/`, not repo-root `src/`. Confirm your working directory
+Source lives under `backend/app/`, not repo-root `app/`. Confirm your working directory
 before running anything path-relative.
 
 ```
-backend/src/
+backend/app/
 ├── main.py                  FastAPI app, lifespan, mounts routers + /health, /api/version
 ├── api/
 │   └── routes.py            public_router + private_router aggregator (psm-style)
@@ -231,7 +231,7 @@ third broken-test carryover in this project's history.
   — not upstream. MPS support lives in that fork branch until it lands upstream; verify the
   pin/branch before assuming stock upstream works.
 - **`pyproject.toml` TOML syntax:** inline tables use `=`, not `:`, even for string keys
-  (`package-dir = {"" = "src"}`, not `{"": "src"}`). `uv` can partially succeed despite
+  (`package-dir = {"" = "app"}`, not `{"": "app"}`). `uv` can partially succeed despite
   this parse error, masking the root cause.
 - **Reconnection + session hijacking:** `SessionManager`'s reconnection grace pool resumes
   a session by `session_id` alone. There is currently no auth tying reconnection to the

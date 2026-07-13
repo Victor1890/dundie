@@ -41,7 +41,7 @@ Browser mic ──float32 PCM @24kHz──▶  WebSocket  ──▶  VAD ──�
 ./setup.sh                    # macOS / Linux — or setup_windows.bat on Windows
 source .venv/bin/activate
 
-python -m src                 # starts uvicorn on http://0.0.0.0:4000
+python -m app                 # starts uvicorn on http://0.0.0.0:4000
 ```
 
 `setup.sh` / `setup_windows.bat` will: create a `.venv`, install torch (CUDA 12.8 wheel if `nvidia-smi` finds a GPU, else CPU), install the rest of the deps, verify CUDA, and pre-download the VAD/STT/TTS models from HuggingFace.
@@ -158,7 +158,7 @@ Additionally, the server sends **binary** frames containing `float32` PCM @24kHz
 
 ### Error codes
 
-`ErrorMessage.code` values (see [`errors.py`](src/errors.py)):
+`ErrorMessage.code` values (see [`errors.py`](app/errors.py)):
 
 | Code             | Meaning                                | Retryable |
 | ---------------- | -------------------------------------- | --------- |
@@ -179,7 +179,7 @@ That's the entire surface on `main`. If you see a `/stats` endpoint documented e
 
 ## Configuration
 
-All settings are frozen dataclasses in [`config.py`](src/config.py). There is **no `.env` parsing and no runtime mutation** — edit the defaults in source, or construct your own `AppConfig` and pass it to `SessionManager`. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `LatencyConfig`.
+All settings are frozen dataclasses in [`config.py`](app/config.py). There is **no `.env` parsing and no runtime mutation** — edit the defaults in source, or construct your own `AppConfig` and pass it to `SessionManager`. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `LatencyConfig`.
 
 ### Server
 
@@ -248,7 +248,7 @@ Plus a built-in `KNOWN_ARTIFACTS` list ("thank you for watching", "subscribe", e
 | `LLMConfig.timeout_s`      | `30.0`                           | Per-request timeout                      |
 | `LLMConfig.system_prompt`  | contents of `prompts/teachers/emma.txt` | Persona prompt (loaded at startup) |
 
-The persona system prompt currently ships as [`src/prompts/teachers/emma.txt`](src/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2. Load path is hardcoded in `_read_system_prompts`; changing persona means editing the file or the `field(default_factory=…)`.
+The persona system prompt currently ships as [`app/prompts/teachers/emma.txt`](app/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2. Load path is hardcoded in `_read_system_prompts`; changing persona means editing the file or the `field(default_factory=…)`.
 
 ### Text-to-Speech (faster-qwen3-tts)
 
@@ -286,8 +286,8 @@ backend/
 ├── AGENTS.md                     working-on-this-repo guide — read before editing
 ├── CONTRIBUTING.md               dev setup, tests, style
 ├── CHANGELOG.md                  Keep a Changelog
-├── src/                          ← source lives here, not repo-root src/
-│   ├── __main__.py               entry point: `python -m src`
+├── app/                          ← source lives here, not repo-root app/
+│   ├── __main__.py               entry point: `python -m app`
 │   ├── main.py                   FastAPI app, WS endpoint, lifespan
 │   ├── session.py                SessionHandler — transport only
 │   ├── session_manager.py        SessionManager — lifecycle + grace pool
@@ -342,7 +342,7 @@ pre-commit install
 ### Run
 
 ```bash
-python -m src                             # entry point (from backend/)
+python -m app                             # entry point (from backend/)
 # or, for live reload during development:
 uv run uvicorn main:app --reload --port 4000
 ```
@@ -366,7 +366,7 @@ python tests/test_vad.py     # manual — needs a real audio file in recordings/
 
 ```bash
 ruff check . && ruff format .     # lint + format
-mypy src                          # type check
+mypy app                          # type check
 pytest                            # (run the unit tier first)
 ```
 
@@ -374,7 +374,7 @@ Pre-commit runs `ruff --fix`, `ruff-format`, `mypy`, plus standard whitespace en
 
 ### Adding a new engine backend
 
-The four `Protocol`s in [`core/protocols.py`](src/core/protocols.py) are the contract:
+The four `Protocol`s in [`core/protocols.py`](app/core/protocols.py) are the contract:
 
 ```python
 class VADEngine(Protocol):  ...
