@@ -4,59 +4,83 @@ from __future__ import annotations
 
 from typing import Any
 
+from common.schemas.base import ErrorResponse
+
 # ---------------------------------------------------------------------------
 # Individual error response dicts — reusable across endpoint `responses=`
+# FastAPI requires "model" to be a Pydantic model class, not a raw dict.
+# Examples go in "content" → "application/json" → "example".
 # ---------------------------------------------------------------------------
 
 VALIDATION_ERROR_RESPONSE: dict[int, dict[str, Any]] = {
     400: {
-        "model": {
-            "error": {
-                "code": "VALIDATION_ERROR",
-                "message": "Some fields are invalid.",
-                "details": {"email": "value is not a valid email address"},
+        "model": ErrorResponse,
+        "description": "Validation error — one or more fields are invalid",
+        "content": {
+            "application/json": {
+                "example": {
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Some fields are invalid.",
+                        "details": {"email": "value is not a valid email address"},
+                    }
+                }
             }
         },
-        "description": "Validation error — one or more fields are invalid",
     }
 }
 
 UNAUTHENTICATED_RESPONSE: dict[int, dict[str, Any]] = {
     401: {
-        "model": {
-            "error": {
-                "code": "UNAUTHENTICATED",
-                "message": "User is not authenticated.",
-                "details": None,
+        "model": ErrorResponse,
+        "description": "Unauthenticated — missing or invalid auth_token cookie",
+        "content": {
+            "application/json": {
+                "example": {
+                    "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "User is not authenticated.",
+                        "details": None,
+                    }
+                }
             }
         },
-        "description": "Unauthenticated — missing or invalid auth_token cookie",
     }
 }
 
 RATE_LIMITED_RESPONSE: dict[int, dict[str, Any]] = {
     429: {
-        "model": {
-            "error": {
-                "code": "RATE_LIMITED",
-                "message": "Too many requests.",
-                "details": None,
+        "model": ErrorResponse,
+        "description": "Rate limited — too many requests",
+        "content": {
+            "application/json": {
+                "example": {
+                    "error": {
+                        "code": "RATE_LIMITED",
+                        "message": "Too many requests.",
+                        "details": None,
+                    }
+                }
             }
         },
-        "description": "Rate limited — too many requests",
     }
 }
 
 INTERNAL_SERVER_ERROR_RESPONSE: dict[int, dict[str, Any]] = {
     500: {
-        "model": {
-            "error": {
-                "code": "INTERNAL_SERVER_ERROR",
-                "message": "Internal server error.",
-                "details": None,
+        "model": ErrorResponse,
+        "description": "Internal server error",
+        "content": {
+            "application/json": {
+                "example": {
+                    "error": {
+                        "code": "INTERNAL_SERVER_ERROR",
+                        "message": "Internal server error.",
+                        "details": None,
+                    }
+                }
             }
         },
-        "description": "Internal server error",
     }
 }
 
@@ -87,13 +111,18 @@ def create_not_found_response(resource_name: str) -> dict[int, dict[str, Any]]:
     """Create a 404 response dict for a named resource."""
     return {
         404: {
-            "model": {
-                "error": {
-                    "code": "NOT_FOUND",
-                    "message": f"{resource_name} not found.",
-                    "details": None,
+            "model": ErrorResponse,
+            "description": f"{resource_name} not found",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": {
+                            "code": "NOT_FOUND",
+                            "message": f"{resource_name} not found.",
+                            "details": None,
+                        }
+                    }
                 }
             },
-            "description": f"{resource_name} not found",
         }
     }
