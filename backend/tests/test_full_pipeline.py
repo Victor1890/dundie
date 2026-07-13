@@ -24,12 +24,12 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import AppConfig, get_device
-from engine.conversation import ConversationManager
-from engine.llm import LLMEngine
-from engine.protocols import SpeechState
-from engine.silero_vad import VADEngine
-from engine.stt import SpeechToText
-from engine.tts import TextToSpeech
+from core.conversation import ConversationManager
+from core.llm import LLMEngine
+from core.protocols import SpeechState
+from core.silero_vad import VADEngine
+from core.stt import SpeechToText
+from core.tts import TextToSpeech
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"

@@ -1,6 +1,6 @@
-# Engine Modules
+# Core Modules
 
-**Directory:** `engine/`
+**Directory:** `core/`
 
 All core processing lives here. Each module is independent and composable.
 
@@ -8,11 +8,10 @@ All core processing lives here. Each module is independent and composable.
 
 | Module | File | Purpose |
 |---|---|---|
-| VAD (RMS) | `engine/vad.py` | Energy-based voice detection |
-| VAD (Silero) | `engine/silero_vad.py` | Neural network voice detection |
-| STT | `engine/stt.py` | Speech-to-text transcription |
-| LLM | `engine/llm.py` | Language model client |
-| Conversation | `engine/conversation.py` | Turn history + state |
+| VAD (Silero) | `core/silero_vad.py` | Neural network voice detection |
+| STT | `core/stt.py` | Speech-to-text transcription |
+| LLM | `core/llm.py` | Language model client |
+| Conversation | `core/conversation.py` | Turn history + state |
 
 ---
 
@@ -46,7 +45,7 @@ class VADResult:
     is_complete: bool                  # Phrase finalized
 ```
 
-### RMS VAD (`engine/vad.py`)
+### RMS VAD (`core/vad.py`)
 
 Stateless energy detection. Fast, no model loading.
 
@@ -85,7 +84,7 @@ Loaded: recordings/voice_avatar_session_id.wav
   Phrase: 42,432 samples (1.77s)
 ```
 
-### Silero VAD (`engine/silero_vad.py`)
+### Silero VAD (`core/silero_vad.py`)
 
 Neural network detection. More accurate, slightly slower.
 
@@ -168,7 +167,7 @@ VERDICT
 
 ## STT — Speech-to-Text
 
-**File:** `engine/stt.py`
+**File:** `core/stt.py`
 
 Faster-Whisper based transcription.
 
@@ -221,7 +220,7 @@ Transcription result:
 
 ## LLM — Language Model Client
 
-**File:** `engine/llm.py`
+**File:** `core/llm.py`
 
 OpenAI-compatible client with streaming support.
 
@@ -287,7 +286,7 @@ Works with any OpenAI-format API:
 
 ## Conversation Manager
 
-**File:** `engine/conversation.py`
+**File:** `core/conversation.py`
 
 Manages turn history and state transitions.
 

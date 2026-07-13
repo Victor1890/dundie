@@ -12,7 +12,7 @@ Browser mic ──float32 PCM @24kHz──▶  WebSocket  ──▶  VAD ──�
 
 ## Features
 
-- **Single backend per stage.** Silero neural VAD, Faster-Whisper STT, `faster-qwen3-tts` TTS — no toggles, no fallback paths. Engine Protocols (`engine/protocols.py`) are the seam where a future backend would slot in.
+- **Single backend per stage.** Silero neural VAD, Faster-Whisper STT, `faster-qwen3-tts` TTS — no toggles, no fallback paths. Engine Protocols (`core/protocols.py`) are the seam where a future backend would slot in.
 - **Streaming everywhere.** Partial transcriptions during speech, chunked LLM tokens, chunked TTS audio. Nothing waits for the whole response before sending the first byte.
 - **Barge-in.** Start speaking while the assistant is mid-response — LLM/TTS streaming aborts, the pipeline resets, `interrupted` is sent.
 - **Echo cancellation.** RMS-correlation against a TTS reference buffer stops the assistant from hearing itself.
@@ -85,13 +85,13 @@ FastAPI app  (main.py)
 └─ SessionManager  (session_manager.py)        owns the handler dict + reconnection grace pool
    └─ SessionHandler  (session.py)             one per WebSocket connection — transport only
       └─ Pipeline  (pipeline.py)               lazy-built once both callbacks are registered
-         ├─ SileroVADEngine  (engine/silero_vad.py)
-         ├─ SpeechToText     (engine/stt.py)
-         ├─ HallucinationFilter (engine/filters.py)
-         ├─ LLMEngine          (engine/llm.py)
-         ├─ TextToSpeech       (engine/tts.py)
-         ├─ EchoCanceller      (engine/echo_canceller.py)
-         └─ ConversationManager (engine/conversation.py)
+         ├─ SileroVADEngine  (core/silero_vad.py)
+         ├─ SpeechToText     (core/stt.py)
+         ├─ HallucinationFilter (core/filters.py)
+         ├─ LLMEngine          (core/llm.py)
+         ├─ TextToSpeech       (core/tts.py)
+         ├─ EchoCanceller      (core/echo_canceller.py)
+         └─ ConversationManager (core/conversation.py)
 ```
 
 ### How the pieces fit
@@ -234,7 +234,7 @@ All settings are frozen dataclasses in [`config.py`](src/config.py). There is **
 | `FilterConfig.max_repetition` | `3`     | Max identical recent transcriptions before dropping   |
 | `FilterConfig.enabled`        | `True`  | Toggle the filter                                      |
 
-Plus a built-in `KNOWN_ARTIFACTS` list ("thank you for watching", "subscribe", etc.) that's always blocked — see `engine/filters.py`.
+Plus a built-in `KNOWN_ARTIFACTS` list ("thank you for watching", "subscribe", etc.) that's always blocked — see `core/filters.py`.
 
 ### LLM (OpenAI-compatible)
 
@@ -296,7 +296,7 @@ backend/
 │   ├── models.py                 7 Pydantic WebSocket message models
 │   ├── errors.py                 ErrorCode enum
 │   ├── prompts/teachers/emma.txt system prompt persona
-│   └── engine/
+│   └── core/
 │       ├── protocols.py          VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + VADResult/TranscriptionResult
 │       ├── silero_vad.py         Silero VAD (the only VAD backend)
 │       ├── stt.py                Faster-Whisper STT
@@ -319,7 +319,7 @@ backend/
 ├── docs/
 │   ├── README.md                  module docs index (note: partly stale — see server.md)
 │   ├── config.md
-│   ├── engine.md
+│   ├── core.md
 │   ├── server.md
 │   └── tests.md
 └── scripts/
@@ -374,7 +374,7 @@ Pre-commit runs `ruff --fix`, `ruff-format`, `mypy`, plus standard whitespace en
 
 ### Adding a new engine backend
 
-The four `Protocol`s in [`engine/protocols.py`](src/engine/protocols.py) are the contract:
+The four `Protocol`s in [`core/protocols.py`](src/core/protocols.py) are the contract:
 
 ```python
 class VADEngine(Protocol):  ...

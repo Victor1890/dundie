@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import deque
 
 from config import FilterConfig
-from engine.protocols import TranscriptionResult
+from core.protocols import TranscriptionResult
 
 KNOWN_ARTIFACTS = [
     "thank you for watching",

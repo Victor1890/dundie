@@ -9,7 +9,7 @@ from collections import deque
 import torch
 
 from config import SileroVADConfig
-from engine.protocols import SpeechState, VADResult
+from core.protocols import SpeechState, VADResult
 
 # Browser sends 24kHz audio; Silero requires 16kHz
 INPUT_SAMPLE_RATE = 24000

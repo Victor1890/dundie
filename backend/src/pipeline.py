@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Protocol
 import torch
 
 from config import AppConfig
-from engine.conversation import ConversationManager as _ConversationManager
-from engine.conversation import ConversationState
-from engine.protocols import LLMEngine, SpeechState, STTEngine, TTSEngine, VADEngine
+from core.conversation import ConversationManager as _ConversationManager
+from core.conversation import ConversationState
+from core.protocols import LLMEngine, SpeechState, STTEngine, TTSEngine, VADEngine
 
 if TYPE_CHECKING:
-    from engine.echo_canceller import EchoCanceller
-    from engine.filters import HallucinationFilter
+    from core.echo_canceller import EchoCanceller
+    from core.filters import HallucinationFilter
 from errors import ErrorCode
 from models import (
     ChunkResponse,
@@ -333,13 +333,13 @@ def build_pipeline(
     Engine construction lives here (the composition root) — not in Pipeline.__init__.
     All concrete imports are lazy to avoid CUDA / heavy-dep loading at module import.
     """
-    from engine.conversation import ConversationManager
-    from engine.echo_canceller import EchoCanceller
-    from engine.filters import HallucinationFilter
-    from engine.llm import LLMEngine
-    from engine.silero_vad import VADEngine as SileroVADEngine
-    from engine.stt import SpeechToText
-    from engine.tts import TextToSpeech
+    from core.conversation import ConversationManager
+    from core.echo_canceller import EchoCanceller
+    from core.filters import HallucinationFilter
+    from core.llm import LLMEngine
+    from core.silero_vad import VADEngine as SileroVADEngine
+    from core.stt import SpeechToText
+    from core.tts import TextToSpeech
 
     return Pipeline(
         vad=SileroVADEngine(config.vad),

@@ -9,7 +9,7 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import STTConfig
-from engine.stt import SpeechToText
+from core.stt import SpeechToText
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"

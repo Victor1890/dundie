@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import LLMConfig
-from engine.llm import ConversationTurn, LLMEngine
+from core.llm import ConversationTurn, LLMEngine
 
 API_KEY = os.environ.get("OPENAI_API_KEY", "lm-studio-api-key")
 BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:1234")

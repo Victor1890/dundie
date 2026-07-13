@@ -80,7 +80,7 @@ backend/src/
 ├── models.py                8 Pydantic WS message models — ALL used via model_dump()
 ├── errors.py                ErrorCode enum for structured error taxonomy
 ├── prompts/teachers/emma.txt  System prompt, loaded at config time
-└── engine/
+└── core/
     ├── protocols.py         VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + shared types
     ├── silero_vad.py        Silero neural VAD — the ONLY VAD backend
     ├── stt.py               Faster-Whisper STT
@@ -178,7 +178,7 @@ NOT initialized in lifespan — created on first `POST /sessions` or WS connect.
 - Type hints everywhere; run `mypy` before considering work done.
 - `logging`, never `print()`.
 - Frozen dataclasses for config (`config.py`); don't make config mutable.
-- Protocols (`engine/protocols.py`) over concrete-type coupling for VAD/STT/LLM/TTS. New
+- Protocols (`core/protocols.py`) over concrete-type coupling for VAD/STT/LLM/TTS. New
   backend for any engine → implement the Protocol, don't special-case in `pipeline.py`.
 - Every WebSocket message goes through its Pydantic model, never a raw dict.
 - Every failure path uses `ErrorMessage`/`ErrorCode`, never an ad hoc error dict.
@@ -200,7 +200,7 @@ NOT initialized in lifespan — created on first `POST /sessions` or WS connect.
   `.audio_duration_ms`, neither of which exist on that type.
 
 These are pre-existing, not something you introduced — but if you touch `llm.py`,
-`stt.py`, or `engine/protocols.py`, fix these in the same change rather than leaving a
+`stt.py`, or `core/protocols.py`, fix these in the same change rather than leaving a
 third broken-test carryover in this project's history.
 
 ## Testing requirements — non-negotiable

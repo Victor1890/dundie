@@ -7,7 +7,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from engine.llm import ConversationTurn
+from core.llm import ConversationTurn
 
 
 class Speaker(Enum):

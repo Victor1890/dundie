@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from config import AppConfig
-from engine.protocols import SpeechState, TranscriptionResult, VADResult
+from core.protocols import SpeechState, TranscriptionResult, VADResult
 from errors import ErrorCode
 from models import (
     ChunkResponse,
@@ -163,8 +163,8 @@ def _build_pipeline(
     echo: FakeEchoCanceller | None = None,
 ):
     """Build a Pipeline with fakes — no patching needed."""
-    from engine.conversation import ConversationManager
-    from engine.filters import HallucinationFilter
+    from core.conversation import ConversationManager
+    from core.filters import HallucinationFilter
 
     return Pipeline(
         vad=vad or FakeVAD(),
