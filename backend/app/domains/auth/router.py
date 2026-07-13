@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import uuid
 
 import bcrypt
@@ -25,8 +24,6 @@ logger = logging.getLogger(__name__)
 
 public_route = APIRouter(prefix="/auth", tags=["auth"])
 private_route = APIRouter(prefix="/auth", tags=["auth"])
-
-_PASSWORD_RE = re.compile(r".{8,}")
 
 
 def _get_config() -> AppConfig:
@@ -63,32 +60,36 @@ async def register(
     db: AsyncSession = Depends(get_db),
     config: AppConfig = Depends(_get_config),
 ):
-    if not _PASSWORD_RE.match(req.password):
-        raise HTTPException(400, "password must be at least 8 characters")
-
     repo = UserRepository(db)
-    existing = await repo.get_by_email(req.email)
-    if existing:
-        raise HTTPException(409, "email already registered")
+    try:
+        existing = await repo.get_by_email(req.email)
+        if existing:
+            raise HTTPException(409, "email already registered")
 
-    password_hash = bcrypt.hashpw(req.password.encode(), bcrypt.gensalt()).decode()
-    user = User(
-        uuid=str(uuid.uuid4()),
-        email=req.email,
-        password_hash=password_hash,
-    )
-    user = await repo.create(user)
+        password_hash = bcrypt.hashpw(
+            req.password.encode(), bcrypt.gensalt()).decode()
+        user = User(
+            uuid=str(uuid.uuid4()),
+            email=req.email,
+            password_hash=password_hash,
+        )
+        await repo.create(user)  # flush only — caller commits
 
-    token = AuthService.create_jwt(user.uuid, config)
-    response.set_cookie(
-        "auth_token",
-        token,
-        httponly=True,
-        samesite="lax",
-        max_age=24 * 60 * 60,
-    )
-    logger.info(f"User registered: {req.email}")
-    return TokenResponse(jwt=token, user_uuid=user.uuid)
+        token = AuthService.create_jwt(user.uuid, config)
+        response.set_cookie(
+            "auth_token",
+            token,
+            httponly=True,
+            samesite="lax",
+            max_age=24 * 60 * 60,
+        )
+
+        await db.commit()
+        logger.info(f"User registered: {req.email}")
+        return TokenResponse(jwt=token, user_uuid=user.uuid)
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @public_route.post(

@@ -25,6 +25,5 @@ class UserRepository:
 
     async def create(self, user: User) -> User:
         self.db.add(user)
-        await self.db.commit()
-        await self.db.refresh(user)
+        await self.db.flush()  # caller owns commit (transaction boundary in router)
         return user
