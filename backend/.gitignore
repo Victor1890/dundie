@@ -47,3 +47,8 @@ context_audio.wav
 # Model files
 *.pt
 *.ckpt
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
