@@ -4,13 +4,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi.openapi.utils import get_openapi
+
 
 def custom_openapi(app: Any) -> dict:
     """Build a custom OpenAPI schema that removes Pydantic's default 422 noise."""
     if app.openapi_schema:
         return app.openapi_schema
 
-    schema = app.openapi()
+    # Build schema directly from routes — avoids infinite recursion
+    # (app.openapi is overridden with this function in main.py).
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        openapi_version=app.openapi_version,
+        description=app.description,
+        routes=app.routes,
+    )
 
     # Remove default Pydantic ValidationError schema reference
     if "components" in schema and "schemas" in schema["components"]:
@@ -31,7 +41,6 @@ def custom_openapi(app: Any) -> dict:
                         continue
                     schema_ref = content.get("schema", {}).get("$ref", "")
                     if schema_ref and "ValidationError" in schema_ref:
-                        # Replace with our VALIDATION_ERROR from swagger/responses.py
                         del content["schema"]
 
     app.openapi_schema = schema
