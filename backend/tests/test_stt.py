@@ -9,7 +9,7 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import STTConfig
-from engine.stt import SpeechToText
+from core.stt import SpeechToText
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"
@@ -51,12 +51,9 @@ def test_stt(audio: torch.Tensor):
 
     print("Transcription result:")
     print(f'  Text:       "{result.text}"')
-    print(f"  Language:   {result.language}")
     print(f"  Confidence: {result.confidence:.4f}")
     print(f"  Device:     {cfg.device}")
     print(f"  STT time:   {result.duration_ms:.0f}ms")
-    print(f"  Audio dur:  {result.audio_duration_ms:.0f}ms")
-    print(f"  RTF:        {result.duration_ms / result.audio_duration_ms:.2f}x")
 
 
 if __name__ == "__main__":

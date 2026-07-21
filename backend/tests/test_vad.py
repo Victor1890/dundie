@@ -12,8 +12,8 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from config import SileroVADConfig
-from engine.protocols import SpeechState
-from engine.silero_vad import VADEngine
+from core.protocols import SpeechState
+from core.silero_vad import VADEngine
 
 AUDIO_FILE = os.path.join(
     os.path.dirname(__file__), "..", "..", "recordings", "voice_avatar_session_id.wav"

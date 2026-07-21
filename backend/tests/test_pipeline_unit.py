@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from config import AppConfig
-from engine.protocols import SpeechState, TranscriptionResult, VADResult
+from core.protocols import SpeechState, TranscriptionResult, VADResult
 from errors import ErrorCode
 from models import (
     ChunkResponse,
@@ -20,7 +20,7 @@ from models import (
     Interrupted,
     PartialTranscription,
 )
-from pipeline import SessionState
+from pipeline import Pipeline, SessionState
 
 
 def _make_vad_result(
@@ -60,7 +60,7 @@ class FakeVAD:
         return result
 
     def get_accumulated_audio(self) -> torch.Tensor | None:
-        return None
+        return torch.ones(2500)  # enough to pass the >2400 gate
 
     def reset(self) -> None:
         self._call_count = 0
@@ -162,30 +162,22 @@ def _build_pipeline(
     tts: FakeTTS | None = None,
     echo: FakeEchoCanceller | None = None,
 ):
-    """Build a Pipeline with fakes patched in."""
-    from pipeline import Pipeline
+    """Build a Pipeline with fakes — no patching needed."""
+    from core.conversation import ConversationManager
+    from core.filters import HallucinationFilter
 
-    fake_vad = vad or FakeVAD()
-    fake_stt = stt or FakeSTT()
-    fake_llm = llm or FakeLLM()
-    fake_tts = tts or FakeTTS()
-    fake_echo = echo or FakeEchoCanceller()
-
-    with (
-        patch("pipeline.SileroVADEngine", return_value=fake_vad),
-        patch("pipeline.SpeechToText", return_value=fake_stt),
-        patch("pipeline.LLMEngine", return_value=fake_llm),
-        patch("pipeline.TextToSpeech", return_value=fake_tts),
-        patch("pipeline.EchoCanceller", return_value=fake_echo),
-    ):
-        p = Pipeline(config, on_message, on_audio)
-
-    p._vad = fake_vad
-    p._stt = fake_stt
-    p._llm = fake_llm
-    p._tts = fake_tts
-    p._echo = fake_echo
-    return p
+    return Pipeline(
+        vad=vad or FakeVAD(),
+        stt=stt or FakeSTT(),
+        llm=llm or FakeLLM(),
+        tts=tts or FakeTTS(),
+        echo=echo or FakeEchoCanceller(),
+        filter=HallucinationFilter(config.filter),
+        conversation=ConversationManager(),
+        on_message=on_message,
+        on_audio=on_audio,
+        config=config,
+    )
 
 
 class TestPipelineState:
@@ -223,7 +215,6 @@ class TestPartialTranscriptionMessage:
         vad.configure([_make_vad_result(SpeechState.SPEAKING)])
         p = _build_pipeline(config, on_message, on_audio, vad=vad, stt=stt)
         p._last_partial_time = 0  # allow immediate partial
-        p._config.stt.enable_partial = True
 
         asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
@@ -307,18 +298,12 @@ class TestShutdown:
 
 class TestSessionHandlerDelegation:
     def test_handle_audio_delegates_to_pipeline(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
-        with (
-            patch("session.build_pipeline") as mock_build,
-            patch("pipeline.SileroVADEngine"),
-            patch("pipeline.SpeechToText"),
-            patch("pipeline.LLMEngine"),
-            patch("pipeline.TextToSpeech"),
-            patch("pipeline.EchoCanceller"),
-        ):
+        with patch("pipeline.build_pipeline") as mock_build:
             mock_pipeline = MagicMock()
             mock_pipeline.state = SessionState.IDLE
+            mock_pipeline.process_audio = AsyncMock()
             mock_build.return_value = mock_pipeline
 
             handler = SessionHandler(config)
@@ -330,7 +315,7 @@ class TestSessionHandlerDelegation:
             mock_pipeline.process_audio.assert_awaited_once_with(audio)
 
     def test_handle_audio_logs_when_pipeline_none(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
         handler = SessionHandler(config)
         # No callbacks set — pipeline is None
@@ -338,16 +323,9 @@ class TestSessionHandlerDelegation:
         # Should not raise — just log
 
     def test_state_delegates_to_pipeline(self, config, on_message, on_audio):
-        from session import SessionHandler
+        from domains.session.handler import SessionHandler
 
-        with (
-            patch("session.build_pipeline") as mock_build,
-            patch("pipeline.SileroVADEngine"),
-            patch("pipeline.SpeechToText"),
-            patch("pipeline.LLMEngine"),
-            patch("pipeline.TextToSpeech"),
-            patch("pipeline.EchoCanceller"),
-        ):
+        with patch("pipeline.build_pipeline") as mock_build:
             mock_pipeline = MagicMock()
             mock_pipeline.state = SessionState.THINKING
             mock_build.return_value = mock_pipeline
@@ -407,7 +385,7 @@ class TestTTSError:
 
 class TestSessionManagerConflict:
     def test_create_rejects_duplicate_session_id(self):
-        from session_manager import SessionConflictError, SessionManager
+        from domains.session.manager import SessionConflictError, SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)
@@ -416,7 +394,7 @@ class TestSessionManagerConflict:
             sm.create("s1")
 
     def test_active_sessions_includes_close_callback(self):
-        from session_manager import SessionManager
+        from domains.session.manager import SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)
@@ -428,7 +406,7 @@ class TestSessionManagerConflict:
         assert sessions[0][2] is callback
 
     def test_remove_then_create_works(self):
-        from session_manager import SessionManager
+        from domains.session.manager import SessionManager
 
         config = AppConfig()
         sm = SessionManager(config)

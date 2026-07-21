@@ -27,7 +27,7 @@ pytest tests/test_llm.py tests/test_pipeline.py tests/test_full_pipeline.py
 ## Code Style
 
 - **Linting:** `ruff check . && ruff format .`
-- **Type checking:** `mypy src`
+- **Type checking:** `mypy app`
 - **Docstrings:** Google style (Args/Returns/Yields sections)
 - **Logging:** `logging.getLogger(__name__)` per module, never `print()`
 - **Commit messages:** [Conventional Commits](https://www.conventionalcommits.org/) — `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `build:`, `test:`
@@ -36,7 +36,7 @@ pytest tests/test_llm.py tests/test_pipeline.py tests/test_full_pipeline.py
 
 1. Branch from `main`
 2. Keep PRs focused — one logical change per PR
-3. Run `ruff check . && ruff format . && mypy src` before pushing
+3. Run `ruff check . && ruff format . && mypy app` before pushing
 4. Add tests for new features (mocked unit tests preferred)
 5. Update `AGENTS.md` if your change affects architecture or conventions
 

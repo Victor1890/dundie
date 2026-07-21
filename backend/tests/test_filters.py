@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from config import FilterConfig
-from engine.filters import HallucinationFilter
-from engine.protocols import TranscriptionResult
+from core.filters import HallucinationFilter
+from core.protocols import TranscriptionResult
 
 
 def _result(text: str, confidence: float = 0.9) -> TranscriptionResult:

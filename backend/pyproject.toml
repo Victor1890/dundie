@@ -3,8 +3,8 @@ requires = ["setuptools>=61.0.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
-packages = ["engine", "prompts"]
+package-dir = {"" = "app"}
+packages = ["core", "prompts"]
 
 [tool.setuptools.package-data]
 prompts = ["**/*.txt"]
@@ -28,7 +28,12 @@ dependencies = [
     "transformers>=4.57",
     "soundfile>=0.14,<1.0",
     "onnxruntime>=1.16,<1.24",
-    "pydantic>=2.0,<3.0",
+    "pydantic[email]>=2.0,<3.0",
+    "python-dotenv>=1.0,<2.0",
+    "sqlalchemy[asyncio]>=2.0,<3.0",
+    "aiosqlite>=0.20,<1.0",
+    "pyjwt>=2.0,<3.0",
+    "bcrypt>=4.0,<5.0",
 ]
 
 [project.optional-dependencies]
@@ -50,4 +55,4 @@ select = ["E", "F", "I", "W"]
 quote-style = "double"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["app"]
