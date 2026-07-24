@@ -1,5 +1,4 @@
-export interface PayloadNewSession {
-  session_id: string;
+export interface SessionResponse {
+	session_id: string;
+	status: string;
 }
-
-export interface ResponseOfferConnection extends PayloadNewSession {}
