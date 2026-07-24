@@ -8,10 +8,16 @@ type WsMessage =
 			audio: ArrayBuffer;
 	  }
 	| {
-			type: "full_transcription" | "full_response" | "chunk_response" | "partial_transcription";
-      text: string;
+			type: "full_transcription" | "chunk_response" | "partial_transcription";
+			text: string;
 			confidence: number;
 	  }
+	| {
+			type: "full_response",
+			texy: string,
+			done: boolean,
+			latency_ms: number,
+	}
 	| {
 			type: "interrupted";
 	  };
@@ -21,9 +27,6 @@ export interface WebSocketStreamOptions {
 	onTextReceived?: (data: Exclude<WsMessage, { type: "audio" }>) => void;
 	playAudioChuck?: (rawAudio: ArrayBuffer) => void;
 }
-
-// Replace static constant with a generator
-const SESSION_ID_KEY = `voice_${crypto.randomUUID()}`;
 
 export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;
@@ -65,7 +68,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 
 		manager.registerEndpoint<string>({
 			key: "transcriptions",
-			path: `/transcriptions/${SESSION_ID_KEY}`,
+			path: "/transcriptions",
 			serializeMessage: (msg: any) => msg,
 			parseMessage: async (rawData: unknown) => {
 				if (rawData instanceof ArrayBuffer) {
@@ -81,12 +84,10 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 				return JSON.parse(text);
 			},
 			onOpen: () => {
-				console.log(`[WS:transcriptions] connected session=${SESSION_ID_KEY}`);
+				console.log("[WS:transcriptions] connected");
 			},
 			onClose: (event) => {
-				console.log(
-					`[WS:transcriptions] closed code=${event.code} reason=${event.reason || "n/a"} session=${SESSION_ID_KEY}`,
-				);
+				console.log(`[WS:transcriptions] closed code=${event.code} reason=${event.reason || "n/a"}`);
 			},
 			// @ts-ignore
 			onMessage: (data: WsMessage) => {
@@ -203,7 +204,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		const becameActive = isCallActive && !wasCallActiveRef.current;
 
 		if (becameActive) {
-			console.log(`[useWebSocketStream] new session=${SESSION_ID_KEY}`);
+			console.log("[useWebSocketStream] new session started");
 		}
 
 		if (isCallActive) {

@@ -9,7 +9,7 @@ import { GrammarLabPanel } from "../components/GrammarLabPanel";
 // import { PreCallModal } from "../components/PreCallModal";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { TranscriptTab } from "../components/TranscriptTab";
-import { useAudioAnalyser, useWebSocketStream } from "../hooks";
+import { useAudioAnalyser, useCreateSession, useWebSocketStream } from "../hooks";
 import { AudioPlaybackService } from "../libs/audio-playback";
 import { useLyricStore, useVoiceChatStore } from "../store";
 
@@ -33,6 +33,7 @@ export function VoiceAvatarPage() {
 
 	const { volume } = useAudioAnalyser(isCallActive);
 	const [activeTab, setActiveTab] = useState<"transcript" | "insights">("transcript");
+	const createSession = useCreateSession();
 
 	useWebSocketStream({
 		playAudioChuck: (rawAudio) => {
@@ -63,8 +64,12 @@ export function VoiceAvatarPage() {
 	});
 
 	const handleStartCall = async () => {
-		audioPlayerRef.current = new AudioPlaybackService();
-		setIsCallActive(true);
+		createSession.mutate(undefined, {
+			onSuccess: () => {
+				audioPlayerRef.current = new AudioPlaybackService();
+				setIsCallActive(true);
+			},
+		});
 	};
 
 	const handleEndCall = () => {
@@ -131,7 +136,7 @@ export function VoiceAvatarPage() {
 							Dundie is waiting. Click below to start your real-time English conversation.
 						</p>
 					</div>
-					<StartCallScreen onStartCall={() => handleStartCall()} />
+					<StartCallScreen onStartCall={() => handleStartCall()} isStarting={createSession.isPending} />
 				</div>
 			</div>
 		);
