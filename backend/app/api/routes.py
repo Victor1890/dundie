@@ -6,9 +6,10 @@ from domains.auth.service import AuthService
 from domains.session.router import private_route as session_private_route
 from fastapi import APIRouter, Depends
 
-public_router = APIRouter(prefix="/api/v1")
+public_router = APIRouter(prefix="/api", tags=["public"])
 private_router = APIRouter(
-    prefix="/api/v1",
+    prefix="/api",
+    tags=["private"],
     dependencies=[Depends(AuthService.verify_token)],
 )
 
