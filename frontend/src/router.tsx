@@ -1,5 +1,6 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
+import { useAuthStore } from "@/modules/auth/store/auth.store";
 import * as TanstackQuery from "@/modules/core/integrations/tanstack-query/root-provider";
 import { routeTree } from "./routeTree.gen";
 
@@ -8,7 +9,7 @@ export function getRouter() {
 
 	const router = createTanStackRouter({
 		routeTree,
-		context,
+		context: { ...context, authStore: useAuthStore },
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
