@@ -1,11 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext } from "@tanstack/react-router";
+import type { StoreApi } from "zustand";
+import type { AuthState } from "@/modules/auth/store/auth.store";
 import { RootDocument } from "@/modules/core/root-document";
 import "unfonts.css";
 import "@/modules/ui/styles/globals.css";
 
 interface MyRouterContext {
 	queryClient: QueryClient;
+	authStore: StoreApi<AuthState>;
 }
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
