@@ -60,6 +60,7 @@ export function VoiceAvatarPage() {
 				}
 				case "full_transcription":
 				case "chunk_response": {
+					setIsSpeaking(false);
 					recordActivity(data.type);
 					break;
 				}
@@ -68,7 +69,7 @@ export function VoiceAvatarPage() {
 					setIsSpeaking(true);
 					const newLyric = {
 						id: crypto.randomUUID(),
-						text: data.texy,
+						text: data.text,
 						time: callDuration,
 					};
 					addLyric(newLyric);
