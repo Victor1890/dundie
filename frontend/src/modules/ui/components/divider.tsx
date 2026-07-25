@@ -14,7 +14,7 @@ export function Divider({
 			{...props}
 			aria-label="Divider"
 			className={cn(
-				"shrink-0 border-none bg-border",
+				"shrink-0 border-none bg-hairline",
 				orientation === "horizontal" ? "w-full h-px" : "h-full w-px",
 				className,
 			)}
