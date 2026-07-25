@@ -1,18 +1,18 @@
 import { MessageSquare, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/modules/ui/components/button";
 import { cn } from "@/modules/ui/utils";
-import { AuroraCanvas } from "../components/AuroraCanvas";
 import { CallStatusHud } from "../components/CallStatusHud";
 import { CallControls } from "../components/Controls";
 import { GrammarLabPanel } from "../components/GrammarLabPanel";
-// import { PreCallModal } from "../components/PreCallModal";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { TranscriptTab } from "../components/TranscriptTab";
 import { useAudioAnalyser, useCreateSession, useWebSocketStream } from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
 import { useLyricStore, useVoiceChatStore } from "../store";
+
+const AuroraCanvas = lazy(() => import("../components/AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
 
 export function VoiceAvatarPage() {
 	const {
@@ -141,7 +141,14 @@ export function VoiceAvatarPage() {
 							outlineColor: activity !== "ready" ? `var(${avatarColor})` : undefined,
 						}}
 					>
-						<AuroraCanvas volume={volume} color={avatarColor} className="relative w-44 h-44 md:w-56 md:h-56" />
+						<Suspense>
+							<AuroraCanvas
+								volume={volume}
+								color={avatarColor}
+								className="relative w-44 h-44 md:w-56 md:h-56"
+								label={`Dundie avatar — ${activity}`}
+							/>
+						</Suspense>
 					</div>
 					<div className="text-center space-y-1">
 						<p className="text-xs font-medium text-muted-foreground">

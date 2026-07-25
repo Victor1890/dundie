@@ -36,7 +36,7 @@ export function LyricsDisplay({ lyrics, currentTime }: LyricsDisplayProps) {
 
 	return (
 		<div ref={containerRef} className="lyrics-mask h-full overflow-y-auto scrollbar-hide px-6 py-10">
-			<div className="flex flex-col gap-6 py-20">
+			<div className="flex flex-col gap-6 py-20" aria-live="polite">
 				{lyrics.map((line, index) => {
 					const isActive = index === currentLineIndex;
 					const isPast = index < currentLineIndex;

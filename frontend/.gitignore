@@ -11,3 +11,4 @@ dist-ssr
 .vinxi
 __unconfig*
 /src/routeTree.gen.ts
+.stage2-screenshots/

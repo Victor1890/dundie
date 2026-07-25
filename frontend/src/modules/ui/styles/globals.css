@@ -264,7 +264,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-hairline outline-ring/50;
   }
   body {
     @apply bg-background text-body font-sans text-base leading-normal antialiased;
@@ -293,4 +293,15 @@
 .lyrics-mask {
   mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

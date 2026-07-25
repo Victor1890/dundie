@@ -5,6 +5,7 @@ interface AuroraCanvasProps {
 	volume: number;
 	color?: string;
 	className?: string;
+	label?: string;
 }
 
 function resolveColor(variable: string): [number, number, number] {
@@ -19,7 +20,7 @@ function resolveColor(variable: string): [number, number, number] {
 	return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [160, 156, 146];
 }
 
-export function AuroraCanvas({ volume, color = "--avatar-accent", className }: AuroraCanvasProps) {
+export function AuroraCanvas({ volume, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const p5Ref = useRef<p5 | null>(null);
 	const volumeRef = useRef(0);
@@ -144,7 +145,7 @@ export function AuroraCanvas({ volume, color = "--avatar-accent", className }: A
 
 	return (
 		<div className={className}>
-			<div ref={containerRef} className="relative w-full h-full" />
+			<div ref={containerRef} className="relative w-full h-full" role="img" aria-label={label} />
 		</div>
 	);
 }
