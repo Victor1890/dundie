@@ -5,28 +5,27 @@ import TanStackQueryDevtools from "@/modules/core/integrations/tanstack-query/de
 
 export function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="en-US" className="dark min-h-full" suppressHydrationWarning>
+		<html lang="en-US" className="min-h-full" suppressHydrationWarning>
 			<head>
 				<HeadContent />
 			</head>
-			<body
-				className="antialiased bg-background max-w-none min-h-full h-screen flex flex-col"
-				suppressHydrationWarning
-			>
+			<body className="antialiased bg-background max-w-none min-h-full h-screen flex flex-col" suppressHydrationWarning>
 				{children}
 
-				<TanStackDevtools
-					config={{
-						position: "bottom-right",
-					}}
-					plugins={[
-						{
-							name: "Tanstack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						TanStackQueryDevtools,
-					]}
-				/>
+				{import.meta.env.DEV && (
+					<TanStackDevtools
+						config={{
+							position: "bottom-right",
+						}}
+						plugins={[
+							{
+								name: "Tanstack Router",
+								render: <TanStackRouterDevtoolsPanel />,
+							},
+							TanStackQueryDevtools,
+						]}
+					/>
+				)}
 				<Scripts />
 			</body>
 		</html>

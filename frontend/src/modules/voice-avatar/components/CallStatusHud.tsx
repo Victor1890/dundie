@@ -1,17 +1,22 @@
-export function CallStatusHud() {
+import { formatDuration } from "../utils/format";
+import { ConversationActivity } from "./ConversationActivity";
+
+interface CallStatusHudProps {
+	callDuration: number;
+	label: string;
+	color: string;
+	bgColor: string;
+}
+
+export function CallStatusHud({ callDuration, label, color, bgColor }: CallStatusHudProps) {
 	return (
 		<div className="w-full flex items-center justify-between">
-			<div className="flex items-center gap-2.5 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-full backdrop-blur-md">
-				<span className="relative flex h-2 w-2">
-					<span aria-hidden="true" className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
-					<span aria-hidden="true" className="relative inline-flex rounded-full h-2 w-2 bg-success" />
-				</span>
-				<span className="text-xs font-semibold text-success tracking-wide uppercase">Active Call</span>
-			</div>
+			<ConversationActivity label={label} color={color} bgColor={bgColor} />
 
-			<div className="text-xs text-muted-foreground flex items-center gap-1">
+			<div className="flex items-center gap-4 text-xs font-mono text-muted-foreground">
+				<span className="text-foreground">{formatDuration(callDuration)}</span>
 				{/* TODO: replace with real latency measurement */}
-				<span className="font-mono text-foreground">Latency: 42ms</span>
+				<span>Latency: 42ms</span>
 			</div>
 		</div>
 	);

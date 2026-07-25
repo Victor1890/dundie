@@ -35,11 +35,8 @@ export function LyricsDisplay({ lyrics, currentTime }: LyricsDisplayProps) {
 	}, [currentLineIndex]);
 
 	return (
-		<div
-			ref={containerRef}
-			className="lyrics-mask h-full overflow-y-auto scrollbar-hide px-6 py-10"
-		>
-			<div className="flex flex-col gap-6 py-20">
+		<div ref={containerRef} className="lyrics-mask h-full overflow-y-auto scrollbar-hide px-6 py-10">
+			<div className="flex flex-col gap-6 py-20" aria-live="polite">
 				{lyrics.map((line, index) => {
 					const isActive = index === currentLineIndex;
 					const isPast = index < currentLineIndex;
@@ -49,19 +46,12 @@ export function LyricsDisplay({ lyrics, currentTime }: LyricsDisplayProps) {
 							key={`${line.text}-${line.time}-${line.id}`}
 							ref={isActive ? activeLineRef : null}
 							className={cn(
-								"text-[28px] leading-[1.14] font-semibold tracking-[-0.374px] transition-all duration-500 ease-out",
-								isActive && "text-lyrics-highlight scale-[1.02] origin-left",
-								(isPast || !isActive) && "text-lyrics-text opacity-60",
+								"text-2xl md:text-3xl leading-snug font-normal tracking-tight transition-all duration-500 ease-out",
+								isActive && "text-foreground",
+								(isPast || !isActive) && "text-muted",
 							)}
 						>
-							<span
-								className={cn(
-									"inline-block transition-all duration-300",
-									isActive && "border-b-2 border-lyrics-highlight pb-1",
-								)}
-							>
-								{line.text}
-							</span>
+							<span className="inline-block transition-all duration-300">{line.text}</span>
 						</div>
 					);
 				})}

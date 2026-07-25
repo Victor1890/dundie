@@ -1,17 +1,18 @@
-import { AudioWaveform, MessageSquare, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { MessageSquare, Sparkles } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/modules/ui/components/button";
 import { cn } from "@/modules/ui/utils";
-import { AuroraCanvas } from "../components/AuroraCanvas";
 import { CallStatusHud } from "../components/CallStatusHud";
 import { CallControls } from "../components/Controls";
 import { GrammarLabPanel } from "../components/GrammarLabPanel";
-// import { PreCallModal } from "../components/PreCallModal";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { TranscriptTab } from "../components/TranscriptTab";
 import { useAudioAnalyser, useCreateSession, useWebSocketStream } from "../hooks";
+import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
 import { useLyricStore, useVoiceChatStore } from "../store";
+
+const AuroraCanvas = lazy(() => import("../components/AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
 
 export function VoiceAvatarPage() {
 	const {
@@ -26,6 +27,16 @@ export function VoiceAvatarPage() {
 	} = useVoiceChatStore();
 
 	const { lyrics, addLyric, clearLyrics } = useLyricStore();
+	const { activity, label, color, bgColor, recordActivity } = useConversationActivity();
+
+	const avatarColor =
+		activity === "listening"
+			? "--primary"
+			: activity === "speaking"
+				? "--timeline-grep"
+				: activity === "thinking"
+					? "--timeline-thinking"
+					: "--avatar-accent";
 
 	const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
@@ -44,11 +55,17 @@ export function VoiceAvatarPage() {
 				case "interrupted": {
 					audioPlayerRef.current?.stop();
 					setIsSpeaking(false);
+					recordActivity("interrupted");
 					break;
 				}
-				case "full_response":
+				case "full_transcription":
 				case "chunk_response": {
-					if (data.type === "chunk_response") return;
+					setIsSpeaking(false);
+					recordActivity(data.type);
+					break;
+				}
+				case "full_response": {
+					recordActivity("full_response");
 					setIsSpeaking(true);
 					const newLyric = {
 						id: crypto.randomUUID(),
@@ -99,64 +116,40 @@ export function VoiceAvatarPage() {
 		};
 	}, [isCallActive, incrementDuration]);
 
-	// if (!isCallActive && !userData?.name) {
-	// 	return (
-	// 		<main className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 p-6">
-	// 			<div className="flex flex-col items-center gap-4 animate-fade-in">
-	// 				<div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-card border border-border text-primary shadow-2xl">
-	// 					<AudioWaveform className="w-8 h-8 text-primary" />
-	// 					<span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-	// 						<span
-	// 							aria-hidden="true"
-	// 							className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"
-	// 						/>
-	// 						<span aria-hidden="true" className="relative inline-flex rounded-full h-3.5 w-3.5 bg-primary" />
-	// 					</span>
-	// 				</div>
-	// 				<div className="text-center">
-	// 					<h1 className="text-xl font-bold text-foreground">{ASSISTANT_NAME}</h1>
-	// 					<p className="text-sm text-muted-foreground mt-1">Refined AI Language Companion</p>
-	// 				</div>
-	// 			</div>
-	// 			<PreCallModal open callerName={ASSISTANT_NAME} onStart={handleStartCall} />
-	// 		</main>
-	// 	);
-	// }
-
 	if (!isCallActive) {
 		return (
-			<div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-				<div className="max-w-md w-full bg-card/40 border border-border/80 rounded-3xl p-8 backdrop-blur-xl shadow-2xl text-center space-y-6">
-					<div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 border border-primary/20 text-primary">
-						<AudioWaveform className="h-10 w-10" />
-					</div>
-					<div>
-						<h2 className="text-2xl font-bold text-foreground tracking-tight">Ready for your practice session?</h2>
-						<p className="text-muted-foreground mt-2">
-							Dundie is waiting. Click below to start your real-time English conversation.
-						</p>
-					</div>
-					<StartCallScreen onStartCall={() => handleStartCall()} isStarting={createSession.isPending} />
-				</div>
+			<div className="h-full bg-background flex flex-col items-center justify-center p-6">
+				<StartCallScreen onStartCall={() => handleStartCall()} isStarting={createSession.isPending} />
 			</div>
 		);
 	}
 
 	return (
-		<div className="h-[calc(100vh-var(--header-height))] bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden">
+		<div className="h-full bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden min-h-0">
 			{/* Left Focus Panel: Main Avatar Canvas & Visualizer */}
-			<div className="flex-1 flex flex-col items-center justify-between p-8 relative border-r border-border bg-linear-to-b from-background to-card/20">
+			<div className="flex-1 flex flex-col items-center justify-between p-6 md:p-8 relative border-b lg:border-b-0 lg:border-r border-hairline bg-background min-h-0">
 				{/* Top Status HUD */}
-				<CallStatusHud />
+				<CallStatusHud callDuration={callDuration} label={label} color={color} bgColor={bgColor} />
 
 				{/* Avatar Central Arena */}
 				<div className="flex flex-col items-center justify-center my-auto gap-6">
-					<div className="relative group transition-all duration-500">
-						<div className="absolute -inset-4 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-all duration-500" />
-						<AuroraCanvas
-							volume={volume}
-							className="relative w-44 h-44 md:w-56 md:h-56 filter drop-shadow-[0_0_24px_var(--primary-glow)]"
-						/>
+					<div
+						className={cn(
+							"relative rounded-full transition-all duration-500",
+							activity !== "ready" && "outline-[3px] outline-offset-2",
+						)}
+						style={{
+							outlineColor: activity !== "ready" ? `var(${avatarColor})` : undefined,
+						}}
+					>
+						<Suspense>
+							<AuroraCanvas
+								volume={volume}
+								color={avatarColor}
+								className="relative w-44 h-44 md:w-56 md:h-56"
+								label={`Dundie avatar — ${activity}`}
+							/>
+						</Suspense>
 					</div>
 					<div className="text-center space-y-1">
 						<p className="text-xs font-medium text-muted-foreground">
@@ -172,12 +165,12 @@ export function VoiceAvatarPage() {
 			</div>
 
 			{/* Right Interactive Sidebar: Transcript and Contextual Learning insights */}
-			<div className="w-full lg:w-105 shrink-0 border-t lg:border-t-0 border-border bg-card/30 flex flex-col h-[50vh] lg:h-full">
+			<div className="w-full lg:w-96 xl:w-105 shrink-0 bg-card flex flex-col h-[50vh] lg:h-full min-h-0">
 				{/* Tab Header Selector */}
-				<div className="flex items-center justify-between border-b border-border p-4 shrink-0 bg-background/40">
+				<div className="flex items-center justify-between border-b border-hairline p-4 shrink-0 bg-card">
 					<div
 						role="tablist"
-						className="flex items-center gap-1 p-1 bg-background border border-border rounded-xl"
+						className="flex items-center gap-1 p-1 bg-card border border-hairline rounded-lg"
 						onKeyDown={(e) => {
 							if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 								e.preventDefault();
@@ -191,12 +184,7 @@ export function VoiceAvatarPage() {
 							aria-controls="panel-transcript"
 							variant={activeTab === "transcript" ? "secondary" : "ghost"}
 							onClick={() => setActiveTab("transcript")}
-							className={cn(
-								"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold",
-								activeTab === "transcript"
-									? "shadow-inner hover:bg-secondary hover:text-foreground dark:hover:bg-secondary dark:hover:text-foreground"
-									: "hover:bg-muted hover:text-foreground dark:hover:bg-muted dark:hover:text-foreground",
-							)}
+							className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
 						>
 							<MessageSquare className="w-3.5 h-3.5 text-primary" />
 							Transcript
@@ -207,14 +195,9 @@ export function VoiceAvatarPage() {
 							aria-controls="panel-insights"
 							variant={activeTab === "insights" ? "secondary" : "ghost"}
 							onClick={() => setActiveTab("insights")}
-							className={cn(
-								"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold",
-								activeTab === "insights"
-									? "shadow-inner hover:bg-secondary hover:text-foreground dark:hover:bg-secondary dark:hover:text-foreground"
-									: "hover:bg-muted hover:text-foreground dark:hover:bg-muted dark:hover:text-foreground",
-							)}
+							className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
 						>
-							<Sparkles className="w-3.5 h-3.5 text-info" />
+							<Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
 							Grammar Lab
 						</Button>
 					</div>

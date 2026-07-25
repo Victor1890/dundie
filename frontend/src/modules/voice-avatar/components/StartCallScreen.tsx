@@ -13,14 +13,13 @@ export function StartCallScreen({ onStartCall, isStarting }: StartCallScreenProp
 			<div className="flex flex-col items-center justify-center gap-10">
 				<VoiceAvatar mode="idle" />
 
-				<Button
-					onClick={onStartCall}
-					disabled={isStarting}
-					className="w-42.5 h-12 flex justify-center items-center duration-300 gap-2 transition-all px-8 py-4 bg-foreground hover:bg-primary text-primary-foreground rounded-full text-lg hover:scale-105"
-				>
-					<Phone className="size-5" />
-					{isStarting ? "Connecting..." : "Start Call"}
-				</Button>
+				<div className="flex flex-col items-center gap-4">
+					<h1 className="text-3xl font-normal tracking-tight text-foreground">Start a call</h1>
+					<Button onClick={onStartCall} disabled={isStarting} size="lg" className="w-full max-w-xs">
+						<Phone className="size-5" />
+						{isStarting ? "Connecting..." : "Start Call"}
+					</Button>
+				</div>
 			</div>
 		</div>
 	);

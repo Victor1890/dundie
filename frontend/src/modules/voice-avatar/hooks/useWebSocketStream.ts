@@ -14,7 +14,7 @@ type WsMessage =
 	  }
 	| {
 			type: "full_response",
-			texy: string,
+			text: string,
 			done: boolean,
 			latency_ms: number,
 	}

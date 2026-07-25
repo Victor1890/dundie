@@ -7,9 +7,7 @@ interface Props {
 export function MainLayout({ children }: Readonly<Props>) {
 	return (
 		<DefaultLayout>
-			<main className="font-inter h-full overflow-y-auto min-h-0 relative bg-background">
-				{children}
-			</main>
+			<main className="flex-1 min-h-0 overflow-y-auto relative font-sans bg-background">{children}</main>
 		</DefaultLayout>
 	);
 }
