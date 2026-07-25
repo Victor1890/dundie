@@ -16,28 +16,13 @@ const config = defineConfig({
 			google: {
 				families: [
 					{
-						name: "Geist",
-						styles: "wght@400;500;600;700",
-						defer: true,
-					},
-					{
-						name: "Geist Mono",
-						styles: "wght@400;500;600;700",
-						defer: true,
-					},
-					{
-						name: "Geist Fallback",
-						styles: "wght@400;500;600;700",
-						defer: true,
-					},
-					{
-						name: "Geist Mono Fallback",
-						styles: "wght@400;500;600;700",
-						defer: true,
-					},
-					{
 						name: "Inter",
 						styles: "wght@400;500;600;700",
+						defer: true,
+					},
+					{
+						name: "JetBrains Mono",
+						styles: "wght@400;500",
 						defer: true,
 					},
 				],
