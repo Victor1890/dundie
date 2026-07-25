@@ -7,17 +7,16 @@ interface VoiceAvatarProps {
 	readonly mode: AvatarMode;
 }
 
-function resolveAvatarColor(): [number, number, number] {
+function resolveAvatarColor(variable = "--avatar-accent"): [number, number, number] {
 	const el = document.createElement("span");
-	el.classList.add("bg-avatar-color/10");
-	// el.style.color = "var(--color-avatar-color)";
+	el.style.color = `var(${variable})`;
 	el.style.position = "absolute";
 	el.style.visibility = "hidden";
 	document.body.appendChild(el);
 	const raw = getComputedStyle(el).color;
 	document.body.removeChild(el);
 	const m = raw.match(/\d+/g);
-	return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [52, 199, 89];
+	return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [160, 156, 146];
 }
 
 export function VoiceAvatar({ mode }: VoiceAvatarProps) {
@@ -25,7 +24,7 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 	const rafRef = useRef<number>(0);
 	const scaleRef = useRef(1);
-	const colorRgbRef = useRef<[number, number, number]>([52, 199, 89]);
+	const colorRgbRef = useRef<[number, number, number]>(resolveAvatarColor());
 	const [fallback, setFallback] = useState(false);
 	const [dims, setDims] = useState({ width: 0, height: 0 });
 
@@ -115,8 +114,6 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 			const { width, height } = canvas;
 			const cx = width / 2;
 			const cy = height / 2;
-			// baseRadius: orb = half the container logical size, in device pixels
-			// canvas buffer = 1.56 * container * dpr → fraction = 0.5 / 1.56 ≈ 0.32
 			const baseRadius = Math.min(width, height) * 0.32;
 
 			const [r, g, b] = colorRgbRef.current;
@@ -126,78 +123,53 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 			ctx.save();
 
 			if (mode === "speaking") {
-				// speaking -> halo moves only
 				const haloPulse = 1 + Math.sin((elapsed / 260) * Math.PI * 2) * 0.08;
 
-				// Outer ring static
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius * 1.4, 0, Math.PI * 2);
 				ctx.strokeStyle = rgba();
 				ctx.lineWidth = dpr;
 				ctx.stroke();
 
-				// Halo animated
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius * 1.2 * haloPulse, 0, Math.PI * 2);
-				ctx.fillStyle = rgba();
+				ctx.fillStyle = rgba(0.12);
 				ctx.fill();
 
-				// Main orb static
-				const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, baseRadius);
-				grd.addColorStop(0, rgba());
-				grd.addColorStop(1, rgba());
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-				ctx.fillStyle = grd;
-				ctx.shadowColor = rgba();
-				ctx.shadowBlur = 20 * dpr;
+				ctx.fillStyle = rgba(0.8);
 				ctx.fill();
 			} else if (mode === "listening") {
-				// listening -> outer ring moves only
 				const ringPulse = 1 + Math.sin((elapsed / 2000) * Math.PI * 2) * 0.06;
 
-				// Outer ring animated
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius * 1.3 * ringPulse, 0, Math.PI * 2);
 				ctx.strokeStyle = rgba();
 				ctx.lineWidth = dpr;
 				ctx.stroke();
 
-				// Halo static
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius * 1.2, 0, Math.PI * 2);
-				ctx.fillStyle = rgba();
+				ctx.fillStyle = rgba(0.12);
 				ctx.fill();
 
-				// Main orb static
-				const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, baseRadius);
-				grd.addColorStop(0, rgba());
-				grd.addColorStop(1, rgba());
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-				ctx.fillStyle = grd;
-				ctx.shadowColor = rgba();
-				ctx.shadowBlur = 15 * dpr;
+				ctx.fillStyle = rgba(0.8);
 				ctx.fill();
 			} else {
-				// Idle — static orb
 				scaleRef.current = 1;
 
-				// Outer ring
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius * 1.3, 0, Math.PI * 2);
-				ctx.strokeStyle = rgba();
+				ctx.strokeStyle = rgba(0.6);
 				ctx.lineWidth = dpr;
 				ctx.stroke();
 
-				const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, baseRadius);
-				grd.addColorStop(0, rgba());
-				grd.addColorStop(1, rgba());
 				ctx.beginPath();
 				ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-				ctx.fillStyle = grd;
-				ctx.shadowColor = rgba();
-				ctx.shadowBlur = 10 * dpr;
+				ctx.fillStyle = rgba(0.5);
 				ctx.fill();
 			}
 
@@ -222,23 +194,15 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 				<div className="relative">
 					<div
 						className={cn(
-							"absolute inset-0 rounded-full border border-avatar-color/20 transition-transform duration-500",
+							"absolute inset-0 rounded-full border border-[var(--avatar-accent)]/20 transition-transform duration-500",
 							isPlaying ? "animate-pulse scale-[1.4]" : "scale-[1.3]",
 						)}
 					/>
 					<div
-						className={cn(
-							"absolute inset-0 rounded-full bg-avatar-color/10 transition-all duration-200",
-						)}
+						className={cn("absolute inset-0 rounded-full bg-[var(--avatar-accent)]/10 transition-all duration-200")}
 						style={{ transform: `scale(${isPlaying ? 1.2 : 1})` }}
 					/>
-					<div
-						className={cn(
-							"relative w-32 h-32 md:w-44 md:h-44 rounded-full",
-							"bg-linear-to-br from-avatar-color to-avatar-color/80",
-							"shadow-lg shadow-avatar-color/20",
-						)}
-					/>
+					<div className="relative w-32 h-32 md:w-44 md:h-44 rounded-full bg-[var(--avatar-accent)]" />
 				</div>
 			</div>
 		);
@@ -246,10 +210,7 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 
 	return (
 		<div className="flex flex-col items-center">
-			<div
-				ref={containerRef}
-				className="relative w-32 h-32 md:w-44 md:h-44 rounded-full"
-			/>
+			<div ref={containerRef} className="relative w-32 h-32 md:w-44 md:h-44 rounded-full" />
 		</div>
 	);
 }

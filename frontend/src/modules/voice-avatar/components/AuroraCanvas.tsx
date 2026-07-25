@@ -3,18 +3,32 @@ import { useEffect, useRef } from "react";
 
 interface AuroraCanvasProps {
 	volume: number;
+	color?: string;
 	className?: string;
 }
 
-const AURORA_R = 199;
-const AURORA_G = 207;
-const AURORA_B = 161;
+function resolveColor(variable: string): [number, number, number] {
+	const el = document.createElement("span");
+	el.style.color = `var(${variable})`;
+	el.style.position = "absolute";
+	el.style.visibility = "hidden";
+	document.body.appendChild(el);
+	const raw = getComputedStyle(el).color;
+	document.body.removeChild(el);
+	const m = raw.match(/\d+/g);
+	return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [160, 156, 146];
+}
 
-export function AuroraCanvas({ volume, className }: AuroraCanvasProps) {
+export function AuroraCanvas({ volume, color = "--avatar-accent", className }: AuroraCanvasProps) {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const p5Ref = useRef<p5 | null>(null);
 	const volumeRef = useRef(0);
 	const targetVolumeRef = useRef(0);
+	const colorRgbRef = useRef<[number, number, number]>(resolveColor(color));
+
+	useEffect(() => {
+		colorRgbRef.current = resolveColor(color);
+	}, [color]);
 
 	useEffect(() => {
 		targetVolumeRef.current = volume;
@@ -42,57 +56,54 @@ export function AuroraCanvas({ volume, className }: AuroraCanvasProps) {
 				volumeRef.current += (targetVolumeRef.current - volumeRef.current) * 0.15;
 				const vol = volumeRef.current;
 
-				// WEBGL mode: (0,0) is already the canvas center — no translate needed
 				const w = p.width;
 				const h = p.height;
 				const baseRadius = Math.min(w, h) * 0.32;
 				const audioScale = 1 + vol * 0.45;
 
+				const [r, g, b] = colorRgbRef.current;
+
 				p.clear();
 				p.noStroke();
 
-				// Outer ring
 				const outerRingRadius = baseRadius * 1.4 * audioScale;
 
 				p.push();
-				p.stroke(AURORA_R, AURORA_G, AURORA_B, 128);
+				p.stroke(r, g, b, 128);
 				p.strokeWeight(1.5);
 				p.noFill();
 				p.ellipse(0, 0, outerRingRadius * 2, outerRingRadius * 2);
 
-				p.stroke(AURORA_R, AURORA_G, AURORA_B, 64);
+				p.stroke(r, g, b, 64);
 				p.strokeWeight(1);
 				p.ellipse(0, 0, outerRingRadius * 2.3, outerRingRadius * 2.3);
-
 				p.pop();
 
-				// Halo
 				const haloRadius = baseRadius * 1.2 * audioScale;
 
 				p.push();
 				p.noStroke();
-				p.fill(AURORA_R, AURORA_G, AURORA_B, 30);
+				p.fill(r, g, b, 30);
 				p.ellipse(0, 0, haloRadius * 2, haloRadius * 2);
 				p.pop();
 
-				// Main orb
 				const orbRadius = baseRadius * audioScale;
 
 				p.push();
 				p.noStroke();
 
 				for (let i = 5; i >= 1; i--) {
-					p.fill(AURORA_R, AURORA_G, AURORA_B, 15 - i * 2);
+					p.fill(r, g, b, 15 - i * 2);
 					p.ellipse(0, 0, (orbRadius + i * 8) * 2, (orbRadius + i * 8) * 2);
 				}
 
-				p.fill(AURORA_R, AURORA_G, AURORA_B, 200);
+				p.fill(r, g, b, 200);
 				p.ellipse(0, 0, orbRadius * 2, orbRadius * 2);
 
-				p.fill(AURORA_R + 20, AURORA_G + 20, AURORA_B + 20, 150);
+				p.fill(r + 20, g + 20, b + 20, 150);
 				p.ellipse(0, 0, orbRadius * 1.4, orbRadius * 1.4);
 
-				p.fill(AURORA_R + 40, AURORA_G + 40, AURORA_B + 40, 100);
+				p.fill(r + 40, g + 40, b + 40, 100);
 				p.ellipse(0, 0, orbRadius * 0.8, orbRadius * 0.8);
 
 				p.pop();
@@ -108,7 +119,6 @@ export function AuroraCanvas({ volume, className }: AuroraCanvasProps) {
 				return;
 			}
 
-			// Remove orphaned default P2D canvas p5 creates before setup()
 			for (let i = 1; i < canvases.length; i++) {
 				canvases[i].remove();
 			}
