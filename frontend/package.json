@@ -19,7 +19,8 @@
     "test": "vitest run",
     "format": "biome format",
     "lint": "biome lint",
-    "check": "biome check"
+    "check": "biome check",
+    "generate:routerTree": "pnpx @tanstack/router-cli generate"
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.0",
