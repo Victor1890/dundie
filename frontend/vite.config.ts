@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import Unfonts from "unplugin-fonts/vite";
+import { devtools as tanStackDevtools } from '@tanstack/devtools-vite'
 import { defineConfig } from "vite";
 
 const config = defineConfig({
@@ -10,6 +11,7 @@ const config = defineConfig({
 	resolve: { tsconfigPaths: true },
 	plugins: [
 		tailwindcss(),
+		tanStackDevtools(),
 		Unfonts({
 			google: {
 				families: [
