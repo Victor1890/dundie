@@ -1,13 +1,13 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useLogin } from "../hooks";
 import type { LoginPayload } from "@/modules/auth/services/interface";
+import { useLogin } from "../hooks/use-auth";
+import { AuthCard } from "../components/auth-card";
+import { Label } from "@/modules/ui/components/label";
+import { Input } from "@/modules/ui/components/input";
+import { Button } from "@/modules/ui/components/button";
 
-interface LoginPageProps {
-  redirect_to: string;
-}
-
-export function LoginPage({ redirect_to }: LoginPageProps) {
+export function LoginPage() {
   const navigate = useNavigate();
   const login = useLogin();
   const [payload, setPayload] = useState<LoginPayload>({
@@ -19,7 +19,7 @@ export function LoginPage({ redirect_to }: LoginPageProps) {
     e.preventDefault();
     login.mutate(payload, {
       onSuccess: () => {
-        navigate({ to: redirect_to });
+        navigate({ to: "/session" });
       },
     });
   };
@@ -31,7 +31,7 @@ export function LoginPage({ redirect_to }: LoginPageProps) {
       footer={
         <p className="text-center text-sm text-muted-foreground">
           Don't have an account?{" "}
-          <Link to="/register" className="text-primary hover:underline">
+          <Link to="/auth/register" className="text-primary hover:underline">
             Sign up
           </Link>
         </p>
@@ -44,8 +44,10 @@ export function LoginPage({ redirect_to }: LoginPageProps) {
             id="email"
             type="email"
             placeholder="user@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            value={payload.email}
+            onChange={(e) =>
+              setPayload((prev) => ({ ...prev, email: e.target.value }))
+            }
             required
           />
         </div>
@@ -56,8 +58,10 @@ export function LoginPage({ redirect_to }: LoginPageProps) {
             id="password"
             type="password"
             placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            value={payload.password}
+            onChange={(e) =>
+              setPayload((prev) => ({ ...prev, password: e.target.value }))
+            }
             required
           />
         </div>

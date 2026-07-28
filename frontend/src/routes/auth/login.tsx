@@ -17,6 +17,5 @@ export const Route = createFileRoute("/auth/login")({
 });
 
 function LoginPage() {
-  const { redirect_to } = Route.useSearch();
-  return <LoginPageComp redirect_to={redirect_to ?? "/"} />;
+  return <LoginPageComp />;
 }
