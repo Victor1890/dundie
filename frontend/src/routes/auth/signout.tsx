@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useAppSession } from "@/modules/auth/session";
 import { deleteCookie } from "@tanstack/react-start/server";
@@ -14,6 +14,11 @@ const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
     sameSite: "lax",
     secure: import.meta.env.PROD,
     domain: import.meta.env.DD_SESSION_COOKIE_NAME,
+  });
+
+  throw redirect({
+    to: "/",
+    statusCode: 302,
   });
 });
 
