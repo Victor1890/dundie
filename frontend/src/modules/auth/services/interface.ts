@@ -19,3 +19,6 @@ export interface UserResponse {
 	createdAt: string;
 	lastLoginAt?: string;
 }
+
+
+export type User = UserResponse;
