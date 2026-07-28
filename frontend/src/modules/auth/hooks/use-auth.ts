@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import type { LoginPayload, RegisterPayload } from "../services/interface";
 import { authProvider } from "../services/api";
+import { signInFn } from "../services/server";
 
 export function useLogin() {
 	return useMutation({
-		mutationFn: (payload: LoginPayload) => authProvider.login(payload)
+		mutationFn: (data: LoginPayload) => signInFn({ data })
 	});
 }
 
