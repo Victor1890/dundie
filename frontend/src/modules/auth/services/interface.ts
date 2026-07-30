@@ -20,5 +20,4 @@ export interface UserResponse {
 	lastLoginAt?: string;
 }
 
-
 export type User = UserResponse;
