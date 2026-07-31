@@ -47,7 +47,7 @@ export function ContentSection2() {
 						<ScrollReveal delay={300}>
 							<div className="mt-2">
 								<Link
-									to="/auth/signup"
+									to="/session"
 									className="text-sm font-medium text-white underline underline-offset-2 hover:text-white/80 transition-colors"
 								>
 									Start Speaking

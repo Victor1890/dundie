@@ -8,7 +8,7 @@ export function ContentSection1() {
 				<div className="flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_clamp(320px,40vw,480px)] md:items-center md:gap-x-8 lg:gap-x-16">
 					{/* Text column */}
 					<ScrollReveal>
-						<div className="flex w-full max-w-[475px] flex-col gap-4 md:gap-6">
+						<div className="flex w-full max-w-118.75 flex-col gap-4 md:gap-6">
 							<h2 className="text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight text-foreground leading-none text-balance">
 								A conversation that
 								<br />
@@ -24,7 +24,7 @@ export function ContentSection1() {
 							</p>
 							<div className="mt-2">
 								<Link
-									to="/auth/signup"
+									to="/session"
 									className="text-sm font-medium text-foreground underline underline-offset-2 hover:text-primary transition-colors"
 								>
 									Start Speaking
@@ -36,7 +36,7 @@ export function ContentSection1() {
 					{/* Image column — product mockup */}
 					<ScrollReveal delay={150}>
 						<div className="mt-10 md:mt-0 flex w-full justify-center md:justify-end">
-							<div className="w-full md:max-w-[480px] shrink-0 overflow-hidden rounded-xl border border-hairline">
+							<div className="w-full md:max-w-120 shrink-0 overflow-hidden rounded-xl border border-hairline">
 								<img
 									src="https://images.unsplash.com/photo-1589156191108-c762ff4b96ab?w=800&q=80&auto=format"
 									srcSet="https://images.unsplash.com/photo-1589156191108-c762ff4b96ab?w=600&q=80&auto=format 600w, https://images.unsplash.com/photo-1589156191108-c762ff4b96ab?w=800&q=80&auto=format 800w"
@@ -44,7 +44,7 @@ export function ContentSection1() {
 									alt="Person studying with headphones"
 									loading="lazy"
 									decoding="async"
-									className="w-full h-auto aspect-[4/3] object-cover"
+									className="w-full h-auto aspect-4/3 object-cover"
 								/>
 							</div>
 						</div>
