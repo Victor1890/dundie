@@ -27,7 +27,7 @@ export function ContentSection1() {
 									to="/auth/signup"
 									className="text-sm font-medium text-foreground underline underline-offset-2 hover:text-primary transition-colors"
 								>
-									Create Account
+									Start Speaking
 								</Link>
 							</div>
 						</div>
