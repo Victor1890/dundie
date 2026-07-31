@@ -3,6 +3,7 @@ import { Divider } from "@/modules/ui/components/divider";
 import { RHFCombobox } from "./rhf/RHFCombobox";
 import { RHFDatePicker } from "./rhf/RHFDatePicker";
 import { RHFInput } from "./rhf/RHFInput";
+import { RHFPasswordInput } from "./rhf/RHFPasswordInput";
 import { RHFPatternInput } from "./rhf/RHFPatternInput";
 import { RHFTextarea } from "./rhf/RHFTextarea";
 // import { RHFFile } from "./rhf/RHFFile";
@@ -57,6 +58,32 @@ export function FieldRenderer<T extends FieldValues = any>({ field, control }: F
 					readOnly={field.readOnly}
 					placeholder={field.placeholder}
 					type={type}
+					value={stringValue}
+					onChange={(event) => {
+						const value = event.target.value;
+						field.handleChange?.(value);
+					}}
+					onCopy={(e) => {
+						if (field.copyable === false) e.preventDefault();
+					}}
+					onPaste={(e) => {
+						if (field.pasteable === false) e.preventDefault();
+					}}
+					required={field.required}
+					description={field.description?.content}
+					descriptionPosition={field.description?.position}
+					alert={field.alert}
+				/>
+			);
+		case "password":
+			return (
+				<RHFPasswordInput
+					name={name}
+					control={control as Control<FieldValues>}
+					label={field.label}
+					disabled={field.disabled}
+					readOnly={field.readOnly}
+					placeholder={field.placeholder}
 					value={stringValue}
 					onChange={(event) => {
 						const value = event.target.value;
