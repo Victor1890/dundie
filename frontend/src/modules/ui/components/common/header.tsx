@@ -1,11 +1,10 @@
 import { AudioWaveform, LogOut, User } from "lucide-react";
-import { useLogout } from "@/modules/auth/hooks";
-import { useAuthStore } from "@/modules/auth/store/auth.store";
 import { Button } from "@/modules/ui/components/button";
+import { Link, useRouteContext } from "@tanstack/react-router";
+import { Route } from '@/routes/__root'
 
 export function Header() {
-	const user = useAuthStore((s) => s.user);
-	const logout = useLogout();
+	const ctx = useRouteContext({ from: Route.id })
 
 	return (
 		<header className="bg-background border-b border-hairline">
@@ -16,11 +15,13 @@ export function Header() {
 				</div>
 
 				<div className="flex items-center gap-2">
-					{user ? (
+					{ctx.session.isLogged ? (
 						<>
-							<span className="text-sm text-muted-foreground hidden sm:inline">{user.email}</span>
-							<Button variant="ghost" size="icon" onClick={() => logout.mutate()} disabled={logout.isPending}>
-								<LogOut className="w-4 h-4" />
+							<span className="text-sm text-muted-foreground hidden sm:inline">{ctx.session.user?.email}</span>
+							<Button asChild variant="ghost" size="icon">
+								<Link to="/auth/signout">
+									<LogOut className="w-4 h-4" />
+								</Link>
 							</Button>
 						</>
 					) : (

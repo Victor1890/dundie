@@ -10,8 +10,8 @@ class AuthProvider extends BaseFetchProvider {
 		return this._post<TokenResponse>("/auth/login", payload);
 	}
 
-	async me() {
-		return this.get<UserResponse>("/auth/me");
+	async me(options?: { query?: Record<string, any>; headers?: Record<string, string> }) {
+		return this.get<UserResponse>("/auth/me", options?.query, options?.headers);
 	}
 
 	async logout() {
