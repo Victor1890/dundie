@@ -3,12 +3,6 @@ import { AudioWaveform, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Route } from "@/routes/__root";
 
-const NAV_LINKS = [
-	{ label: "Features", href: "#features" },
-	{ label: "How It Works", href: "#how-it-works" },
-	{ label: "FAQ", href: "#faq" },
-];
-
 export function LandingNav() {
 	const [open, setOpen] = useState(false);
 	const [scrolled, setScrolled] = useState(false);
@@ -43,20 +37,6 @@ export function LandingNav() {
 					</div>
 					<span className="text-sm font-medium">Dundie</span>
 				</Link>
-
-				<div className="hidden md:flex items-center gap-8">
-					{NAV_LINKS.map((link) => (
-						<a
-							key={link.href}
-							href={link.href}
-							className={`text-sm font-medium transition-colors duration-300 ${
-								scrolled ? "text-muted-foreground hover:text-foreground" : "text-muted-foreground hover:text-foreground"
-							}`}
-						>
-							{link.label}
-						</a>
-					))}
-				</div>
 
 				<div className="hidden md:flex items-center gap-4">
 					{ctx.session.isLogged ? (
@@ -104,17 +84,7 @@ export function LandingNav() {
 
 			{open && (
 				<div className="md:hidden border-t border-hairline bg-background px-5 py-4 space-y-3">
-					{NAV_LINKS.map((link) => (
-						<a
-							key={link.href}
-							href={link.href}
-							className="block text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-							onClick={() => setOpen(false)}
-						>
-							{link.label}
-						</a>
-					))}
-					<div className="pt-2 border-t border-hairline space-y-2">
+					<div className="space-y-2">
 						{ctx.session.isLogged ? (
 							<Link
 								to="/session"

@@ -7,8 +7,8 @@ export function ContentSection2() {
 			{/* Photo background */}
 			<div className="absolute inset-0 z-0" aria-hidden="true">
 				<img
-					src="https://images.unsplash.com/photo-1590608897129-79da98d15de6?w=1920&q=80&auto=format"
-					srcSet="https://images.unsplash.com/photo-1590608897129-79da98d15de6?w=800&q=80&auto=format 800w, https://images.unsplash.com/photo-1590608897129-79da98d15de6?w=1280&q=80&auto=format 1280w, https://images.unsplash.com/photo-1590608897129-79da98d15de6?w=1920&q=80&auto=format 1920w"
+					src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1920&q=80&auto=format"
+					srcSet="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80&auto=format 800w, https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1280&q=80&auto=format 1280w, https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1920&q=80&auto=format 1920w"
 					sizes="100vw"
 					alt=""
 					loading="lazy"
