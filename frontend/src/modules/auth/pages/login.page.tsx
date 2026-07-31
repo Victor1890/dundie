@@ -1,6 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import type { LoginPayload } from "@/modules/auth/services/interface";
 import { Button } from "@/modules/ui/components/button";
 import { FormFieldBuild } from "@/modules/ui/components/common/form-builder";
@@ -73,7 +72,7 @@ export function LoginPage() {
 
           <p className="text-center text-sm text-muted-foreground">
             Don't have an account?{" "}
-            <Link to="/auth/register" className="text-primary hover:underline">
+            <Link to="/auth/signup" className="text-primary hover:underline">
               Sign up
             </Link>
           </p>
