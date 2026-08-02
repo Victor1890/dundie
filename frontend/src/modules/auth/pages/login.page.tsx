@@ -7,7 +7,7 @@ import type { IFieldConfig } from "@/modules/ui/components/common/form-builder/t
 import { Form } from "@/modules/ui/components/form";
 import { zodResolver } from "@/modules/ui/components/form/resolver";
 import { useLogin } from "../hooks/use-auth";
-import { AuthLayout } from "../components/auth-layout";
+import { AuthLayout } from "../../ui/components/layout/auth";
 import { SchemaPathBuilder } from "@/modules/ui/components/common/form-builder/libs/schema-path-builder";
 
 const fields: Array<IFieldConfig<LoginPayload>> = [

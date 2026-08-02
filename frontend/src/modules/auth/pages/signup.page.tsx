@@ -2,15 +2,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { Button } from "@/modules/ui/components/button";
 import { FormFieldBuild } from "@/modules/ui/components/common/form-builder";
-import type { IFieldConfig } from "@/modules/ui/components/common/form-builder/types";
 import { Form } from "@/modules/ui/components/form";
 import { zodResolver } from "@/modules/ui/components/form/resolver";
-import { AuthLayout } from "../components/auth-layout";
+import { AuthLayout } from "../../ui/components/layout/auth";
 import { useRegister } from "../hooks/use-auth";
 import { SchemaPathBuilder } from "@/modules/ui/components/common/form-builder/libs/schema-path-builder";
 import {
   FieldWizardActionTypeEnum,
   FieldWizardOperatorEnum,
+  type IFormWizardField,
   type IFormWizardLogic,
 } from "@/modules/ui/components/common/form-builder/form.types";
 
@@ -33,42 +33,71 @@ interface SignupFormData {
 //     path: ["confirmPassword"],
 //   });
 
-const fields: Array<IFieldConfig<SignupFormData>> = [
+const fields: Array<IFormWizardField> = [
   {
     label: "Full Name",
     name: "name",
     type: "text",
     placeholder: "John Doe",
-    required: true,
+    rules: [
+      {
+        type: "nonempty",
+        message: "Name is required.",
+      },
+    ],
   },
   {
     label: "Email",
     name: "email",
     type: "text",
     placeholder: "m@example.com",
-    required: true,
     description: {
       content:
         "We'll use this to contact you. We will not share your email with anyone else.",
     },
+    rules: [
+      {
+        type: "nonempty",
+        message: "Email is required.",
+      },
+      {
+        type: "email",
+        message: "Please enter a valid email address.",
+      },
+    ],
   },
   {
     label: "Password",
     name: "password",
     type: "password",
-    required: true,
     description: {
       content: "Must be at least 8 characters long.",
     },
+    rules: [
+      {
+        type: "nonempty",
+        message: "Password is required.",
+      },
+      {
+        type: "min",
+        value: 8,
+        message: "Password must be at least 8 characters long.",
+      },
+    ],
   },
   {
     label: "Confirm Password",
     name: "confirmPassword",
     type: "password",
-    required: true,
     description: {
       content: "Please confirm your password.",
     },
+    rules: [
+      {
+        type: "nonempty",
+        message: "Please confirm your password.",
+      },
+    ],
   },
 ];
 
