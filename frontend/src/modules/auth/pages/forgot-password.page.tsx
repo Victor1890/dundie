@@ -1,4 +1,4 @@
-import { AuthLayout } from "../components/auth-layout";
+import { AuthLayout } from "../../ui/components/layout/auth";
 import { Link } from "@tanstack/react-router";
 
 export function ForgotPasswordPage() {

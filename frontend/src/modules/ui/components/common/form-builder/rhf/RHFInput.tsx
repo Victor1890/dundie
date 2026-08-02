@@ -36,7 +36,7 @@ export const RHFInput = memo(function RHFInput<T extends FieldValues>({
             alert={props.alert}
             className="font-inter"
           >
-            <FormControl className="mt-3">
+            <FormControl className="mt-2">
               <Input
                 {...field}
                 {...props}

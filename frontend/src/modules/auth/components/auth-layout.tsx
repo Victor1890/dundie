@@ -23,9 +23,11 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 			</div>
 			<div className="relative hidden bg-muted lg:block">
 				<img
-					src="/placeholder.svg"
-					alt=""
+					src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1280&q=80&auto=format"
+					alt="Open book with notes and glasses"
 					className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
+					loading="lazy"
+					decoding="async"
 				/>
 			</div>
 		</div>
