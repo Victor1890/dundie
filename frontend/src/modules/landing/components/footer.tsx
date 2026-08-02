@@ -4,11 +4,10 @@ import { LEGAL_LINKS, NAVBAR_LINKS, PRODUCT_LINKS } from "../constant";
 
 export function LandingFooter() {
 	return (
-		<footer className="sticky bottom-0 -z-10 flex w-full min-w-0 flex-col isolate bg-foreground text-background">
+		<footer className="relative flex w-full min-w-0 flex-col bg-foreground text-background">
 			<div className="relative z-10 flex min-h-0 flex-1 flex-col box-border py-12 sm:py-20">
 				<div className="layout-container flex min-h-0 min-w-0 flex-1 flex-col px-5 md:px-4">
 					<div className="flex min-h-0 flex-1 flex-col">
-						{/* Logo — low opacity */}
 						<Link
 							to="/"
 							aria-label="Dundie home"
@@ -20,7 +19,6 @@ export function LandingFooter() {
 							<span className="ml-2 text-sm font-medium text-background">Dundie</span>
 						</Link>
 
-						{/* Nav grid */}
 						<div className="mt-auto flex w-full flex-col gap-8 sm:gap-12">
 							<nav
 								aria-label="Footer"
@@ -49,9 +47,8 @@ export function LandingFooter() {
 								</div>
 							</nav>
 
-							{/* Copyright */}
 							<div className="flex flex-col items-start gap-2 pt-1 text-xs text-background/30 font-light">
-								<p>© {new Date().getFullYear()} Dundie. All rights reserved.</p>
+								<p>&copy; {new Date().getFullYear()} Dundie. All rights reserved.</p>
 								<p>Alpha</p>
 							</div>
 						</div>
