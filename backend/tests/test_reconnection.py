@@ -6,7 +6,6 @@ import time
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from config import AppConfig
 from domains.session.manager import SessionConflictError, SessionManager
 

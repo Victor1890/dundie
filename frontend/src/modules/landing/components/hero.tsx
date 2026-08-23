@@ -40,7 +40,7 @@ export function HeroSection() {
 					<ScrollReveal delay={150}>
 						<div className="mt-8 flex flex-col sm:flex-row gap-3">
 							<Button asChild size="lg">
-								<Link to="/auth/signup">
+								<Link to="/session">
 									Start Speaking Free
 									<ArrowRight className="size-4 ml-1" />
 								</Link>

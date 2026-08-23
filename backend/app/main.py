@@ -89,12 +89,11 @@ app.add_middleware(
 )
 
 
-from api.routes import private_router, public_router  # noqa: E402
-from domains.session.router import router as session_router  # noqa: E402
+from api.routes import api_router  # noqa: E402
+from domains.session.router import ws_router  # noqa: E402
 
-app.include_router(public_router)
-app.include_router(private_router)
-app.include_router(session_router)
+app.include_router(api_router)
+app.include_router(ws_router)
 
 
 @app.get("/", include_in_schema=False)

@@ -6,23 +6,17 @@ import logging
 from datetime import datetime, timezone
 
 from db.database import get_db
-from db.models import Message, Session, User
+from db.models import Message, Session
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
 
-async def create_db_session(session_id: str, user_uuid: str) -> int | None:
+async def create_db_session(session_id: str) -> int | None:
     """Create a Session row in DB. Returns session DB id, or None on failure."""
     try:
         async for db in get_db():
-            result = await db.execute(select(User).where(User.uuid == user_uuid))
-            user = result.scalar_one_or_none()
-            if user is None:
-                logger.warning(f"User {user_uuid[:8]}... not found, skipping session persist")
-                return None
-
-            session = Session(uuid=session_id, user_id=user.id, status="active")
+            session = Session(uuid=session_id, status="active")
             db.add(session)
             await db.commit()
             await db.refresh(session)

@@ -59,9 +59,9 @@ Per-connection coordinator. One instance per WebSocket client.
 
 ```python
 class SessionState(Enum):
-    IDLE = auto()        # Waiting for audio
-    LISTENING = auto()   # User speaking, buffering
-    THINKING = auto()    # Generating response
+    IDLE = auto()  # Waiting for audio
+    LISTENING = auto()  # User speaking, buffering
+    THINKING = auto()  # Generating response
     RESPONDING = auto()  # Response sent
 ```
 
@@ -111,7 +111,7 @@ class SessionHandler:
 ```python
 def interrupt(self) -> None:
     if self._is_responding:
-        self._interrupt_event.set()      # Signal to stop
+        self._interrupt_event.set()  # Signal to stop
         self._is_responding = False
         self._conversation.assistant_stopped_speaking("(interrupted)")
         self._assistant_stop_time = time.time()

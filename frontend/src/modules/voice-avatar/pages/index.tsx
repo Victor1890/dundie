@@ -23,6 +23,7 @@ export function VoiceAvatarPage() {
 		toggleMute,
 		setIsCallActive,
 		setIsSpeaking,
+		setSessionId,
 		incrementDuration,
 	} = useVoiceChatStore();
 
@@ -82,7 +83,8 @@ export function VoiceAvatarPage() {
 
 	const handleStartCall = async () => {
 		createSession.mutate(undefined, {
-			onSuccess: () => {
+			onSuccess: (response) => {
+				setSessionId(response.session_id);
 				audioPlayerRef.current = new AudioPlaybackService();
 				setIsCallActive(true);
 			},

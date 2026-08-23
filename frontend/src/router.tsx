@@ -3,11 +3,9 @@ import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query
 import * as TanstackQuery from "@/modules/core/integrations/tanstack-query/root-provider";
 import { routeTree } from "@/routeTree.gen";
 import type { QueryClient } from "@tanstack/react-query";
-import type { SessionDataType } from "@/modules/auth/session";
 
 export type RouterContext = {
   queryClient: QueryClient;
-  session: SessionDataType;
 };
 
 export function getRouter() {
@@ -17,7 +15,6 @@ export function getRouter() {
     routeTree,
     context: {
       ...rqContext,
-      session: undefined!,
     },
     scrollRestoration: true,
     defaultPreload: "intent",

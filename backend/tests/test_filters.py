@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from config import FilterConfig
 from core.filters import HallucinationFilter
 from core.protocols import TranscriptionResult

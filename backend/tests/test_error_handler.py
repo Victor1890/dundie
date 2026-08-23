@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+from common.schemas.base import ErrorDetail, ErrorResponse, create_error_response
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
-
-from common.schemas.base import ErrorDetail, ErrorResponse, create_error_response
 
 # ---------------------------------------------------------------------------
 # Schema unit tests

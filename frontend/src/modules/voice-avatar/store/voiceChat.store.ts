@@ -1,12 +1,14 @@
 import { create } from "zustand";
 
 interface VoiceChatState {
+	sessionId: string | null;
 	isMuted: boolean;
 	isListening: boolean;
 	isSpeaking: boolean;
 	isCallActive: boolean;
 	callDuration: number;
 
+	setSessionId: (id: string) => void;
 	toggleMute: () => void;
 	setIsListening: (listening: boolean) => void;
 	setIsSpeaking: (speaking: boolean) => void;
@@ -16,12 +18,14 @@ interface VoiceChatState {
 }
 
 export const useVoiceChatStore = create<VoiceChatState>((set) => ({
+	sessionId: null,
 	isMuted: false,
 	isListening: false,
 	isSpeaking: false,
 	isCallActive: false,
-	showLyrics: false,
 	callDuration: 0,
+
+	setSessionId: (id) => set({ sessionId: id }),
 
 	toggleMute: () => {
 		set((state) => ({ isMuted: !state.isMuted }));
@@ -44,6 +48,7 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 			});
 		} else {
 			set({
+				sessionId: null,
 				isCallActive: false,
 				isListening: false,
 				isSpeaking: false,
@@ -57,6 +62,7 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 
 	reset: () => {
 		set({
+			sessionId: null,
 			isMuted: false,
 			isListening: false,
 			isSpeaking: false,

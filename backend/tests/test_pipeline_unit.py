@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import torch
-
 from config import AppConfig
 from core.protocols import SpeechState, TranscriptionResult, VADResult
 from errors import ErrorCode

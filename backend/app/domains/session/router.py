@@ -7,98 +7,61 @@ import logging
 
 import numpy as np
 import torch
-from common.schemas.base import ErrorResponse
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
-from config import get_config
-from db.models import User
-from domains.auth.jwt import verify_token
-from domains.auth.service import AuthService
 from domains.session.repository import close_db_session
 from domains.session.schema import SessionResponse
 from domains.session.service import SessionService, get_session_manager
 from errors import ErrorCode
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from models import ErrorMessage, Overloaded, SessionReady
 
 logger = logging.getLogger(__name__)
 
-# REST routes — included in private_router (api/routes.py)
-private_route = APIRouter(prefix="/sessions", tags=["session"])
+# REST routes — included in api_router (api/routes.py)
+route = APIRouter(prefix="/sessions", tags=["session"])
 
 # WS routes — mounted directly in main.py
-router = APIRouter()
+ws_router = APIRouter()
 
 
-@private_route.post(
+@route.post(
     "",
     response_model=SessionResponse,
     summary="Create a new session",
     description=(
-        "Create a session for the authenticated user. "
-        "Returns session_id to use when connecting to /ws/transcriptions. "
-        "One session per user — 409 if user already has an active session."
+        "Create a new session. Returns session_id to use when connecting to /ws/transcriptions."
     ),
     responses={
         **COMMON_GET_ERROR_RESPONSES,
-        409: {
-            "model": ErrorResponse,
-            "description": "User already has an active session",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "error": {
-                            "code": "CONFLICT",
-                            "message": "Request conflict.",
-                            "details": "user already has an active session",
-                        }
-                    }
-                }
-            },
-        },
     },
 )
-async def create_session(user: User = Depends(AuthService.get_user_logged)) -> SessionResponse:
-    """Create a new session for the authenticated user.
+async def create_session() -> SessionResponse:
+    """Create a new session.
 
     Returns the session_id to use when connecting to /ws/transcriptions.
-    One session per user — 409 if user already has an active session.
     """
-    return await SessionService.create_session(user.uuid)
+    return await SessionService.create_session()
 
 
-@router.websocket("/ws/transcriptions")
+@ws_router.websocket("/ws/transcriptions")
 async def ws_endpoint_transcription(websocket: WebSocket):
     await websocket.accept()
 
-    config = get_config()
-
-    # 1. Cookie auth
-    token = websocket.cookies.get("auth_token")
-    if not token:
-        await websocket.close(code=4401, reason="missing auth_token cookie")
+    # Get session_id from query param
+    session_id = websocket.query_params.get("session_id")
+    if not session_id:
+        await websocket.close(code=4400, reason="missing session_id query param")
         return
 
-    try:
-        user_uuid = verify_token(token, config.jwt_secret)
-    except Exception:
-        await websocket.close(code=4401, reason="invalid or expired token")
-        return
-
-    # 2. Find session for this user — must exist (POST /sessions first)
     manager = get_session_manager()
-    session_id = manager.get_active_by_user(user_uuid)
-    if session_id is None:
-        await websocket.close(code=4404, reason="no active session, POST /api/v1/sessions first")
-        return
-
     handler = manager.get(session_id)
     if handler is None:
-        await websocket.close(code=4404, reason="session not found")
+        await websocket.close(code=4404, reason="session not found, POST /api/sessions first")
         return
 
-    logger.info(f"[{session_id}] Client connected (user={user_uuid[:8]}...)")
+    logger.info(f"[{session_id}] Client connected")
 
-    # 3. Set callbacks — pipeline builds here
+    # Set callbacks — pipeline builds here
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
 
@@ -111,7 +74,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     handler.set_handle_tts(send)
     handler.set_handle_audio(send_audio)
 
-    # 4. Send SessionReady
+    # Send SessionReady
     await websocket.send_json(SessionReady(session_id=session_id).model_dump())
 
     try:

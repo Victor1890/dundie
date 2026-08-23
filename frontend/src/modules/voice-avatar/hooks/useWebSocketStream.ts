@@ -28,6 +28,8 @@ export interface WebSocketStreamOptions {
 	playAudioChuck?: (rawAudio: ArrayBuffer) => void;
 }
 
+const WS_BASE_URL = import.meta.env.DD_WS_BASE_URL ?? "ws://localhost:4000/ws";
+
 export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;
 	isConnected: boolean;
@@ -43,12 +45,18 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 
 	const [isConnected, setIsConnected] = useState<boolean>(false);
 
-	const { isMuted, isCallActive, isListening, setIsListening } = useVoiceChatStore();
+	const { isMuted, isCallActive, isListening, setIsListening, sessionId } = useVoiceChatStore();
 
 	const ensureWebSocketManager = (): WebSocketConnectionManager => {
 		if (websocketManagerRef.current) {
 			return websocketManagerRef.current;
 		}
+
+		if (!sessionId) {
+			throw new Error("No session ID available for WebSocket connection");
+		}
+
+		const wsUrl = `${WS_BASE_URL}/transcriptions?session_id=${sessionId}`;
 
 		const manager = new WebSocketConnectionManager({
 			onError: ({ key, error }) => {
@@ -68,7 +76,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 
 		manager.registerEndpoint<string>({
 			key: "transcriptions",
-			path: "/transcriptions",
+			url: wsUrl,
 			serializeMessage: (msg: any) => msg,
 			parseMessage: async (rawData: unknown) => {
 				if (rawData instanceof ArrayBuffer) {
@@ -97,22 +105,6 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 				onTextReceived?.(data);
 			},
 		});
-
-		// manager.registerEndpoint<ArrayBuffer>({
-		// 	key: "audio",
-		// 	path: `/audio/${SESSION_ID_KEY}`,
-		// 	parseMessage: (msg: any) => msg, // Identity serializer since we're sending raw Int16Array buffers
-		// 	onOpen: () => {
-		// 		console.log(`[WS:audio] connected session=${SESSION_ID_KEY}`);
-		// 	},
-		// 	onClose: (event) => {
-		// 		console.log(`[WS:audio] closed code=${event.code} reason=${event.reason || "n/a"} session=${SESSION_ID_KEY}`);
-		// 	},
-		// 	// @ts-ignore
-		// 	onMessage: (data: ArrayBuffer) => {
-		// 		console.log("[WS:audio] received audio message", data);
-		// 	},
-		// });
 
 		manager.connectAll();
 
@@ -151,12 +143,10 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			workletNodeRef.current = workletNode;
 
 			workletNode.port.onmessage = (event) => {
-				// console.log("AudioWorkletNode received message:", event.data);
 				if (isMuted) return;
 
 				const manager = websocketManagerRef.current;
 				if (manager && manager.getConnectionState("transcriptions") === "open") {
-					// event.data is the Int16Array buffer
 					manager.send("transcriptions", event.data);
 				}
 			};
@@ -221,7 +211,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			}
 			stopWebSocket("Component unmount / call cleanup");
 		};
-	}, [isCallActive]);
+	}, [isCallActive, sessionId]);
 
 	useEffect(() => {
 		if (isCallActive) {

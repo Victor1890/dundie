@@ -5,8 +5,7 @@ interface ImportMetaEnv {
 	readonly DD_FRONTEND_URL: string;
 	readonly DD_BACKEND_URL: string;
 	readonly DD_API_BASE_URL: string;
-	readonly DD_SESSION_COOKIE_NAME: string;
-	readonly DD_SESSION_SECRET: string;
+	readonly DD_WS_BASE_URL: string;
 }
 
 interface ImportMeta {

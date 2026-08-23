@@ -1,14 +1,11 @@
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { AudioWaveform, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/modules/ui/components/button";
-import { Route } from "@/routes/__root";
-import { NAVBAR_LINKS } from "../constant";
 
 export function LandingNav() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const ctx = useRouteContext({ from: Route.id });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 50);
@@ -40,14 +37,8 @@ export function LandingNav() {
         </Link>
 
         <div className="hidden md:flex items-center gap-3">
-          <Button
-            asChild
-            variant={!ctx.session.isLogged ? "default" : "ghost"}
-            size="sm"
-          >
-            <Link to="/session">
-              {ctx.session.isLogged ? "Dashboard" : "Start Speaking"}
-            </Link>
+          <Button asChild variant="default" size="sm">
+            <Link to="/session">Start Speaking</Link>
           </Button>
         </div>
 
@@ -63,32 +54,13 @@ export function LandingNav() {
 
       {open && (
         <div className="md:hidden border-t border-hairline bg-background/95 backdrop-blur-md px-5 py-4 space-y-3">
-          {ctx.session.isLogged ? (
-            <Link
-              to="/session"
-              className="block text-sm font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
-              onClick={() => setOpen(false)}
-            >
-              Dashboard
-            </Link>
-          ) : (
-            <>
-              <Link
-                to="/auth/login"
-                className="block text-sm font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
-                onClick={() => setOpen(false)}
-              >
-                Log in
-              </Link>
-              <Link
-                to={NAVBAR_LINKS[0].href}
-                className="block text-sm font-medium text-foreground hover:text-primary transition-colors py-1"
-                onClick={() => setOpen(false)}
-              >
-                {NAVBAR_LINKS[0].label}
-              </Link>
-            </>
-          )}
+          <Link
+            to="/session"
+            className="block text-sm font-medium text-foreground hover:text-primary transition-colors py-1"
+            onClick={() => setOpen(false)}
+          >
+            Start Speaking
+          </Link>
         </div>
       )}
     </header>

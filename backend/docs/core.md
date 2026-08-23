@@ -25,10 +25,10 @@ Two implementations with identical interfaces.
 
 ```python
 class SpeechState(Enum):
-    SILENCE = auto()       # No speech
-    SPEAKING = auto()      # Speech in progress
+    SILENCE = auto()  # No speech
+    SPEAKING = auto()  # Speech in progress
     JUST_STARTED = auto()  # Speech began (fire once)
-    JUST_ENDED = auto()    # Speech ended (fire once)
+    JUST_ENDED = auto()  # Speech ended (fire once)
 ```
 
 #### VADResult
@@ -36,13 +36,13 @@ class SpeechState(Enum):
 ```python
 @dataclass(frozen=True)
 class VADResult:
-    is_speech: bool                    # Current chunk has speech
-    confidence: float                  # RMS value or probability
-    state: SpeechState                 # State machine state
-    speech_duration_ms: float          # Current speech length
-    silence_duration_ms: float         # Current silence length
-    audio_chunk: torch.Tensor | None   # Complete phrase (on JUST_ENDED)
-    is_complete: bool                  # Phrase finalized
+    is_speech: bool  # Current chunk has speech
+    confidence: float  # RMS value or probability
+    state: SpeechState  # State machine state
+    speech_duration_ms: float  # Current speech length
+    silence_duration_ms: float  # Current silence length
+    audio_chunk: torch.Tensor | None  # Complete phrase (on JUST_ENDED)
+    is_complete: bool  # Phrase finalized
 ```
 
 ### RMS VAD (`core/vad.py`)
@@ -182,11 +182,11 @@ class SpeechToText:
 ```python
 @dataclass(frozen=True)
 class TranscriptionResult:
-    text: str                # Transcribed text
-    language: str            # Detected language
-    confidence: float        # Language probability [0, 1]
-    duration_ms: float       # Processing time
-    audio_duration_ms: float # Original audio length
+    text: str  # Transcribed text
+    language: str  # Detected language
+    confidence: float  # Language probability [0, 1]
+    duration_ms: float  # Processing time
+    audio_duration_ms: float  # Original audio length
 ```
 
 ### How it works
@@ -245,10 +245,10 @@ class LLMEngine:
 ```python
 @dataclass(frozen=True)
 class LLMResponse:
-    text: str               # Generated response
-    latency_ms: float       # Total time
-    tokens_generated: int   # Token count
-    model: str              # Model used
+    text: str  # Generated response
+    latency_ms: float  # Total time
+    tokens_generated: int  # Token count
+    model: str  # Model used
 ```
 
 ### How it works

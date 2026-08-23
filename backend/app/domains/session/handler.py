@@ -26,12 +26,10 @@ class SessionHandler:
     def __init__(
         self,
         config: AppConfig,
-        user_uuid: str | None = None,
         session_db_id: int | None = None,
         save_message: SaveMessageFn | None = None,
     ) -> None:
         self._config = config
-        self._user_uuid = user_uuid
         self._session_db_id = session_db_id
         self._save_message = save_message
         self._pipeline = None  # type: ignore[assignment]

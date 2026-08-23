@@ -28,7 +28,6 @@ export class BaseFetchProvider {
 		};
 		this.config = {
 			...config,
-			credentials: "include",
 		};
 	}
 
