@@ -24,7 +24,7 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 	const rafRef = useRef<number>(0);
 	const scaleRef = useRef(1);
-	const colorRgbRef = useRef<[number, number, number]>(resolveAvatarColor());
+	const colorRgbRef = useRef<[number, number, number]>([160, 156, 146]);
 	const [fallback, setFallback] = useState(false);
 	const [dims, setDims] = useState({ width: 0, height: 0 });
 
@@ -194,15 +194,15 @@ export function VoiceAvatar({ mode }: VoiceAvatarProps) {
 				<div className="relative">
 					<div
 						className={cn(
-							"absolute inset-0 rounded-full border border-[var(--avatar-accent)]/20 transition-transform duration-500",
+							"absolute inset-0 rounded-full border border-(--avatar-accent)/20 transition-transform duration-500",
 							isPlaying ? "animate-pulse scale-[1.4]" : "scale-[1.3]",
 						)}
 					/>
 					<div
-						className={cn("absolute inset-0 rounded-full bg-[var(--avatar-accent)]/10 transition-all duration-200")}
+						className={cn("absolute inset-0 rounded-full bg-(--avatar-accent)/10 transition-all duration-200")}
 						style={{ transform: `scale(${isPlaying ? 1.2 : 1})` }}
 					/>
-					<div className="relative w-32 h-32 md:w-44 md:h-44 rounded-full bg-[var(--avatar-accent)]" />
+					<div className="relative w-32 h-32 md:w-44 md:h-44 rounded-full bg-(--avatar-accent)" />
 				</div>
 			</div>
 		);
