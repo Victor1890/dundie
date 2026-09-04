@@ -29,24 +29,22 @@ def get_session_manager_if_exists() -> SessionManager | None:
     return _session_manager
 
 
-class SessionService:
-    @staticmethod
-    async def create_session() -> SessionResponse:
-        """Create a new session.
+async def create_session() -> SessionResponse:
+    """Create a new session.
 
-        Generates session UUID, creates DB row, registers handler in SessionManager.
-        Pipeline builds lazily when WS endpoint sets callbacks.
-        """
-        manager = get_session_manager()
+    Generates session UUID, creates DB row, registers pipeline in SessionManager.
+    Pipeline builds lazily when WS endpoint sets callbacks.
+    """
+    manager = get_session_manager()
 
-        session_uuid = str(uuid.uuid4())
-        session_db_id = await create_db_session(session_uuid)
+    session_uuid = str(uuid.uuid4())
+    session_db_id = await create_db_session(session_uuid)
 
-        manager.create(
-            session_uuid,
-            session_db_id=session_db_id,
-            save_message=save_message,
-        )
+    manager.create(
+        session_uuid,
+        session_db_id=session_db_id,
+        save_message=save_message,
+    )
 
-        logger.info(f"[{session_uuid}] Session created")
-        return SessionResponse(session_id=session_uuid, status="active")
+    logger.info(f"[{session_uuid}] Session created")
+    return SessionResponse(session_id=session_uuid, status="active")

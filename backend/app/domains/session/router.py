@@ -10,7 +10,8 @@ import torch
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from domains.session.repository import close_db_session
 from domains.session.schema import SessionResponse
-from domains.session.service import SessionService, get_session_manager
+from domains.session.service import create_session as create_session_service
+from domains.session.service import get_session_manager
 from errors import ErrorCode
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from models import ErrorMessage, Overloaded, SessionReady
@@ -40,7 +41,7 @@ async def create_session() -> SessionResponse:
 
     Returns the session_id to use when connecting to /ws/transcriptions.
     """
-    return await SessionService.create_session()
+    return await create_session_service()
 
 
 @ws_router.websocket("/ws/transcriptions")

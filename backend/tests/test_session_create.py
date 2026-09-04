@@ -1,11 +1,11 @@
-"""Tests for SessionService.create_session."""
+"""Tests for create_session."""
 
 from __future__ import annotations
 
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from domains.session.service import SessionService
+from domains.session.service import create_session
 
 
 def test_create_session_returns_response():
@@ -20,7 +20,11 @@ def test_create_session_returns_response():
             mgr.create.return_value = MagicMock()
             mock_get_mgr.return_value = mgr
 
-            result = asyncio.run(SessionService.create_session())
+            loop = asyncio.new_event_loop()
+            try:
+                result = loop.run_until_complete(create_session())
+            finally:
+                loop.close()
 
             assert result.session_id  # UUID string
             assert result.status == "active"
