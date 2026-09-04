@@ -9,34 +9,56 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 logger = logging.getLogger(__name__)
 
-_engine = None
-_session_factory = None
+
+class Database:
+    """Encapsulates async engine and session factory."""
+
+    def __init__(self, db_path: str) -> None:
+        self._engine = create_async_engine(
+            f"sqlite+aiosqlite:///{db_path}",
+            echo=False,
+            connect_args={"check_same_thread": False},
+        )
+        self._session_factory = async_sessionmaker(
+            self._engine, expire_on_commit=False
+        )
+
+    async def init(self) -> None:
+        """Create all tables if they don't exist."""
+        from db.models import Base
+
+        async with self._engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database tables created")
+
+    async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
+        """Yield an async session, auto-closing on exit."""
+        async with self._session_factory() as session:
+            yield session
+
+    @property
+    def engine(self):
+        return self._engine
 
 
-def create_engine(db_path: str):
-    """Create an async engine for SQLite."""
-    global _engine, _session_factory
-    _engine = create_async_engine(
-        f"sqlite+aiosqlite:///{db_path}",
-        echo=False,
-        connect_args={"check_same_thread": False},
-    )
-    _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
-    return _engine
+_db: Database | None = None
 
 
-async def init_db(engine) -> None:
+def create_engine(db_path: str) -> Database:
+    """Create and store a Database instance. Returns the Database."""
+    global _db
+    _db = Database(db_path)
+    return _db
+
+
+async def init_db(db: Database) -> None:
     """Create all tables if they don't exist."""
-    from db.models import Base
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    logger.info("Database tables created")
+    await db.init()
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Yield an async session, auto-closing on exit."""
-    if _session_factory is None:
+    if _db is None:
         raise RuntimeError("Database not initialized — call create_engine first")
-    async with _session_factory() as session:
+    async for session in _db.get_session():
         yield session

@@ -9,7 +9,7 @@ from common.exceptions import register_exception_handlers
 from common.openapi import custom_openapi
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config, get_device, validate_config
-from db.database import create_engine, init_db
+from db.database import Database, create_engine, init_db
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
@@ -17,13 +17,13 @@ from fastapi.responses import RedirectResponse
 logger = logging.getLogger(__name__)
 
 _config = get_config()
-_engine = None
+_db: Database | None = None
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Application lifespan handler."""
-    global _engine
+    global _db
 
     warnings = validate_config(_config)
     for w in warnings:
@@ -33,8 +33,8 @@ async def lifespan(_app: FastAPI):
     logger.info(f"Starting voice assistant on device: {device}")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
 
-    _engine = create_engine(_config.db_path)
-    await init_db(_engine)
+    _db = create_engine(_config.db_path)
+    await init_db(_db)
     # SessionManager: lazy-initialized by get_session_manager() in domains/session/service.py
 
     yield
@@ -58,9 +58,9 @@ async def lifespan(_app: FastAPI):
                     await close_cb()
                 except Exception:
                     pass
-    if _engine:
-        await _engine.dispose()
-        _engine = None
+    if _db:
+        await _db.engine.dispose()
+        _db = None
 
 
 app = FastAPI(
