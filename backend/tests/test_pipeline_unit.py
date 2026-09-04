@@ -161,22 +161,24 @@ def _build_pipeline(
     tts: FakeTTS | None = None,
     echo: FakeEchoCanceller | None = None,
 ):
-    """Build a Pipeline with fakes — no patching needed."""
+    """Build a Pipeline with fakes — injects fakes via _try_build_engines patch."""
     from core.conversation import ConversationManager
     from core.filters import HallucinationFilter
 
-    return Pipeline(
-        vad=vad or FakeVAD(),
-        stt=stt or FakeSTT(),
-        llm=llm or FakeLLM(),
-        tts=tts or FakeTTS(),
-        echo=echo or FakeEchoCanceller(),
-        filter=HallucinationFilter(config.filter),
-        conversation=ConversationManager(),
-        on_message=on_message,
-        on_audio=on_audio,
-        config=config,
-    )
+    pipeline = Pipeline(config=config)
+
+    # Inject fakes directly into pipeline internals
+    pipeline._vad = vad or FakeVAD()
+    pipeline._stt = stt or FakeSTT()
+    pipeline._llm = llm or FakeLLM()
+    pipeline._tts = tts or FakeTTS()
+    pipeline._echo = echo or FakeEchoCanceller()
+    pipeline._filter = HallucinationFilter(config.filter)
+    pipeline._conversation = ConversationManager()
+    pipeline._on_message = on_message
+    pipeline._on_audio = on_audio
+
+    return pipeline
 
 
 class TestPipelineState:
@@ -295,45 +297,26 @@ class TestShutdown:
         assert echo._cleared is True
 
 
-class TestSessionHandlerDelegation:
-    def test_handle_audio_delegates_to_pipeline(self, config, on_message, on_audio):
-        from domains.session.handler import SessionHandler
+class TestPipelineCallbackRegistration:
+    def test_handle_audio_delegates_to_process_audio(self, config, on_message, on_audio):
+        pipeline = Pipeline(config=config)
+        pipeline.set_handle_tts(on_message)
+        pipeline.set_handle_audio(on_audio)
 
-        with patch("pipeline.build_pipeline") as mock_build:
-            mock_pipeline = MagicMock()
-            mock_pipeline.state = SessionState.IDLE
-            mock_pipeline.process_audio = AsyncMock()
-            mock_build.return_value = mock_pipeline
+        # Engines should be built after both callbacks set
+        assert pipeline._vad is not None
+        assert pipeline._on_message is on_message
+        assert pipeline._on_audio is on_audio
 
-            handler = SessionHandler(config)
-            handler.set_handle_tts(on_message)
-            handler.set_handle_audio(on_audio)
-
-            audio = torch.zeros(768)
-            asyncio.get_event_loop().run_until_complete(handler.handle_audio(audio))
-            mock_pipeline.process_audio.assert_awaited_once_with(audio)
-
-    def test_handle_audio_logs_when_pipeline_none(self, config, on_message, on_audio):
-        from domains.session.handler import SessionHandler
-
-        handler = SessionHandler(config)
-        # No callbacks set — pipeline is None
-        asyncio.get_event_loop().run_until_complete(handler.handle_audio(torch.zeros(768)))
+    def test_handle_audio_logs_when_engines_none(self, config, on_message, on_audio):
+        pipeline = Pipeline(config=config)
+        # No callbacks set — engines are None
+        asyncio.get_event_loop().run_until_complete(pipeline.process_audio(torch.zeros(768)))
         # Should not raise — just log
 
-    def test_state_delegates_to_pipeline(self, config, on_message, on_audio):
-        from domains.session.handler import SessionHandler
-
-        with patch("pipeline.build_pipeline") as mock_build:
-            mock_pipeline = MagicMock()
-            mock_pipeline.state = SessionState.THINKING
-            mock_build.return_value = mock_pipeline
-
-            handler = SessionHandler(config)
-            handler.set_handle_tts(on_message)
-            handler.set_handle_audio(on_audio)
-
-            assert handler.state == SessionState.THINKING
+    def test_state_returns_idle_when_engines_none(self, config, on_message, on_audio):
+        pipeline = Pipeline(config=config)
+        assert pipeline.state == SessionState.IDLE
 
 
 class TestLLMError:

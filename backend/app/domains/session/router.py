@@ -54,14 +54,14 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         return
 
     manager = get_session_manager()
-    handler = manager.get(session_id)
-    if handler is None:
+    pipeline = manager.get(session_id)
+    if pipeline is None:
         await websocket.close(code=4404, reason="session not found, POST /api/sessions first")
         return
 
     logger.info(f"[{session_id}] Client connected")
 
-    # Set callbacks — pipeline builds here
+    # Set callbacks — engines build here
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
 
@@ -71,8 +71,8 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     async def send_audio(data: bytes):
         await websocket.send_bytes(data)
 
-    handler.set_handle_tts(send)
-    handler.set_handle_audio(send_audio)
+    pipeline.set_handle_tts(send)
+    pipeline.set_handle_audio(send_audio)
 
     # Send SessionReady
     await websocket.send_json(SessionReady(session_id=session_id).model_dump())
@@ -96,7 +96,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
             async def limited_handle():
                 async with semaphore:
-                    await handler.handle_audio(audio)
+                    await pipeline.process_audio(audio)
 
             asyncio.create_task(limited_handle())
 
@@ -118,9 +118,9 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
     finally:
         manager.remove(session_id)
-        await handler.shutdown()
-        if handler.session_db_id is not None:
-            asyncio.create_task(close_db_session(handler.session_db_id))
+        await pipeline.shutdown()
+        if pipeline.session_db_id is not None:
+            asyncio.create_task(close_db_session(pipeline.session_db_id))
         try:
             await websocket.close()
         except Exception:

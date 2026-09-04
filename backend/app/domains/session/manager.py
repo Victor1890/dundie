@@ -1,4 +1,4 @@
-"""Manages per-connection SessionHandler instances."""
+"""Manages per-connection Pipeline instances."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable
 
 if TYPE_CHECKING:
     from config import AppConfig
-    from domains.session.handler import SaveMessageFn, SessionHandler
+    from pipeline import Pipeline, SaveMessageFn
 
 logger = logging.getLogger(__name__)
 
@@ -20,25 +20,25 @@ class SessionConflictError(Exception):
 
 @dataclass
 class ManagedSession:
-    """A session handler paired with its close callback."""
+    """A pipeline paired with its close callback."""
 
-    handler: SessionHandler
+    pipeline: Pipeline
     close_callback: Callable[[], Awaitable[None]] | None = None
 
 
 @dataclass
 class DisconnectedSession:
-    """A session handler in the grace-period pool after disconnect."""
+    """A pipeline in the grace-period pool after disconnect."""
 
-    handler: SessionHandler
+    pipeline: Pipeline
     disconnected_at: float = 0.0
 
 
 class SessionManager:
-    """Owns the per-session handler dict.
+    """Owns the per-session pipeline dict.
 
-    Each WebSocket connection gets its own SessionHandler via ``create()``.
-    On disconnect, handlers move to a grace-period pool so a reconnecting
+    Each WebSocket connection gets its own Pipeline via ``create()``.
+    On disconnect, pipelines move to a grace-period pool so a reconnecting
     client can resume within the window.
     """
 
@@ -53,8 +53,8 @@ class SessionManager:
         session_db_id: int | None = None,
         save_message: SaveMessageFn | None = None,
         close_callback: Callable[[], Awaitable[None]] | None = None,
-    ) -> SessionHandler:
-        """Create or reconnect a session handler.
+    ) -> Pipeline:
+        """Create or reconnect a session pipeline.
 
         Three cases:
         1. In disconnected pool + within grace → reattach.
@@ -69,39 +69,41 @@ class SessionManager:
         if session_id in self._disconnected:
             disconnected = self._disconnected.pop(session_id)
             session = ManagedSession(
-                handler=disconnected.handler,
+                pipeline=disconnected.pipeline,
                 close_callback=close_callback,
             )
             self._sessions[session_id] = session
             logger.info(f"[{session_id}] Reconnected (active: {self.active_count})")
-            return disconnected.handler
+            return disconnected.pipeline
 
         # Case 2: already actively connected → reject
         if session_id in self._sessions:
             raise SessionConflictError(session_id)
 
         # Case 3: fresh create
-        from domains.session.handler import SessionHandler  # avoid circular import
+        from pipeline import Pipeline  # lazy import to avoid CUDA loading
 
-        handler = SessionHandler(
-            self._config,
+        pipeline = Pipeline(
+            config=self._config,
             session_db_id=session_db_id,
             save_message=save_message,
         )
-        self._sessions[session_id] = ManagedSession(handler=handler, close_callback=close_callback)
-        logger.info(f"[{session_id}] Handler created (active: {self.active_count})")
-        return handler
+        self._sessions[session_id] = ManagedSession(
+            pipeline=pipeline, close_callback=close_callback
+        )
+        logger.info(f"[{session_id}] Pipeline created (active: {self.active_count})")
+        return pipeline
 
-    def get(self, session_id: str) -> SessionHandler | None:
+    def get(self, session_id: str) -> Pipeline | None:
         session = self._sessions.get(session_id)
-        return session.handler if session else None
+        return session.pipeline if session else None
 
     def remove(self, session_id: str) -> None:
         """Move session to disconnected pool for grace period."""
         session = self._sessions.pop(session_id, None)
         if session:
             self._disconnected[session_id] = DisconnectedSession(
-                handler=session.handler, disconnected_at=time.time()
+                pipeline=session.pipeline, disconnected_at=time.time()
             )
             logger.info(
                 f"[{session_id}] Disconnected (active: {self.active_count}, "
@@ -110,9 +112,9 @@ class SessionManager:
 
     def active_sessions(
         self,
-    ) -> list[tuple[str, SessionHandler, Callable[[], Awaitable[None]] | None]]:
-        """Return (session_id, handler, close_callback) for all active sessions."""
-        return [(sid, s.handler, s.close_callback) for sid, s in self._sessions.items()]
+    ) -> list[tuple[str, Pipeline, Callable[[], Awaitable[None]] | None]]:
+        """Return (session_id, pipeline, close_callback) for all active sessions."""
+        return [(sid, s.pipeline, s.close_callback) for sid, s in self._sessions.items()]
 
     def _evict_expired(self) -> None:
         """Remove disconnected sessions past the grace period."""

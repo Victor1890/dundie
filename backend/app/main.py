@@ -44,13 +44,13 @@ async def lifespan(_app: FastAPI):
 
     manager = get_session_manager_if_exists()
     if manager is not None:
-        for session_id, handler, close_cb in manager.active_sessions():
+        for session_id, pipeline, close_cb in manager.active_sessions():
             try:
-                await handler.interrupt()
+                await pipeline.interrupt()
             except Exception:
                 pass
             try:
-                await handler.shutdown()
+                await pipeline.shutdown()
             except Exception:
                 pass
             if close_cb:
