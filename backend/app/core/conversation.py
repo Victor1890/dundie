@@ -7,8 +7,6 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from core.llm import ConversationTurn
-
 
 class Speaker(Enum):
     """Who is speaking."""
@@ -34,6 +32,14 @@ class Turn:
     text: str
     timestamp: float = field(default_factory=time.time)
     duration_ms: float = 0.0
+
+
+@dataclass(frozen=True)
+class ConversationTurn:
+    """A single turn in LLM message format."""
+
+    role: str
+    content: str
 
 
 class ConversationManager:

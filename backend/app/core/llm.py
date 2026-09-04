@@ -4,18 +4,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 
 import httpx
 from config import LLMConfig
-
-
-@dataclass
-class ConversationTurn:
-    """A single turn in conversation."""
-
-    role: str
-    content: str
+from core.conversation import ConversationTurn
 
 
 class LLMEngine:
