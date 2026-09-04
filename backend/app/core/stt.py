@@ -3,22 +3,13 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 
 import numpy as np
 import torch
 import torchaudio
 from config import STTConfig
+from core.protocols import TranscriptionResult
 from faster_whisper import WhisperModel
-
-
-@dataclass(frozen=True)
-class TranscriptionResult:
-    """Result of STT processing."""
-
-    text: str
-    confidence: float
-    duration_ms: float
 
 
 class SpeechToText:
