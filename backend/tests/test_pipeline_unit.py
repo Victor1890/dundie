@@ -10,9 +10,9 @@ import pytest
 import torch
 from config import AppConfig
 from core.protocols import SpeechState, TranscriptionResult, VADResult
-from errors import ErrorCode
 from models import (
     ChunkResponse,
+    ErrorCode,
     ErrorMessage,
     FullResponse,
     FullTranscription,

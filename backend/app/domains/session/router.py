@@ -9,12 +9,10 @@ import numpy as np
 import torch
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from domains.session.repository import close_db_session
-from domains.session.schema import SessionResponse
+from domains.session.service import SessionResponse, get_session_manager
 from domains.session.service import create_session as create_session_service
-from domains.session.service import get_session_manager
-from errors import ErrorCode
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from models import ErrorMessage, Overloaded, SessionReady
+from models import ErrorCode, ErrorMessage, Overloaded, SessionReady
 
 logger = logging.getLogger(__name__)
 

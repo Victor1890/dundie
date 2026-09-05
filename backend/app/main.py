@@ -10,7 +10,7 @@ from common.openapi import custom_openapi
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config, get_device, validate_config
 from db.database import Database, create_engine, init_db
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
@@ -89,8 +89,11 @@ app.add_middleware(
 )
 
 
-from api.routes import api_router  # noqa: E402
+from domains.session.router import route as session_route  # noqa: E402
 from domains.session.router import ws_router  # noqa: E402
+
+api_router = APIRouter(prefix="/api", tags=["api"])
+api_router.include_router(session_route)
 
 app.include_router(api_router)
 app.include_router(ws_router)

@@ -8,9 +8,23 @@ import uuid
 from config import get_config
 from domains.session.manager import SessionManager
 from domains.session.repository import create_db_session, save_message
-from domains.session.schema import SessionResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
+
+
+class SessionResponse(BaseModel):
+    """Response for POST /sessions — mirrors psm session creation shape."""
+
+    session_id: str = Field(...)
+    status: str = Field("active")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"session_id": "550e8400-e29b-41d4-a716-446655440000", "status": "active"}]
+        }
+    )
+
 
 _session_manager: SessionManager | None = None
 

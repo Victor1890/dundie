@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from errors import ErrorCode
-from models import ErrorMessage
+from models import ErrorCode, ErrorMessage
 
 
 class TestErrorCode:

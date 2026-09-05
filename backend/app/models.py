@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+from enum import Enum
 from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, Field
+
+
+class ErrorCode(str, Enum):
+    """Machine-readable error codes sent to clients."""
+
+    LLM_TIMEOUT = "llm_timeout"
+    LLM_ERROR = "llm_error"
+    STT_ERROR = "stt_error"
+    TTS_ERROR = "tts_error"
+    INTERNAL_ERROR = "internal_error"
 
 
 class PartialTranscription(BaseModel):
@@ -50,7 +61,7 @@ class ErrorMessage(BaseModel):
     """Error sent to client."""
 
     type: Literal["error"] = "error"
-    code: str
+    code: ErrorCode
     message: str
     retryable: bool
 

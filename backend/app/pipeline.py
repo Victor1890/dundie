@@ -22,9 +22,9 @@ from core.protocols import LLMEngine, SpeechState, STTEngine, TTSEngine, VADEngi
 if TYPE_CHECKING:
     from core.echo_canceller import EchoCanceller
     from core.filters import HallucinationFilter
-from errors import ErrorCode
 from models import (
     ChunkResponse,
+    ErrorCode,
     ErrorMessage,
     FullResponse,
     FullTranscription,
