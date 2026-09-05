@@ -11,6 +11,7 @@ type WsMessage =
 			type: "full_transcription" | "chunk_response" | "partial_transcription";
 			text: string;
 			confidence: number;
+			latency_ms: number,
 	  }
 	| {
 			type: "full_response",
@@ -20,6 +21,7 @@ type WsMessage =
 	}
 	| {
 			type: "interrupted";
+			latency_ms: number;
 	  };
 
 export interface WebSocketStreamOptions {

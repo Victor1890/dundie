@@ -204,8 +204,10 @@ class TestFullTranscriptionMessage:
 
         assert len(messages) >= 1
         full_tx = messages[0]
-        expected = FullTranscription(text="test transcription", confidence=0.88).model_dump()
-        assert full_tx == expected
+        assert full_tx["type"] == "full_transcription"
+        assert full_tx["text"] == "test transcription"
+        assert full_tx["confidence"] == 0.88
+        assert isinstance(full_tx["latency_ms"], float)
 
 
 class TestPartialTranscriptionMessage:
@@ -221,8 +223,9 @@ class TestPartialTranscriptionMessage:
 
         partial_msgs = [m for m in messages if m["type"] == "partial_transcription"]
         assert len(partial_msgs) == 1
-        expected = PartialTranscription(text="partial text", confidence=0.7).model_dump()
-        assert partial_msgs[0] == expected
+        assert partial_msgs[0]["text"] == "partial text"
+        assert partial_msgs[0]["confidence"] == 0.7
+        assert isinstance(partial_msgs[0]["latency_ms"], float)
 
 
 class TestChunkResponseMessage:

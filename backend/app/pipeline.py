@@ -112,6 +112,10 @@ class Pipeline:
         # Turn tracking (for on_turn_end callback)
         self._turn_user_text: str = ""
 
+        # Latency tracking — set per process_audio call
+        self._process_start_time: float = 0.0
+        self._last_chunk_time: float = 0.0
+
     def set_handle_tts(self, handler: ResponseCallback) -> None:
         """Register message callback. Triggers engine build if audio callback also set."""
         self._on_message = handler
@@ -121,6 +125,10 @@ class Pipeline:
         """Register audio callback. Triggers engine build if message callback also set."""
         self._on_audio = handler
         self._try_build_engines()
+
+    def _elapsed_ms(self, since: float) -> float:
+        """Milliseconds elapsed since `since`."""
+        return (time.perf_counter() - since) * 1000
 
     def _try_build_engines(self) -> None:
         """Build engines once both callbacks are registered."""
@@ -176,6 +184,7 @@ class Pipeline:
         if self._echo.is_echo(audio):
             return
 
+        self._process_start_time = time.perf_counter()
         vad_result = self._vad.process(audio)
 
         if vad_result.state == SpeechState.JUST_STARTED:
@@ -213,9 +222,13 @@ class Pipeline:
                 logger.debug("STT output filtered by hallucination filter")
                 return
 
+            stt_latency_ms = self._elapsed_ms(self._process_start_time)
             await self._on_message(
-                FullTranscription(text=filtered.text,
-                                  confidence=filtered.confidence).model_dump()
+                FullTranscription(
+                    text=filtered.text,
+                    confidence=filtered.confidence,
+                    latency_ms=stt_latency_ms,
+                ).model_dump()
             )
 
             self._turn_user_text = filtered.text
@@ -237,10 +250,12 @@ class Pipeline:
                         )
                         if partial_result.text and partial_result.text != self._last_partial_text:
                             self._last_partial_text = partial_result.text
+                            stt_latency_ms = self._elapsed_ms(self._process_start_time)
                             await self._on_message(
                                 PartialTranscription(
                                     text=partial_result.text,
                                     confidence=partial_result.confidence,
+                                    latency_ms=stt_latency_ms,
                                 ).model_dump()
                             )
 
@@ -258,7 +273,7 @@ class Pipeline:
         self._interrupt_event.clear()
 
         context = self._conversation.get_context()
-        start_time = time.perf_counter()
+        self._last_chunk_time = time.perf_counter()
         accumulated_text: list[str] = []
 
         try:
@@ -270,22 +285,29 @@ class Pipeline:
                     logger.debug("Interrupted during LLM streaming")
                     break
 
+                now = time.perf_counter()
+                chunk_latency_ms = (now - self._last_chunk_time) * 1000
+                self._last_chunk_time = now
+
                 accumulated_text.append(chunk)
-                await self._on_message(ChunkResponse(text=chunk).model_dump())
+                chunk_msg = ChunkResponse(text=chunk, latency_ms=chunk_latency_ms)
+                await self._on_message(chunk_msg.model_dump())
 
         except Exception as e:
             logger.error(f"LLM streaming error: {e}")
+            elapsed_ms = self._elapsed_ms(self._process_start_time)
             await self._on_message(
                 ErrorMessage(
                     code=ErrorCode.LLM_ERROR,
                     message=str(e),
                     retryable=True,
+                    latency_ms=elapsed_ms,
                 ).model_dump()
             )
             accumulated_text = ["Sorry, something went wrong."]
 
         full_text = "".join(accumulated_text)
-        llm_latency_ms = (time.perf_counter() - start_time) * 1000
+        llm_latency_ms = self._elapsed_ms(self._last_chunk_time)
 
         await self._on_message(FullResponse(text=full_text, latency_ms=llm_latency_ms).model_dump())
 
@@ -331,7 +353,7 @@ class Pipeline:
                     break
 
                 if first_chunk:
-                    ttfa_ms = (time.perf_counter() - tts_start) * 1000
+                    ttfa_ms = self._elapsed_ms(tts_start)
                     logger.info(f"[TTS] TTFA: {ttfa_ms:.0f}ms")
                     first_chunk = False
 
@@ -341,15 +363,17 @@ class Pipeline:
 
         except Exception as e:
             logger.error(f"TTS streaming error: {e}")
+            elapsed_ms = self._elapsed_ms(self._process_start_time)
             await self._on_message(
                 ErrorMessage(
                     code=ErrorCode.TTS_ERROR,
                     message=str(e),
                     retryable=True,
+                    latency_ms=elapsed_ms,
                 ).model_dump()
             )
 
-        total_ms = (time.perf_counter() - tts_start) * 1000
+        total_ms = self._elapsed_ms(tts_start)
         logger.debug(
             f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")
 
@@ -370,7 +394,11 @@ class Pipeline:
         self._last_partial_time = 0.0
         self._state = SessionState.IDLE
         if self._on_message is not None:
-            await self._on_message(Interrupted().model_dump())
+            if self._process_start_time:
+                elapsed_ms = self._elapsed_ms(self._process_start_time)
+            else:
+                elapsed_ms = 0.0
+            await self._on_message(Interrupted(latency_ms=elapsed_ms).model_dump())
 
     async def shutdown(self) -> None:
         """Release engine resources."""

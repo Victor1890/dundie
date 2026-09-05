@@ -24,6 +24,7 @@ class PartialTranscription(BaseModel):
     type: Literal["partial_transcription"] = "partial_transcription"
     text: str
     confidence: float
+    latency_ms: float = 0.0
 
 
 class FullTranscription(BaseModel):
@@ -32,6 +33,7 @@ class FullTranscription(BaseModel):
     type: Literal["full_transcription"] = "full_transcription"
     text: str
     confidence: float
+    latency_ms: float = 0.0
 
 
 class ChunkResponse(BaseModel):
@@ -40,6 +42,7 @@ class ChunkResponse(BaseModel):
     type: Literal["chunk_response"] = "chunk_response"
     text: str
     done: bool = False
+    latency_ms: float = 0.0
 
 
 class FullResponse(BaseModel):
@@ -55,6 +58,7 @@ class Interrupted(BaseModel):
     """Assistant was interrupted by user barge-in."""
 
     type: Literal["interrupted"] = "interrupted"
+    latency_ms: float = 0.0
 
 
 class ErrorMessage(BaseModel):
@@ -64,12 +68,14 @@ class ErrorMessage(BaseModel):
     code: ErrorCode
     message: str
     retryable: bool
+    latency_ms: float = 0.0
 
 
 class Overloaded(BaseModel):
     """Server under pressure, dropping audio chunks."""
 
     type: Literal["overloaded"] = "overloaded"
+    latency_ms: float = 0.0
 
 
 class SessionReady(BaseModel):
@@ -77,6 +83,7 @@ class SessionReady(BaseModel):
 
     type: Literal["session_ready"] = "session_ready"
     session_id: str
+    latency_ms: float = 0.0
 
 
 ServerMessage = Annotated[

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
 import numpy as np
 import torch
@@ -61,6 +62,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     logger.info(f"[{session_id}] Client connected")
 
     # Set callbacks — engines build here
+    ws_connect_time = time.perf_counter()
     semaphore = asyncio.Semaphore(2)
     dropped_chunks = 0
 
@@ -74,7 +76,9 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     pipeline.set_handle_audio(send_audio)
 
     # Send SessionReady
-    await websocket.send_json(SessionReady(session_id=session_id).model_dump())
+    ready_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
+    ready_msg = SessionReady(session_id=session_id, latency_ms=ready_latency_ms)
+    await websocket.send_json(ready_msg.model_dump())
 
     try:
         logger.info(f"[{session_id}] Session initialized")
@@ -88,7 +92,9 @@ async def ws_endpoint_transcription(websocket: WebSocket):
                 if dropped_chunks % 10 == 1:
                     logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
                 try:
-                    await websocket.send_json(Overloaded().model_dump())
+                    overloaded_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
+                    overloaded_msg = Overloaded(latency_ms=overloaded_latency_ms)
+                    await websocket.send_json(overloaded_msg.model_dump())
                 except Exception:
                     pass
                 continue
@@ -105,11 +111,13 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     except Exception as e:
         logger.error(f"[{session_id}] Error: {e}")
         try:
+            error_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
             await websocket.send_json(
                 ErrorMessage(
                     code=ErrorCode.INTERNAL_ERROR,
                     message=str(e),
                     retryable=False,
+                    latency_ms=error_latency_ms,
                 ).model_dump()
             )
         except Exception:

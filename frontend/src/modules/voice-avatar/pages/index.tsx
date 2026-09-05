@@ -70,12 +70,14 @@ export function VoiceAvatarPage() {
           audioPlayerRef.current?.stop();
           setIsSpeaking(false);
           recordActivity("interrupted");
+		  data.latency_ms && setLatency(data.latency_ms);
           break;
         }
         case "full_transcription":
         case "chunk_response": {
           setIsSpeaking(false);
           recordActivity(data.type);
+		  setLatency(data.latency_ms);
           break;
         }
         case "full_response": {
