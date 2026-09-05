@@ -49,15 +49,17 @@ class LLMEngine:
         formatted_messages = []
 
         if system_prompt:
-            formatted_messages.append({"role": "system", "content": system_prompt})
+            formatted_messages.append(
+                {"role": "system", "content": system_prompt})
 
         for turn in messages:
-            formatted_messages.append({"role": turn.role, "content": turn.content})
+            formatted_messages.append(
+                {"role": turn.role, "content": turn.content})
 
         try:
             async with self._client.stream(
                 "POST",
-                "/v1/chat/completions",
+                "/chat/completions",
                 json={
                     "model": self._config.model_id,
                     "messages": formatted_messages,
@@ -72,7 +74,8 @@ class LLMEngine:
                         if data.strip() == "[DONE]":
                             break
                         chunk = json.loads(data)
-                        delta = chunk["choices"][0].get("delta", {}).get("content", "")
+                        delta = chunk["choices"][0].get(
+                            "delta", {}).get("content", "")
                         if delta:
                             yield delta
 

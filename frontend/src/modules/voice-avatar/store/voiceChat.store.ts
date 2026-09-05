@@ -7,12 +7,14 @@ interface VoiceChatState {
 	isSpeaking: boolean;
 	isCallActive: boolean;
 	callDuration: number;
+	latency: number;
 
 	setSessionId: (id: string) => void;
 	toggleMute: () => void;
 	setIsListening: (listening: boolean) => void;
 	setIsSpeaking: (speaking: boolean) => void;
 	setIsCallActive: (active: boolean) => void;
+	setLatency: (latency: number) => void;
 	incrementDuration: () => void;
 	reset: () => void;
 }
@@ -24,6 +26,9 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 	isSpeaking: false,
 	isCallActive: false,
 	callDuration: 0,
+	latency: 0,
+
+	setLatency: (latency) => set({ latency }),
 
 	setSessionId: (id) => set({ sessionId: id }),
 
@@ -68,6 +73,7 @@ export const useVoiceChatStore = create<VoiceChatState>((set) => ({
 			isSpeaking: false,
 			isCallActive: false,
 			callDuration: 0,
+			latency: 0,
 		});
 	},
 }));

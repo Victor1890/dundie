@@ -7,218 +7,252 @@ import { CallControls } from "../components/Controls";
 import { GrammarLabPanel } from "../components/GrammarLabPanel";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { TranscriptTab } from "../components/TranscriptTab";
-import { useAudioAnalyser, useCreateSession, useWebSocketStream } from "../hooks";
+import {
+  useAudioAnalyser,
+  useCreateSession,
+  useWebSocketStream,
+} from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
 import { useLyricStore, useVoiceChatStore } from "../store";
 
-const AuroraCanvas = lazy(() => import("../components/AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
+const AuroraCanvas = lazy(() =>
+  import("../components/AuroraCanvas").then((m) => ({
+    default: m.AuroraCanvas,
+  })),
+);
 
 export function VoiceAvatarPage() {
-	const {
-		isMuted,
-		isListening,
-		isCallActive,
-		callDuration,
-		toggleMute,
-		setIsCallActive,
-		setIsSpeaking,
-		setSessionId,
-		incrementDuration,
-	} = useVoiceChatStore();
+  const {
+    isMuted,
+    isListening,
+    isCallActive,
+    callDuration,
+    latency,
+    toggleMute,
+    setIsCallActive,
+    setIsSpeaking,
+    setSessionId,
+    setLatency,
+    incrementDuration,
+  } = useVoiceChatStore();
 
-	const { lyrics, addLyric, clearLyrics } = useLyricStore();
-	const { activity, label, color, bgColor, recordActivity } = useConversationActivity();
+  const { lyrics, addLyric, clearLyrics } = useLyricStore();
+  const { activity, label, color, bgColor, recordActivity } =
+    useConversationActivity();
 
-	const avatarColor =
-		activity === "listening"
-			? "--primary"
-			: activity === "speaking"
-				? "--timeline-grep"
-				: activity === "thinking"
-					? "--timeline-thinking"
-					: "--avatar-accent";
+  const avatarColor =
+    activity === "listening"
+      ? "--primary"
+      : activity === "speaking"
+        ? "--timeline-grep"
+        : activity === "thinking"
+          ? "--timeline-thinking"
+          : "--avatar-accent";
 
-	const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-	const abortRef = useRef<AbortController | null>(null);
-	const audioPlayerRef = useRef<AudioPlaybackService | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const audioPlayerRef = useRef<AudioPlaybackService | null>(null);
 
-	const { volume } = useAudioAnalyser(isCallActive);
-	const [activeTab, setActiveTab] = useState<"transcript" | "insights">("transcript");
-	const createSession = useCreateSession();
+  const { volume } = useAudioAnalyser(isCallActive);
+  const [activeTab, setActiveTab] = useState<"transcript" | "insights">(
+    "transcript",
+  );
+  const createSession = useCreateSession();
 
-	useWebSocketStream({
-		playAudioChuck: (rawAudio) => {
-			audioPlayerRef.current?.enqueueChunk(rawAudio);
-		},
-		onTextReceived: (data) => {
-			switch (data.type) {
-				case "interrupted": {
-					audioPlayerRef.current?.stop();
-					setIsSpeaking(false);
-					recordActivity("interrupted");
-					break;
-				}
-				case "full_transcription":
-				case "chunk_response": {
-					setIsSpeaking(false);
-					recordActivity(data.type);
-					break;
-				}
-				case "full_response": {
-					recordActivity("full_response");
-					setIsSpeaking(true);
-					const newLyric = {
-						id: crypto.randomUUID(),
-						text: data.text,
-						time: callDuration,
-					};
-					addLyric(newLyric);
-					break;
-				}
-			}
-		},
-		onError: (code) => console.log("WebSocketStream Error:", code),
-	});
+  useWebSocketStream({
+    playAudioChuck: (rawAudio) => {
+      audioPlayerRef.current?.enqueueChunk(rawAudio);
+    },
+    onTextReceived: (data) => {
+      switch (data.type) {
+        case "interrupted": {
+          audioPlayerRef.current?.stop();
+          setIsSpeaking(false);
+          recordActivity("interrupted");
+          break;
+        }
+        case "full_transcription":
+        case "chunk_response": {
+          setIsSpeaking(false);
+          recordActivity(data.type);
+          break;
+        }
+        case "full_response": {
+          recordActivity("full_response");
+          setIsSpeaking(true);
+          const newLyric = {
+            id: crypto.randomUUID(),
+            text: data.text,
+            time: callDuration,
+          };
+          addLyric(newLyric);
+          setLatency(data.latency_ms);
+          break;
+        }
+      }
+    },
+    onError: (code) => console.log("WebSocketStream Error:", code),
+  });
 
-	const handleStartCall = async () => {
-		createSession.mutate(undefined, {
-			onSuccess: (response) => {
-				setSessionId(response.session_id);
-				audioPlayerRef.current = new AudioPlaybackService();
-				setIsCallActive(true);
-			},
-		});
-	};
+  const handleStartCall = async () => {
+    createSession.mutate(undefined, {
+      onSuccess: (response) => {
+        setSessionId(response.session_id);
+        audioPlayerRef.current = new AudioPlaybackService();
+        setIsCallActive(true);
+      },
+    });
+  };
 
-	const handleEndCall = () => {
-		abortRef.current?.abort();
-		abortRef.current = null;
-		audioPlayerRef.current?.destroy();
-		audioPlayerRef.current = null;
-		setIsCallActive(false);
-		setIsSpeaking(false);
-		clearLyrics();
-	};
+  const handleEndCall = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    audioPlayerRef.current?.destroy();
+    audioPlayerRef.current = null;
+    setIsCallActive(false);
+    setIsSpeaking(false);
+    clearLyrics();
+  };
 
-	useEffect(() => {
-		if (isCallActive) {
-			timerRef.current = setInterval(() => {
-				incrementDuration();
-			}, 1000);
-		} else if (timerRef.current) {
-			clearInterval(timerRef.current);
-			timerRef.current = null;
-		}
+  useEffect(() => {
+    if (isCallActive) {
+      timerRef.current = setInterval(() => {
+        incrementDuration();
+      }, 1000);
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
 
-		return () => {
-			if (timerRef.current) {
-				clearInterval(timerRef.current);
-			}
-		};
-	}, [isCallActive, incrementDuration]);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, [isCallActive, incrementDuration]);
 
-	if (!isCallActive) {
-		return (
-			<div className="h-full bg-background flex flex-col items-center justify-center p-6">
-				<StartCallScreen onStartCall={() => handleStartCall()} isStarting={createSession.isPending} />
-			</div>
-		);
-	}
+  if (!isCallActive) {
+    return (
+      <div className="h-full bg-background flex flex-col items-center justify-center p-6">
+        <StartCallScreen
+          onStartCall={() => handleStartCall()}
+          isStarting={createSession.isPending}
+        />
+      </div>
+    );
+  }
 
-	return (
-		<div className="h-full bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden min-h-0">
-			{/* Left Focus Panel: Main Avatar Canvas & Visualizer */}
-			<div className="flex-1 flex flex-col items-center justify-between p-6 md:p-8 relative border-b lg:border-b-0 lg:border-r border-hairline bg-background min-h-0">
-				{/* Top Status HUD */}
-				<CallStatusHud callDuration={callDuration} label={label} color={color} bgColor={bgColor} />
+  return (
+    <div className="h-full bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden min-h-0">
+      {/* Left Focus Panel: Main Avatar Canvas & Visualizer */}
+      <div className="flex-1 flex flex-col items-center justify-between p-6 md:p-8 relative border-b lg:border-b-0 lg:border-r border-hairline bg-background min-h-0">
+        {/* Top Status HUD */}
+        <CallStatusHud
+          callDuration={callDuration}
+          label={label}
+          color={color}
+          bgColor={bgColor}
+          latency={latency}
+        />
 
-				{/* Avatar Central Arena */}
-				<div className="flex flex-col items-center justify-center my-auto gap-6">
-					<div
-						className={cn(
-							"relative rounded-full transition-all duration-500",
-							activity !== "ready" && "outline-[3px] outline-offset-2",
-						)}
-						style={{
-							outlineColor: activity !== "ready" ? `var(${avatarColor})` : undefined,
-						}}
-					>
-						<Suspense>
-							<AuroraCanvas
-								volume={volume}
-								color={avatarColor}
-								className="relative w-44 h-44 md:w-56 md:h-56"
-								label={`Dundie avatar — ${activity}`}
-							/>
-						</Suspense>
-					</div>
-					<div className="text-center space-y-1">
-						<p className="text-xs font-medium text-muted-foreground">
-							{isListening ? "Listening intently..." : "Speaking gracefully..."}
-						</p>
-					</div>
-				</div>
+        {/* Avatar Central Arena */}
+        <div className="flex flex-col items-center justify-center my-auto gap-6">
+          <div
+            className={cn(
+              "relative rounded-full transition-all duration-500",
+              activity !== "ready" && "outline-[3px] outline-offset-2",
+            )}
+            style={{
+              outlineColor:
+                activity !== "ready" ? `var(${avatarColor})` : undefined,
+            }}
+          >
+            <Suspense>
+              <AuroraCanvas
+                volume={volume}
+                color={avatarColor}
+                className="relative w-44 h-44 md:w-56 md:h-56"
+                label={`Dundie avatar — ${activity}`}
+              />
+            </Suspense>
+          </div>
+          <div className="text-center space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              {isListening ? "Listening intently..." : "Speaking gracefully..."}
+            </p>
+          </div>
+        </div>
 
-				{/* Call Controller */}
-				<div className="w-full max-w-lg">
-					<CallControls isMuted={isMuted} isListening={isListening} onMute={toggleMute} onEndCall={handleEndCall} />
-				</div>
-			</div>
+        {/* Call Controller */}
+        <div className="w-full max-w-lg">
+          <CallControls
+            isMuted={isMuted}
+            isListening={isListening}
+            onMute={toggleMute}
+            onEndCall={handleEndCall}
+          />
+        </div>
+      </div>
 
-			{/* Right Interactive Sidebar: Transcript and Contextual Learning insights */}
-			<div className="w-full lg:w-96 xl:w-105 shrink-0 bg-card flex flex-col h-[50vh] lg:h-full min-h-0">
-				{/* Tab Header Selector */}
-				<div className="flex items-center justify-between border-b border-hairline p-4 shrink-0 bg-card">
-					<div
-						role="tablist"
-						className="flex items-center gap-1 p-1 bg-card border border-hairline rounded-lg"
-						onKeyDown={(e) => {
-							if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-								e.preventDefault();
-								setActiveTab(activeTab === "transcript" ? "insights" : "transcript");
-							}
-						}}
-					>
-						<Button
-							role="tab"
-							aria-selected={activeTab === "transcript"}
-							aria-controls="panel-transcript"
-							variant={activeTab === "transcript" ? "secondary" : "ghost"}
-							onClick={() => setActiveTab("transcript")}
-							className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
-						>
-							<MessageSquare className="w-3.5 h-3.5 text-primary" />
-							Transcript
-						</Button>
-						<Button
-							role="tab"
-							aria-selected={activeTab === "insights"}
-							aria-controls="panel-insights"
-							variant={activeTab === "insights" ? "secondary" : "ghost"}
-							onClick={() => setActiveTab("insights")}
-							className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
-						>
-							<Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
-							Grammar Lab
-						</Button>
-					</div>
+      {/* Right Interactive Sidebar: Transcript and Contextual Learning insights */}
+      <div className="w-full lg:w-96 xl:w-105 shrink-0 bg-card flex flex-col h-[50vh] lg:h-full min-h-0">
+        {/* Tab Header Selector */}
+        <div className="flex items-center justify-between border-b border-hairline p-4 shrink-0 bg-card">
+          <div
+            role="tablist"
+            className="flex items-center gap-1 p-1 bg-card border border-hairline rounded-lg"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                setActiveTab(
+                  activeTab === "transcript" ? "insights" : "transcript",
+                );
+              }
+            }}
+          >
+            <Button
+              role="tab"
+              aria-selected={activeTab === "transcript"}
+              aria-controls="panel-transcript"
+              variant={activeTab === "transcript" ? "secondary" : "ghost"}
+              onClick={() => setActiveTab("transcript")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-primary" />
+              Transcript
+            </Button>
+            <Button
+              role="tab"
+              aria-selected={activeTab === "insights"}
+              aria-controls="panel-insights"
+              variant={activeTab === "insights" ? "secondary" : "ghost"}
+              onClick={() => setActiveTab("insights")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
+              Grammar Lab
+            </Button>
+          </div>
 
-					<div className="text-xs text-muted-foreground font-mono flex items-center gap-1.5">
-						<span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-						SYNCED
-					</div>
-				</div>
+          <div className="text-xs text-muted-foreground font-mono flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"
+            />
+            SYNCED
+          </div>
+        </div>
 
-				{/* Content Panel Area */}
-				<div className="flex-1 overflow-hidden min-h-0 relative">
-					{activeTab === "transcript" ? (
-						<TranscriptTab currentTime={callDuration} lyrics={lyrics} />
-					) : (
-						<GrammarLabPanel lyrics={lyrics} />
-					)}
-				</div>
-			</div>
-		</div>
-	);
+        {/* Content Panel Area */}
+        <div className="flex-1 overflow-hidden min-h-0 relative">
+          {activeTab === "transcript" ? (
+            <TranscriptTab currentTime={callDuration} lyrics={lyrics} />
+          ) : (
+            <GrammarLabPanel lyrics={lyrics} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }

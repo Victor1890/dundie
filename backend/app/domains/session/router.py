@@ -93,9 +93,9 @@ async def ws_endpoint_transcription(websocket: WebSocket):
                     pass
                 continue
 
-            async def limited_handle():
+            async def limited_handle(audio_chunk: torch.Tensor = audio):
                 async with semaphore:
-                    await pipeline.process_audio(audio)
+                    await pipeline.process_audio(audio_chunk)
 
             asyncio.create_task(limited_handle())
 

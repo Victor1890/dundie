@@ -52,7 +52,8 @@ class AudioCallback(Protocol):
 class TurnEndCallback(Protocol):
     """Protocol for persisting a completed turn (fire-and-forget)."""
 
-    async def __call__(self, user_text: str, assistant_text: str, latency_ms: float) -> None: ...
+    async def __call__(self, user_text: str,
+                       assistant_text: str, latency_ms: float) -> None: ...
 
 
 class SessionState(Enum):
@@ -181,7 +182,8 @@ class Pipeline:
             logger.debug(f"Listening the voice user: {self._state}")
 
             if self._state in (SessionState.THINKING, SessionState.SPEAKING):
-                logger.info("User started speaking during response - interrupting")
+                logger.info(
+                    "User started speaking during response - interrupting")
                 await self.interrupt()
                 return
 
@@ -196,7 +198,8 @@ class Pipeline:
             # Pre-STT noise gate
             amplitude = vad_result.audio_chunk.abs().max().item()
             if amplitude < 0.01:
-                logger.debug(f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
+                logger.debug(
+                    f"Skipping STT - audio too quiet (max amp: {amplitude:.6f})")
                 return
 
             stt_result = await asyncio.to_thread(self._stt.transcribe, vad_result.audio_chunk)
@@ -211,7 +214,8 @@ class Pipeline:
                 return
 
             await self._on_message(
-                FullTranscription(text=filtered.text, confidence=filtered.confidence).model_dump()
+                FullTranscription(text=filtered.text,
+                                  confidence=filtered.confidence).model_dump()
             )
 
             self._turn_user_text = filtered.text
@@ -293,7 +297,8 @@ class Pipeline:
             if self._on_turn_end and self._turn_user_text:
                 user_text = self._turn_user_text
                 self._turn_user_text = ""
-                asyncio.create_task(self._on_turn_end(user_text, full_text, llm_latency_ms))
+                asyncio.create_task(self._on_turn_end(
+                    user_text, full_text, llm_latency_ms))
             return
 
         await self._stream_tts(full_text)
@@ -307,7 +312,8 @@ class Pipeline:
         if self._on_turn_end and self._turn_user_text:
             user_text = self._turn_user_text
             self._turn_user_text = ""
-            asyncio.create_task(self._on_turn_end(user_text, full_text, llm_latency_ms))
+            asyncio.create_task(self._on_turn_end(
+                user_text, full_text, llm_latency_ms))
 
     async def _stream_tts(self, text: str) -> None:
         """Synthesize text to speech and stream audio chunks to client."""
@@ -344,7 +350,8 @@ class Pipeline:
             )
 
         total_ms = (time.perf_counter() - tts_start) * 1000
-        logger.debug(f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")
+        logger.debug(
+            f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")
 
     async def interrupt(self) -> None:
         """Interrupt current response (barge-in)."""
