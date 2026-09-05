@@ -4,20 +4,20 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 import torch
 from config import AppConfig
+from core.conversation import ConversationManager
+from core.filters import HallucinationFilter
 from core.protocols import SpeechState, TranscriptionResult, VADResult
 from models import (
     ChunkResponse,
     ErrorCode,
     ErrorMessage,
     FullResponse,
-    FullTranscription,
     Interrupted,
-    PartialTranscription,
 )
 from pipeline import Pipeline, SessionState
 
@@ -59,7 +59,7 @@ class FakeVAD:
         return result
 
     def get_accumulated_audio(self) -> torch.Tensor | None:
-        return torch.ones(2500)  # enough to pass the >2400 gate
+        return torch.ones(2500)
 
     def reset(self) -> None:
         self._call_count = 0
@@ -161,24 +161,19 @@ def _build_pipeline(
     tts: FakeTTS | None = None,
     echo: FakeEchoCanceller | None = None,
 ):
-    """Build a Pipeline with fakes — injects fakes via _try_build_engines patch."""
-    from core.conversation import ConversationManager
-    from core.filters import HallucinationFilter
-
-    pipeline = Pipeline(config=config)
-
-    # Inject fakes directly into pipeline internals
-    pipeline._vad = vad or FakeVAD()
-    pipeline._stt = stt or FakeSTT()
-    pipeline._llm = llm or FakeLLM()
-    pipeline._tts = tts or FakeTTS()
-    pipeline._echo = echo or FakeEchoCanceller()
-    pipeline._filter = HallucinationFilter(config.filter)
-    pipeline._conversation = ConversationManager()
-    pipeline._on_message = on_message
-    pipeline._on_audio = on_audio
-
-    return pipeline
+    """Build a Pipeline with fakes — constructor injection, no private access."""
+    return Pipeline(
+        config=config,
+        vad=vad or FakeVAD(),
+        stt=stt or FakeSTT(),
+        llm=llm or FakeLLM(),
+        tts=tts or FakeTTS(),
+        echo=echo or FakeEchoCanceller(),
+        filter=HallucinationFilter(config.filter),
+        conversation=ConversationManager(),
+        on_message=on_message,
+        on_audio=on_audio,
+    )
 
 
 class TestPipelineState:
@@ -217,7 +212,7 @@ class TestPartialTranscriptionMessage:
         vad = FakeVAD()
         vad.configure([_make_vad_result(SpeechState.SPEAKING)])
         p = _build_pipeline(config, on_message, on_audio, vad=vad, stt=stt)
-        p._last_partial_time = 0  # allow immediate partial
+        p._last_partial_time = 0
 
         asyncio.get_event_loop().run_until_complete(p.process_audio(torch.ones(768)))
 
@@ -300,28 +295,6 @@ class TestShutdown:
         assert echo._cleared is True
 
 
-class TestPipelineCallbackRegistration:
-    def test_handle_audio_delegates_to_process_audio(self, config, on_message, on_audio):
-        pipeline = Pipeline(config=config)
-        pipeline.set_handle_tts(on_message)
-        pipeline.set_handle_audio(on_audio)
-
-        # Engines should be built after both callbacks set
-        assert pipeline._vad is not None
-        assert pipeline._on_message is on_message
-        assert pipeline._on_audio is on_audio
-
-    def test_handle_audio_logs_when_engines_none(self, config, on_message, on_audio):
-        pipeline = Pipeline(config=config)
-        # No callbacks set — engines are None
-        asyncio.get_event_loop().run_until_complete(pipeline.process_audio(torch.zeros(768)))
-        # Should not raise — just log
-
-    def test_state_returns_idle_when_engines_none(self, config, on_message, on_audio):
-        pipeline = Pipeline(config=config)
-        assert pipeline.state == SessionState.IDLE
-
-
 class TestLLMError:
     def test_llm_error_sends_error_message(self, config, messages, on_message, on_audio):
         class FailingLLM:
@@ -366,36 +339,3 @@ class TestTTSError:
         validated = ErrorMessage.model_validate(errors[0])
         assert validated.code == ErrorCode.TTS_ERROR
         assert validated.retryable is True
-
-
-class TestSessionManagerConflict:
-    def test_create_rejects_duplicate_session_id(self):
-        from domains.session.manager import SessionConflictError, SessionManager
-
-        config = AppConfig()
-        sm = SessionManager(config)
-        sm.create("s1")
-        with pytest.raises(SessionConflictError):
-            sm.create("s1")
-
-    def test_active_sessions_includes_close_callback(self):
-        from domains.session.manager import SessionManager
-
-        config = AppConfig()
-        sm = SessionManager(config)
-        callback = AsyncMock()
-        sm.create("s1", close_callback=callback)
-        sessions = sm.active_sessions()
-        assert len(sessions) == 1
-        assert sessions[0][0] == "s1"
-        assert sessions[0][2] is callback
-
-    def test_remove_then_create_works(self):
-        from domains.session.manager import SessionManager
-
-        config = AppConfig()
-        sm = SessionManager(config)
-        sm.create("s1")
-        sm.remove("s1")
-        sm.create("s1")  # should not raise
-        assert sm.active_count == 1

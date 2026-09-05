@@ -9,7 +9,6 @@ import time
 import numpy as np
 import torch
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
-from domains.session.repository import close_db_session
 from domains.session.service import SessionResponse, get_session_manager
 from domains.session.service import create_session as create_session_service
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -54,11 +53,6 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         return
 
     manager = get_session_manager()
-    pipeline = manager.get(session_id)
-    if pipeline is None:
-        await websocket.close(code=4404, reason="session not found, POST /api/sessions first")
-        return
-
     logger.info(f"[{session_id}] Client connected")
 
     # Set callbacks — engines build here
@@ -72,8 +66,11 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     async def send_audio(data: bytes):
         await websocket.send_bytes(data)
 
-    pipeline.set_handle_tts(send)
-    pipeline.set_handle_audio(send_audio)
+    try:
+        pipeline = manager.connect(session_id, on_message=send, on_audio=send_audio)
+    except Exception:
+        await websocket.close(code=4404, reason="session not found, POST /api/sessions first")
+        return
 
     # Send SessionReady
     ready_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
@@ -126,8 +123,6 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     finally:
         manager.remove(session_id)
         await pipeline.shutdown()
-        if pipeline.session_db_id is not None:
-            asyncio.create_task(close_db_session(pipeline.session_db_id))
         try:
             await websocket.close()
         except Exception:

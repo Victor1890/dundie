@@ -54,7 +54,7 @@ async def create_session() -> SessionResponse:
     session_uuid = str(uuid.uuid4())
     session_db_id = await create_db_session(session_uuid)
 
-    manager.create(
+    manager.register(
         session_uuid,
         session_db_id=session_db_id,
         save_message=save_message,

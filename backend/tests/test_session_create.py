@@ -17,7 +17,7 @@ def test_create_session_returns_response():
     ) as mock_create_db:
         with patch("domains.session.service.get_session_manager") as mock_get_mgr:
             mgr = MagicMock()
-            mgr.create.return_value = MagicMock()
+            mgr.register.return_value = None
             mock_get_mgr.return_value = mgr
 
             loop = asyncio.new_event_loop()
