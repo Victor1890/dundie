@@ -15,7 +15,7 @@ from enum import Enum, auto
 from typing import Protocol
 
 import torch
-from config import AppConfig
+from config import AppConfig, get_device
 from core.conversation import ConversationManager, ConversationState
 from core.echo_canceller import EchoCanceller
 from core.filters import HallucinationFilter
@@ -136,6 +136,9 @@ class Pipeline:
 
         self._process_start_time = time.perf_counter()
         vad_result = self._vad.process(audio)
+
+        if vad_result.state != SpeechState.SILENCE:
+            logger.info(f"VAD state: {vad_result.state}, confidence: {vad_result.confidence:.3f}")
 
         if vad_result.state == SpeechState.JUST_STARTED:
             logger.debug(f"Listening the voice user: {self._state}")
@@ -380,12 +383,22 @@ def build_pipeline(
     from core.llm import LLMEngine
     from core.silero_vad import VADEngine as SileroVADEngine
     from core.stt import SpeechToText
-    from core.tts import TextToSpeech
 
+    logger.info("Building pipeline engines...")
     vad = SileroVADEngine(config.vad)
+    logger.info("VAD ready")
     stt = SpeechToText(config.stt)
+    logger.info("STT ready")
     llm = LLMEngine(config.llm)
-    tts = TextToSpeech(config.tts)
+    logger.info("LLM ready")
+
+    device = get_device()
+    if config.tts.backend == "mlx" or (config.tts.backend == "auto" and device == "mps"):
+        from core.tts_mlx import MLXTextToSpeech
+        tts = MLXTextToSpeech(config.tts)
+    else:
+        from core.tts import TextToSpeech
+        tts = TextToSpeech(config.tts)
     echo = EchoCanceller(config.echo)
     filt = HallucinationFilter(config.filter)
     conversation = ConversationManager()

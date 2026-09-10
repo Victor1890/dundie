@@ -95,6 +95,9 @@ class SessionManager:
         """
         self._evict_expired()
 
+        print(f"[{session_id}] SessionManager.connect() called (active: {self.active_count}, grace pool: {self.grace_pool_count})")
+
+        print(f"[{session_id}] Active sessions: {session_id in self._disconnected} | {session_id in self._sessions}")
         # Case 1: reconnecting from disconnected pool
         if session_id in self._disconnected:
             disconnected = self._disconnected.pop(session_id)
@@ -103,9 +106,10 @@ class SessionManager:
             pipeline = self._build_pipeline(
                 session_id, meta, on_message, on_audio
             )
-            session = ManagedSession(pipeline=pipeline, close_callback=close_callback)
+            session = ManagedSession(
+                pipeline=pipeline, close_callback=close_callback)
             self._sessions[session_id] = session
-            logger.info(f"[{session_id}] Reconnected (active: {self.active_count})")
+            print(f"[{session_id}] Reconnected (active: {self.active_count})")
             return pipeline
 
         # Case 2: already actively connected → reject
@@ -114,13 +118,17 @@ class SessionManager:
 
         # Case 3: fresh build
         meta = self._meta.pop(session_id, SessionMeta())
+
+        print(
+            f"[{session_id}] Fresh connect (active: {self.active_count}) | meta: {meta}")
         pipeline = self._build_pipeline(
             session_id, meta, on_message, on_audio
         )
+
         self._sessions[session_id] = ManagedSession(
             pipeline=pipeline, close_callback=close_callback
         )
-        logger.info(f"[{session_id}] Pipeline created (active: {self.active_count})")
+        print(f"[{session_id}] Pipeline created (active: {self.active_count})")
         return pipeline
 
     def _build_pipeline(
@@ -155,7 +163,7 @@ class SessionManager:
                 meta=meta,
                 disconnected_at=time.time(),
             )
-            logger.info(
+            print(
                 f"[{session_id}] Disconnected (active: {self.active_count}, "
                 f"grace pool: {len(self._disconnected)})"
             )
