@@ -67,14 +67,6 @@ This project bundles third-party code under several licenses. Each dependency's 
 
 > Some Lucide icons are derived from the Feather project (© 2013-present Cole Bemis), licensed under MIT.
 
-### GNU Lesser General Public License v2.1 (LGPL-2.1)
-
-| Package                    | Version   | Copyright Holder                          |
-| -------------------------- | --------- | ----------------------------------------- |
-| `p5`                       | 2.3.0     | © Free Software Foundation, Inc.           |
-
-> **p5.js LGPL note:** This project imports p5.js unmodified via `import` and bundles it into the build output. We do not modify the p5.js source. End users can replace the bundled p5.js copy in the built `dist/` output. The LGPL-2.1 license text is available at <https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt>.
-
 ---
 
 ## Model Weights (downloaded, not bundled)
@@ -94,4 +86,3 @@ This project does **not** redistribute model weights. Models are downloaded from
 - **Apache-2.0** deps (transformers, class-variance-authority) carry their own patent grant — compatible with MIT applications.
 - **BSD-3-Clause** deps (torch, numpy, uvicorn, httpx, soundfile) — compatible with MIT.
 - **ISC** dep (lucide-react) — functionally equivalent to MIT, compatible.
-- **LGPL-2.1** dep (p5.js) — weak copyleft; compatible with MIT applications as long as p5.js itself is not modified and the license notice is preserved. We use p5.js unmodified.

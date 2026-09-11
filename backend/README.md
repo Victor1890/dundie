@@ -82,9 +82,9 @@ ws.onmessage = (e) => {
 
 ```
 FastAPI app  (main.py)
-└─ SessionManager  (session_manager.py)        owns the handler dict + reconnection grace pool
-   └─ SessionHandler  (session.py)             one per WebSocket connection — transport only
-      └─ Pipeline  (pipeline.py)               lazy-built once both callbacks are registered
+└─ SessionManager  (domains/session/manager.py)   owns the handler dict + reconnection grace pool
+   └─ SessionHandler  (domains/session/handler.py)  one per WebSocket connection — transport only
+      └─ Pipeline  (pipeline.py)                    lazy-built once both callbacks are registered
          ├─ SileroVADEngine  (core/silero_vad.py)
          ├─ SpeechToText     (core/stt.py)
          ├─ HallucinationFilter (core/filters.py)
@@ -96,15 +96,16 @@ FastAPI app  (main.py)
 
 ### How the pieces fit
 
-- **`main.py`** is the FastAPI app. It owns one global `SessionManager`, the lifespan handler (graceful shutdown), and the WebSocket endpoint. A per-connection `asyncio.Semaphore(2)` bounds concurrent audio handlers and drops frames when the pipeline falls behind — dropped frames trigger an `overloaded` message back to the client.
-- **`SessionHandler`** owns no engines. It lazily builds a `Pipeline` (via `build_pipeline`) once both `set_handle_tts()` and `set_handle_audio()` callbacks are registered. All engine construction happens in one composition root inside `pipeline.py`.
+- **`main.py`** is the FastAPI app. It owns the lifespan handler (graceful shutdown), global middleware, and mounts the REST + WebSocket routers. A per-connection `asyncio.Semaphore(2)` bounds concurrent audio handlers and drops frames when the pipeline falls behind — dropped frames trigger an `overloaded` message back to the client.
+- **`SessionHandler`** (`domains/session/handler.py`) owns no engines. It lazily builds a `Pipeline` (via `build_pipeline`) once both `set_handle_tts()` and `set_handle_audio()` callbacks are registered. All engine construction happens in one composition root inside `pipeline.py`.
 - **`Pipeline`** owns orchestration: the VAD state machine, STT calls, the hallucination-filter gate, LLM streaming, TTS streaming, barge-in. It owns one `SessionState` (`IDLE → LISTENING → THINKING → SPEAKING → IDLE`).
-- **`SessionManager`** handles the full connection lifecycle:
+- **`SessionManager`** (`domains/session/manager.py`) handles the full connection lifecycle:
   - **`ManagedSession`** pairs each handler with its WebSocket `close_callback`, so graceful shutdown actually closes sockets.
   - **`DisconnectedSession`** is a grace-period pool: a reconnecting `session_id` reattaches its old session within `reconnect_grace_period_s` (default 30s).
   - **`SessionConflictError`** is raised if a `session_id` collides with an active connection — reconnect/create can never silently orphan a running session.
+  - **`get_active_by_user(user_uuid)`** — reverse index returning the active session_id for a user, used by the WS handler to find the session created via `POST /sessions`.
 
-> Three lazy imports (`session_manager.py`, `session.py`, `pipeline.py`) avoid circular imports and import-time CUDA loading. They are intentional — see [`AGENTS.md`](AGENTS.md) before "cleaning them up."
+> Three lazy imports (`domains/session/manager.py`, `domains/session/handler.py`, `pipeline.py`) avoid circular imports and import-time CUDA loading. They are intentional — see [`AGENTS.md`](AGENTS.md) before "cleaning them up."
 
 ### Request flow — one turn
 
@@ -132,7 +133,11 @@ FastAPI app  (main.py)
 
 ## WebSocket Protocol
 
-Path: **`/ws/transcriptions/{session_id}`** — `{session_id}` is client-chosen. Collision with an active session closes the socket with code `4409 Session already active`.
+Path: **`/ws/transcriptions/{session_id}`** — cookie-authed. `{session_id}` is client-chosen. Collision with an active session closes the socket with code `4409 Session already active`.
+
+**Two-step session flow:**
+1. `POST /api/v1/sessions` (cookie-authed) → creates session, returns `session_id`.
+2. `/ws/transcriptions` (cookie-authed WS) → looks up session by `user_uuid` → if found: sets callbacks, sends `SessionReady`, starts audio loop. If not found: close 4404.
 
 ### Client → Server
 
@@ -142,44 +147,49 @@ Path: **`/ws/transcriptions/{session_id}`** — `{session_id}` is client-chosen.
 
 ### Server → Client
 
-All server→client text frames are one of seven Pydantic models, identified by `type`:
+All server→client text frames are one of eight Pydantic models, identified by `type`:
 
-| `type`                    | Fields                                   | When                                              |
-| ------------------------- | ---------------------------------------- | ------------------------------------------------- |
-| `partial_transcription`   | `text`, `confidence`                     | During speech, every `stt.partial_interval_ms`    |
-| `full_transcription`      | `text`, `confidence`                     | Speech ended and STT produced a non-empty result  |
-| `chunk_response`          | `text`, `done`                           | Per LLM token while streaming                     |
-| `full_response`           | `text`, `latency_ms`, `done`             | LLM stream finished                               |
-| `interrupted`             | *(none)*                                 | User barge-in aborted the response                |
-| `error`                   | `code`, `message`, `retryable`           | Any pipeline failure                              |
-| `overloaded`              | *(none)*                                 | Server dropping audio frames under backpressure  |
+| `type`                    | Fields                                        | When                                              |
+| ------------------------- | --------------------------------------------- | ------------------------------------------------- |
+| `partial_transcription`   | `text`, `confidence`, `latency_ms`            | During speech, every `stt.partial_interval_ms`    |
+| `full_transcription`      | `text`, `confidence`, `latency_ms`            | Speech ended and STT produced a non-empty result  |
+| `chunk_response`          | `text`, `done`, `latency_ms`                  | Per LLM token while streaming                     |
+| `full_response`           | `text`, `latency_ms`, `done`                  | LLM stream finished                               |
+| `interrupted`             | `latency_ms`                                  | User barge-in aborted the response                |
+| `error`                   | `code`, `message`, `retryable`, `latency_ms`  | Any pipeline failure                              |
+| `overloaded`              | `latency_ms`                                  | Server dropping audio frames under backpressure   |
+| `session_ready`           | `session_id`, `latency_ms`                    | WS joined existing session                        |
 
 Additionally, the server sends **binary** frames containing `float32` PCM @24kHz TTS audio chunks during `SPEAKING`.
 
 ### Error codes
 
-`ErrorMessage.code` values (see [`errors.py`](app/errors.py)):
+`ErrorMessage.code` values (see [`models.py`](app/models.py)):
 
 | Code             | Meaning                                | Retryable |
 | ---------------- | -------------------------------------- | --------- |
 | `llm_timeout`    | LLM request timed out                  | true      |
 | `llm_error`      | LLM call/stream failed                 | true      |
-| `stt_error`      | Transcription failed                   | `true`    |
+| `stt_error`      | Transcription failed                   | true      |
 | `tts_error`      | TTS synthesis failed                   | true      |
 | `internal_error` | Uncaught error in the WebSocket loop   | false     |
 
 ## REST Endpoints
 
-| Method | Path                                  | Description                                                     |
-| ------ | ------------------------------------- | --------------------------------------------------------------- |
-| `GET`  | `/health`                             | `{"status": "ok", "device": "cuda"}` — server health check     |
-| `WS`   | `/ws/transcriptions/{session_id}`     | Voice assistant WebSocket (see [Protocol](#websocket-protocol)) |
-
-That's the entire surface on `main`. If you see a `/stats` endpoint documented elsewhere (e.g. `docs/server.md`), it's stale — only `/health` exists today.
+| Method | Path                                  | Auth   | Description                                                     |
+| ------ | ------------------------------------- | ------ | --------------------------------------------------------------- |
+| `GET`  | `/health`                             | none   | `{"status": "ok", "device": "cuda"}` — server health check     |
+| `GET`  | `/api/version`                        | none   | `{"version": "0.1.0"}`                                          |
+| `POST` | `/api/auth/register`                  | none   | Create account, sets `auth_token` cookie                        |
+| `POST` | `/api/auth/login`                     | none   | Login, sets `auth_token` cookie                                 |
+| `GET`  | `/api/auth/me`                        | cookie | Return current user                                             |
+| `POST` | `/api/auth/logout`                    | cookie | Clear auth cookie                                               |
+| `POST` | `/api/v1/sessions`                    | cookie | Create session for logged user (one per user lock)              |
+| `WS`   | `/ws/transcriptions/{session_id}`     | cookie | Voice assistant WebSocket (see [Protocol](#websocket-protocol)) |
 
 ## Configuration
 
-All settings are frozen dataclasses in [`config.py`](app/config.py). There is **no `.env` parsing and no runtime mutation** — edit the defaults in source, or construct your own `AppConfig` and pass it to `SessionManager`. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `LatencyConfig`.
+All settings are frozen dataclasses in [`config.py`](app/config.py). `get_config()` reads from environment variables (`.env` file supported via `python-dotenv`). No runtime mutation — edit defaults in source or set env vars. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `LatencyConfig`.
 
 ### Server
 
@@ -238,15 +248,15 @@ Plus a built-in `KNOWN_ARTIFACTS` list ("thank you for watching", "subscribe", e
 
 ### LLM (OpenAI-compatible)
 
-| Setting                    | Default                          | Description                              |
-| -------------------------- | -------------------------------- | ---------------------------------------- |
-| `LLMConfig.provider`       | `"openai"`                       | Only OpenAI-compatible is implemented    |
-| `LLMConfig.model_id`       | `"google/gemma-4-e2b"`          | Model identifier sent to the LLM server  |
-| `LLMConfig.base_url`        | `"http://localhost:1234"`       | LLM API base URL                         |
-| `LLMConfig.api_key`         | `"lm-studio-api-key"`           | Bearer token (see Security note below)   |
-| `LLMConfig.temperature`     | `0.8`                            | Sampling temperature                     |
-| `LLMConfig.timeout_s`      | `30.0`                           | Per-request timeout                      |
-| `LLMConfig.system_prompt`  | contents of `prompts/teachers/emma.txt` | Persona prompt (loaded at startup) |
+| Setting                    | Default                          | Env Var           | Description                              |
+| -------------------------- | -------------------------------- | ----------------- | ---------------------------------------- |
+| `LLMConfig.provider`       | `"openai"`                       | —                 | Only OpenAI-compatible is implemented    |
+| `LLMConfig.model_id`       | `""`                             | `LLM_MODEL_ID`    | Model identifier sent to the LLM server  |
+| `LLMConfig.base_url`        | `""`                             | `LLM_BASE_URL`    | LLM API base URL                         |
+| `LLMConfig.api_key`         | `""`                             | `LLM_API_KEY`     | Bearer token (see Security note below)   |
+| `LLMConfig.temperature`     | `0.8`                            | —                 | Sampling temperature                     |
+| `LLMConfig.timeout_s`      | `30.0`                           | —                 | Per-request timeout                      |
+| `LLMConfig.system_prompt`  | contents of `prompts/teachers/emma.txt` | —            | Persona prompt (loaded at startup) |
 
 The persona system prompt currently ships as [`app/prompts/teachers/emma.txt`](app/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2. Load path is hardcoded in `_read_system_prompts`; changing persona means editing the file or the `field(default_factory=…)`.
 
@@ -262,6 +272,7 @@ The persona system prompt currently ships as [`app/prompts/teachers/emma.txt`](a
 | `TTSConfig.temperature`            | `0.8`                                   | Sampling temperature                     |
 | `TTSConfig.top_k`                  | `50`                                    | Top-k sampling                           |
 | `TTSConfig.chunk_size`              | `8`                                     | Codec steps per streamed chunk           |
+| `TTSConfig.backend`                | `"auto"`                                | `"auto"` \| `"mlx"` \| `"cuda"`         |
 
 Device is auto-selected via `faster-qwen3-tts`'s `get_optimal_device()` (returns `"mps"` on Apple Silicon, `"cuda"` if available, else `"cpu"`).
 
@@ -286,38 +297,48 @@ backend/
 ├── AGENTS.md                     working-on-this-repo guide — read before editing
 ├── CONTRIBUTING.md               dev setup, tests, style
 ├── CHANGELOG.md                  Keep a Changelog
-├── app/                          ← source lives here, not repo-root app/
+├── app/                          ← source lives here
 │   ├── __main__.py               entry point: `python -m app`
 │   ├── main.py                   FastAPI app, WS endpoint, lifespan
-│   ├── session.py                SessionHandler — transport only
-│   ├── session_manager.py        SessionManager — lifecycle + grace pool
 │   ├── pipeline.py               Pipeline — VAD→STT→LLM→TTS orchestrator
 │   ├── config.py                 Frozen dataclass config tree
-│   ├── models.py                 7 Pydantic WebSocket message models
+│   ├── models.py                 8 Pydantic WebSocket message models
 │   ├── errors.py                 ErrorCode enum
 │   ├── prompts/teachers/emma.txt system prompt persona
-│   └── core/
-│       ├── protocols.py          VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + VADResult/TranscriptionResult
-│       ├── silero_vad.py         Silero VAD (the only VAD backend)
-│       ├── stt.py                Faster-Whisper STT
-│       ├── llm.py                OpenAI-compatible streaming client
-│       ├── tts.py                faster-qwen3-tts (the only TTS backend)
-│       ├── echo_canceller.py     RMS-correlation echo detection
-│       ├── filters.py            HallucinationFilter
-│       └── conversation.py       ConversationManager + ConversationState
+│   ├── common/                   openapi, schemas, swagger, exceptions, security
+│   ├── core/
+│   │   ├── protocols.py          VADEngine/STTEngine/LLMEngine/TTSEngine Protocols
+│   │   ├── silero_vad.py         Silero VAD (the only VAD backend)
+│   │   ├── stt.py                Faster-Whisper STT
+│   │   ├── llm.py                OpenAI-compatible streaming client
+│   │   ├── tts.py                faster-qwen3-tts (CUDA)
+│   │   ├── tts_mlx.py            faster-qwen3-tts (Apple Silicon MPS)
+│   │   ├── echo_canceller.py     RMS-correlation echo detection
+│   │   ├── filters.py            HallucinationFilter
+│   │   └── conversation.py       ConversationManager + ConversationState
+│   ├── db/                       SQLAlchemy async engine + ORM models
+│   │   ├── database.py
+│   │   └── models/               User, Session, Message ORM
+│   └── domains/
+│       ├── auth/                 JWT auth, register/login, cookie verification
+│       ├── users/                UserRepository, schemas
+│       └── session/              SessionManager, SessionHandler, router, service, repository
 ├── tests/
 │   ├── test_pipeline_unit.py     multi-session isolation regression suite (mocked)
 │   ├── test_errors.py             ErrorCode behavior (mocked)
 │   ├── test_filters.py            HallucinationFilter (mocked)
 │   ├── test_reconnection.py       SessionManager grace pool (mocked)
+│   ├── test_auth_me.py            auth /me endpoint (mocked)
+│   ├── test_ws_auth.py            WS cookie auth (mocked)
+│   ├── test_session_create.py     POST /sessions (mocked)
 │   ├── test_pipeline.py           integration — needs GPU + LLM
 │   ├── test_full_pipeline.py     integration — needs GPU + LLM
-│   ├── test_llm.py                integration — currently broken (see Dev notes)
-│   ├── test_stt.py                integration — currently broken (see Dev notes)
+│   ├── test_llm.py                integration — currently broken (see AGENTS.md)
+│   ├── test_stt.py                integration — currently broken (see AGENTS.md)
 │   ├── test_tts.py                integration — needs GPU
 │   └── test_vad.py                manual — `python tests/test_vad.py` w/ a recording
 ├── docs/
-│   ├── README.md                  module docs index (note: partly stale — see server.md)
+│   ├── README.md                  module docs index
 │   ├── config.md
 │   ├── core.md
 │   ├── server.md
@@ -344,7 +365,7 @@ pre-commit install
 ```bash
 python -m app                             # entry point (from backend/)
 # or, for live reload during development:
-uv run uvicorn main:app --reload --port 4000
+uv run uvicorn app.main:app --reload --port 4000
 ```
 
 ### Tests
@@ -395,8 +416,7 @@ Implement the Protocol, construct it from the relevant `*Config` in `pipeline.py
 
 This is a self-hosted project under active development. On `main` today:
 
-- **Hardcoded LLM API key.** `config.py` ships `LLMConfig.api_key = "lm-studio-api-key"` as a default. No `.env.example` exists yet. Override this in source before exposing the server.
-- **WebSocket endpoint has no authentication.** Anyone who can reach the port can open a session.
+- **Hardcoded LLM API key default.** `config.py` ships `LLMConfig.api_key = ""` as a default. Set `LLM_API_KEY` env var before exposing the server.
 - **CORS is wide open.** `main.py` sets `allow_origins=["*"]` with `allow_credentials=True` — an invalid, spec-rejected combination. Lock down origins before production.
 - **No rate limiting** on new WebSocket connections.
 - **No max-frame-size check** on incoming binary audio — oversized payloads can exhaust memory.

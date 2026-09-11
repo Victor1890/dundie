@@ -12,7 +12,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  backend (VAD → 
 
 - **Real-time bidirectional audio.** Mic captured at 24 kHz float32 via `AudioWorklet`, sent as binary WS frames. TTS audio chunks received as binary frames and played back through a queued `AudioPlaybackService` with gapless scheduling.
 - **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, exponential backoff reconnection (jitter, max-attempts, stop-retry close codes), and an outbound queue with oldest/newest drop strategy. Message format is `json` / `text` / `binary` with pluggable parsers/serializers.
-- **Live avatar visualization.** `AuroraCanvas` — a p5.js (WEBGL) orb whose scale tracks mic RMS volume, with halo + outer rings. Smoothed via `requestAnimationFrame`-driven easing.
+- **Live avatar visualization.** `AuroraCanvas` — a Canvas2D orb whose scale tracks mic RMS volume, with halo + outer rings. Smoothed via `requestAnimationFrame`-driven easing.
 - **Karaoke-style transcript.** `LyricsDisplay` scrolls and highlights the active assistant line in sync with call duration.
 - **Grammar Lab panel.** Right-sidebar tab for grammar/vocabulary suggestions (currently static placeholder content — see [Known Limitations](#known-limitations--dead-code)).
 - **Zustand stores.** Three independent stores — `voiceChat` (call state, mute, duration), `lyric` (assistant lines), `user` (unused — see limitations).
@@ -64,13 +64,15 @@ pnpm preview     # preview built bundle locally
 
 ```
 routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
-  └─ routes/index.tsx            "/" → voiceAvatarPage
+  └─ routes/index.tsx            "/" → redirect to "/session"
+  └─ routes/session.tsx          "/session" → VoiceAvatarPage
      └─ MainLayout
         └─ VoiceAvatarPage       src/modules/voice-avatar/pages/index.tsx
+           ├─ useCreateSession   POST /api/v1/sessions to get session_id
            ├─ useWebSocketStream  mic capture, WS send/receive, message routing
            ├─ useAudioAnalyser    RMS volume for visualizer
            ├─ AudioPlaybackService TTS chunk queue + gapless playback
-           ├─ AuroraCanvas        p5.js WEBGL orb visualization
+           ├─ AuroraCanvas        Canvas2D orb visualization
            ├─ CallStatusHud       active-call status pill
            ├─ CallControls        mute / end-call buttons
            └─ TabSwitcher
@@ -82,7 +84,7 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
 
 - **Router** (`src/router.tsx`) creates a TanStack Router from the generated file-based route tree with SSR+Query integration (`setupRouterSsrQueryIntegration`). Default preload on `intent`.
 - **RootDocument** (`src/modules/core/root-document.tsx`) is the HTML shell — `<html lang="en-US" className="dark">`. Hardcoded dark mode. Bundles the TanStack Devtools panel (Router + Query).
-- **VoiceAvatarPage** is the single route. When `isCallActive` is false it renders `StartCallScreen`; when active it renders the split-panel call UI.
+- **VoiceAvatarPage** is the single route. When `isCallActive` is false it renders `StartCallScreen`; when active it renders the split-panel call UI. Session creation uses `useCreateSession` which POSTs to `/api/v1/sessions` (cookie-authed) to get a `session_id`.
 - **`useWebSocketStream`** is the data bus. On call start it:
   1. Acquires the mic via `getUserMedia` (echo cancellation + noise suppression + auto gain).
   2. Creates an `AudioContext` at **24 kHz**.
@@ -91,10 +93,11 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
   5. The worklet posts 4096-sample float32 chunks; the hook forwards them as binary WS frames to the `transcriptions/{session_id}` endpoint (skipped when muted).
   6. Inbound binary frames → `AudioPlaybackService.enqueueChunk`. Inbound text frames → JSON-parsed and routed by `type`.
 - **Message routing** in the page:
-  - `interrupted` → stop playback, `setIsSpeaking(false)`
-  - `full_response` → `setIsSpeaking(true)`, append `{id, text, time}` to lyrics store
-  - `chunk_response` → currently ignored (early-returns)
-  - `partial_transcription` / `full_transcription` → not handled (no UI for user transcripts yet)
+  - `interrupted` → stop playback, `setIsSpeaking(false)`, record latency
+  - `full_response` → `setIsSpeaking(true)`, append `{id, text, time}` to lyrics store, record latency
+  - `chunk_response` → record latency (streaming tokens not yet rendered)
+  - `full_transcription` → record latency (user transcript not yet shown in UI)
+  - `partial_transcription` → not handled (no UI for user transcripts yet)
 
 ### WebSocket layer
 
@@ -104,6 +107,7 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
 - Reconnect: exponential backoff `initialBackoffMs * 2^attempt` capped at `maxBackoffMs`, with optional full jitter. Stops on codes `1000` / `1008` or after `maxAttempts` (defaults: 500ms init, 8s max, 10 attempts).
 - Outbound queue: up to 200 messages buffered while disconnected, `oldest`-drop on overflow by default.
 - Message parsing: pluggable `parseMessage` / `serializeMessage` per endpoint; the `transcriptions` endpoint uses a custom async parser that branches on `ArrayBuffer` (audio) vs `Blob`/`string` (JSON).
+- Auth: session_id is passed as a URL path parameter; the backend validates the `auth_token` cookie on WS connect.
 
 ### Audio pipeline
 
@@ -119,7 +123,7 @@ Three Zustand stores (`src/modules/voice-avatar/store/`):
 
 | Store          | Purpose                                              | Used by                      |
 | -------------- | ---------------------------------------------------- | ---------------------------- |
-| `voiceChat`    | `isMuted`, `isListening`, `isSpeaking`, `isCallActive`, `callDuration` | `VoiceAvatarPage`, `useWebSocketStream`, `useSpeechRecognition` |
+| `voiceChat`    | `isMuted`, `isListening`, `isSpeaking`, `isCallActive`, `callDuration`, `latency`, `sessionId` | `VoiceAvatarPage`, `useWebSocketStream` |
 | `lyric`        | `ILyric[]` — assistant response lines with timestamps | `VoiceAvatarPage`, `TranscriptTab`, `GrammarLabPanel`     |
 | `user`         | `IUser` — `{id, name, nickname}`                     | **Not used anywhere** — see limitations |
 
@@ -140,17 +144,16 @@ Handled in `useWebSocketStream`'s `WsMessage` discriminated union:
 | `type`                  | Handler action                                          |
 | ----------------------- | ------------------------------------------------------- |
 | `partial_transcription` | _(no handler — ignored)_                                |
-| `full_transcription`    | _(no handler — ignored)_                                |
-| `chunk_response`        | early-returns (ignored)                                 |
+| `full_transcription`    | record latency                                          |
+| `chunk_response`        | record latency (streaming tokens not rendered)          |
 | `full_response`         | `setIsSpeaking(true)`, push `{id, text, time}` to lyrics |
 | `interrupted`           | `AudioPlaybackService.stop()`, `setIsSpeaking(false)`   |
 | `error`                 | logged via `onError`                                    |
 | `overloaded`            | _(no handler — ignored)_                               |
+| `session_ready`         | _(no handler — session_id already set)_                 |
 | *(binary frame)*         | `AudioPlaybackService.enqueueChunk(arrayBuffer)`       |
 
-> The `WsMessage` type in `useWebSocketStream.ts` doesn't include `error` or `overloaded` — those will silently fall through `onTextReceived`'s switch. See [Known Limitations](#known-limitations).
-
-Session id is generated once per page load as `voice_${crypto.randomUUID()}` and reused for the lifetime of the tab.
+> Session id is obtained from `POST /api/v1/sessions` (via `useCreateSession`) and set in the store before the WebSocket connects.
 
 ## Project Structure
 
@@ -175,7 +178,8 @@ frontend/
     ├── routeTree.gen.ts               generated — do not edit
     ├── routes/
     │   ├── __root.tsx                 root route, <html className="dark">, title "Dundie - Your AI Teacher for Learning English"
-    │   └── index.tsx                  "/" → MainLayout → VoiceAvatarPage
+    │   ├── index.tsx                  "/" → redirect to "/session"
+    │   └── session.tsx               "/session" → MainLayout → VoiceAvatarPage
     └── modules/
         ├── core/
         │   ├── root-document.tsx       HTML shell + TanStack Devtools
@@ -194,7 +198,7 @@ frontend/
             ├── types.ts                ChatMessage (unused — see limitations)
             ├── pages/index.tsx         VoiceAvatarPage — the only page
             ├── components/
-            │   ├── AuroraCanvas.tsx    p5.js WEBGL volume-reactive orb
+             │   ├── AuroraCanvas.tsx    Canvas2D volume-reactive orb
             │   ├── Avatar.tsx           Canvas2D orb with idle/listening/speaking modes + CSS fallback
             │   ├── CallStatusHud.tsx    active-call pill + hardcoded latency
             │   ├── Controls.tsx         mute / end-call buttons

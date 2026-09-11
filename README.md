@@ -40,8 +40,9 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  Silero VAD ──
 - **Hallucination Filter** — Confidence, repetition, and known-artifact gating on STT output before it reaches the LLM
 - **Per-Connection Isolation** — One `Pipeline` per WebSocket; no shared state across users; 30s reconnection grace pool
 - **Typed WebSocket Transport** — Exponential backoff + jitter reconnection, outbound queue with drop strategy, pluggable parsers per endpoint
-- **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a p5.js WEBGL orb reacts to mic volume; karaoke-style scrolling transcript
+- **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; karaoke-style scrolling transcript
 - **Frozen Config** — Backend settings are immutable dataclasses; client state in Zustand stores
+- **Auth + Sessions** — Cookie-based JWT auth, REST session creation, per-user session lock
 
 ## Quick Start
 
@@ -67,7 +68,7 @@ cd ../frontend && pnpm install && cp .env.example .env.local
 
 ```bash
 # Terminal 1 — backend (port 4000)
-cd backend && python -m src
+cd backend && python -m app
 
 # Terminal 2 — frontend (port 3000)
 cd frontend && pnpm dev
@@ -92,23 +93,22 @@ Dundie is a two-app repository — a Python FastAPI voice pipeline backend and a
 ```
 dundie/
 ├── backend/                Python FastAPI voice pipeline — :4000
-│   ├── src/
+│   ├── app/
 │   │   ├── main.py         FastAPI app, WS endpoint, lifespan
 │   │   ├── pipeline.py      VAD→STT→LLM→TTS orchestrator
-│   │   ├── session.py       Per-connection transport handler
-│   │   ├── session_manager.py  Lifecycle + reconnection grace pool
 │   │   ├── config.py        Frozen dataclass config tree
-│   │   ├── models.py        7 Pydantic WebSocket message models
+│   │   ├── models.py        8 Pydantic WebSocket message models
 │   │   ├── errors.py        ErrorCode enum
-│   │   ├── engine/          silero_vad, stt, llm, tts, filters, echo_canceller, conversation, protocols
+│   │   ├── domains/         auth, users, session (router, service, handler, manager, repository)
+│   │   ├── core/            silero_vad, stt, llm, tts, filters, echo_canceller, conversation, protocols
 │   │   └── prompts/teachers/emma.txt  Persona system prompt
 │   ├── tests/               Unit (mocked) + integration (GPU/LLM)
-│   ├── docs/                Module reference (partly stale)
+│   ├── docs/                Module reference
 │   ├── scripts/             release.py
 │   └── setup.sh             One-command install + model predownload
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
-    │   ├── routes/          File-based router (single "/" route)
+    │   ├── routes/          File-based router ("/" redirects to "/session")
     │   ├── router.tsx       TanStack Router + SSR/Query integration
     │   └── modules/
     │       ├── voice-avatar/  pages, components, hooks, libs/websocket, store, services
@@ -125,7 +125,7 @@ dundie/
 | -------------- | --------------------------------------------------------- |
 | Frontend       | TanStack Start / React 19 / Vite 8 / Tailwind CSS v4 / shadcn/ui |
 | State          | Zustand 5                                                  |
-| Visualization  | p5.js (WEBGL) / Canvas2D                                  |
+| Visualization  | Canvas2D                                                    |
 | Backend        | FastAPI / Python 3.10+ / Uvicorn                          |
 | Voice Pipeline | Silero VAD / Faster-Whisper STT / faster-qwen3-tts TTS    |
 | LLM            | OpenAI-compatible (httpx async streaming)                |
@@ -143,7 +143,7 @@ FastAPI voice pipeline server. One `Pipeline` per WebSocket connection orchestra
 ```bash
 cd backend
 source .venv/bin/activate
-python -m src                    # Start server on :4000
+python -m app                    # Start server on :4000
 ```
 
 <details>
@@ -154,7 +154,7 @@ pytest                                          # Full test suite
 pytest tests/test_pipeline_unit.py tests/test_errors.py tests/test_filters.py tests/test_reconnection.py
                                                 # Unit tests only (mocked, no GPU)
 ruff check . && ruff format .                   # Lint + format
-mypy src                                         # Type check
+mypy app                                         # Type check
 ```
 
 > `test_llm.py` and `test_stt.py` are currently broken — see [`backend/AGENTS.md`](backend/AGENTS.md) for details.
@@ -166,15 +166,16 @@ mypy src                                         # Type check
 
 All server→client messages are Pydantic models, identified by `type`:
 
-| `type`                  | Fields                          | When                            |
-| ----------------------- | ------------------------------- | ------------------------------- |
-| `partial_transcription` | `text`, `confidence`            | During speech, every ~800ms     |
-| `full_transcription`    | `text`, `confidence`            | Speech ended and STT produced text |
-| `chunk_response`        | `text`, `done`                  | Per LLM token while streaming   |
-| `full_response`         | `text`, `latency_ms`, `done`    | LLM stream finished             |
-| `interrupted`           | *(none)*                        | User barge-in aborted response  |
-| `error`                 | `code`, `message`, `retryable`   | Any pipeline failure            |
-| `overloaded`            | *(none)*                        | Server dropping audio frames    |
+| `type`                  | Fields                                    | When                            |
+| ----------------------- | ----------------------------------------- | ------------------------------- |
+| `partial_transcription` | `text`, `confidence`, `latency_ms`        | During speech, every ~800ms     |
+| `full_transcription`    | `text`, `confidence`, `latency_ms`        | Speech ended and STT produced text |
+| `chunk_response`        | `text`, `done`, `latency_ms`              | Per LLM token while streaming   |
+| `full_response`         | `text`, `latency_ms`, `done`              | LLM stream finished             |
+| `interrupted`           | `latency_ms`                              | User barge-in aborted response  |
+| `error`                 | `code`, `message`, `retryable`, `latency_ms` | Any pipeline failure        |
+| `overloaded`            | `latency_ms`                              | Server dropping audio frames    |
+| `session_ready`         | `session_id`, `latency_ms`                | WS joined existing session      |
 
 Error codes: `llm_timeout`, `llm_error`, `stt_error`, `tts_error`, `internal_error`
 
@@ -183,7 +184,7 @@ Error codes: `llm_timeout`, `llm_error`, `stt_error`, `tts_error`, `internal_err
 <details>
 <summary>Configuration (frozen dataclasses)</summary>
 
-All settings are `@dataclass(frozen=True)` in [`config.py`](backend/src/config.py). No `.env` parsing — edit defaults in source.
+All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.py). Edit defaults in source or set env vars (see `get_config()`).
 
 | Config Group       | Key Settings                                               |
 | ------------------ | ---------------------------------------------------------- |
@@ -191,7 +192,7 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/src/config.p
 | `AudioConfig`      | `sample_rate=24000`, `channels=1`, `dtype="float32"`      |
 | `SileroVADConfig`  | `threshold=0.65`, `min_speech_ms=100`, `min_silence_ms=400` |
 | `STTConfig`         | `model_size="base"`, `device="auto"`, `language="en"`     |
-| `LLMConfig`        | `model_id="google/gemma-4-e2b"`, `base_url=http://localhost:1234` |
+| `LLMConfig`        | `base_url=http://localhost:1234` (env: `LLM_BASE_URL`)     |
 | `TTSConfig`        | `model_id="Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"`, `speaker="Serena"` |
 | `EchoCancellerConfig` | `enabled=true`, `buffer_ms=1000`, `similarity_threshold=0.6` |
 | `FilterConfig`     | `enabled=true`, `min_confidence=0.3`, `max_repetition=3`   |
@@ -203,7 +204,7 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/src/config.p
 
 ### Frontend — `frontend/`
 
-TanStack Start + React 19 browser client. Captures mic audio via `AudioWorklet`, streams to the backend over WebSocket, renders a volume-reactive p5.js orb avatar, and displays a karaoke-style scrolling transcript.
+TanStack Start + React 19 browser client. Captures mic audio via `AudioWorklet`, streams to the backend over WebSocket, renders a volume-reactive Canvas2D orb avatar, and displays a karaoke-style scrolling transcript.
 
 ```bash
 cd frontend
@@ -248,7 +249,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | Component          | File                              | What it does                                |
 | ------------------ | --------------------------------- | ------------------------------------------- |
 | `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — call UI, message routing    |
-| `AuroraCanvas`     | `modules/voice-avatar/components/` | p5.js WEBGL orb reactive to mic volume     |
+| `AuroraCanvas`     | `modules/voice-avatar/components/` | Canvas2D orb reactive to mic volume     |
 | `LyricsDisplay`    | `modules/voice-avatar/components/` | Karaoke-style scrolling transcript         |
 | `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions tab (placeholder) |
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
@@ -274,15 +275,11 @@ The sole TTS backend, pinned in [`backend/pyproject.toml`](backend/pyproject.tom
 
 ### Silero VAD (MIT)
 
-Loaded via `torch.hub` from [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad). Wrapper in `backend/src/engine/silero_vad.py`; model downloaded by `setup.sh`.
+Loaded via `torch.hub` from [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad). Wrapper in `backend/app/core/silero_vad.py`; model downloaded by `setup.sh`.
 
 ### Faster-Whisper (MIT)
 
-[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/src/engine/stt.py` for all STT.
-
-### p5.js (LGPL)
-
-[p5.js](https://p5js.org/) powers the `AuroraCanvas` WEBGL orb visualization in the frontend.
+[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/core/stt.py` for all STT.
 
 ### shadcn/ui, Radix UI, Tailwind CSS v4 (MIT)
 
@@ -298,7 +295,7 @@ Framework stack for the browser client.
 
 ### Emma Persona Prompt (original work)
 
-The system prompt at [`backend/src/prompts/teachers/emma.txt`](backend/src/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2 — is original to this project.
+The system prompt at [`backend/app/prompts/teachers/emma.txt`](backend/app/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2 — is original to this project.
 
 </details>
 
@@ -316,8 +313,7 @@ Model weights (Silero VAD, Qwen3-TTS) are downloaded from upstream at install ti
 
 A working prototype with several stubs and landmines:
 
-- No WebSocket authentication on the backend — endpoint is open to anyone
-- Hardcoded LLM API key default (`"lm-studio-api-key"`) in `backend/src/config.py`
+- Hardcoded LLM API key default (`"lm-studio-api-key"`) in `backend/app/config.py`
 - Session reconnection not bound to the original client (`session_id` only)
 - Wide-open CORS (`allow_origins=["*"]` + `allow_credentials=True`)
 - Frontend WebSocket URL is hardcoded (reads Next.js env var in a Vite app)
@@ -328,7 +324,6 @@ A working prototype with several stubs and landmines:
 <summary>Full limitation list</summary>
 
 **Backend:**
-- No WebSocket authentication
 - Hardcoded `api_key` default; no `.env.example`
 - Session reconnection resumes by `session_id` alone — no client binding
 - CORS `allow_origins=["*"]` with `allow_credentials=True` (spec-rejected)
@@ -358,13 +353,9 @@ For the full maintenance context — intentional lazy imports, removed RMS-VAD /
 
 1. Review [`backend/AGENTS.md`](backend/AGENTS.md) before touching the backend — it covers lazy-import rationale, session isolation guarantees, and known landmines
 2. Create a feature branch from `main`
-3. Backend: run `ruff check . && ruff format . && mypy src` before pushing
+3. Backend: run `ruff check . && ruff format . && mypy app` before pushing
 4. Frontend: run `pnpm check` (Biome) before pushing
 5. Keep PRs focused — one logical change per PR
 6. Open a pull request
 
 Backend conventions: Conventional Commits (`feat:`, `fix:`, `refactor:`, …), Google-style docstrings, `logging` (never `print()`). See [`backend/CONTRIBUTING.md`](backend/CONTRIBUTING.md).
-
-## License
-
-No `LICENSE` file exists yet. Adding one is tracked in [`backend/TODO.md`](backend/TODO.md) §8. Nobody can legally use, copy, or contribute to this codebase under any terms until one is added.
