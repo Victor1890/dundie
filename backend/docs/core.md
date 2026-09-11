@@ -11,6 +11,7 @@ All core processing lives here. Each module is independent and composable.
 | VAD (Silero) | `core/silero_vad.py` | Neural network voice detection |
 | STT | `core/stt.py` | Speech-to-text transcription |
 | LLM | `core/llm.py` | Language model client |
+| Grammar | `core/grammar.py` | Grammar analysis for learner feedback |
 | Conversation | `core/conversation.py` | Turn history + state |
 
 ---
@@ -281,6 +282,62 @@ Works with any OpenAI-format API:
 | Ollama | `http://localhost:11434` |
 | OpenAI | `https://api.openai.com` |
 | vLLM | `http://localhost:8000` |
+
+---
+
+## Grammar Analyzer
+
+**File:** `core/grammar.py`
+
+Analyzes user speech for grammar corrections and vocabulary suggestions. Uses the same OpenAI-compatible LLM endpoint with a dedicated grammar prompt.
+
+```python
+class GrammarAnalyzer:
+    def __init__(self, grammar_config: GrammarConfig, llm_config: LLMConfig) -> None
+    async def analyze(self, text: str) -> GrammarInsight
+    async def close(self) -> None
+```
+
+### GrammarInsight
+
+```python
+class GrammarInsight(BaseModel):
+    type: Literal["grammar_insight"] = "grammar_insight"
+    original: str        # What the user said
+    corrected: str       # Corrected version
+    suggestions: list[GrammarSuggestion]
+    latency_ms: float
+```
+
+### GrammarSuggestion
+
+```python
+class GrammarSuggestion(BaseModel):
+    type: Literal["correction", "vocabulary", "tip"]
+    original: str        # Wrong part
+    replacement: str     # Right part
+    explanation: str     # Why
+```
+
+### How it works
+
+1. Receives user text after STT completes
+2. Sends to LLM with grammar-focused system prompt (streaming)
+3. Parses JSON response into `GrammarInsight`
+4. Sent to client as `grammar_insight` WebSocket message
+
+Runs **non-blocking** via `asyncio.create_task` in the pipeline — does not delay the main LLM response. Falls back to empty suggestions on timeout or parse errors.
+
+### Config
+
+```python
+GrammarConfig(
+    enabled=True,       # Toggle via GRAMMAR_ENABLED env var
+    model_id="",        # Empty = reuse LLMConfig.model_id
+    temperature=0.3,    # Lower = more deterministic
+    timeout_s=30.0,     # Per-request timeout
+)
+```
 
 ---
 

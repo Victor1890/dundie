@@ -77,14 +77,17 @@ backend/app/
 │       └── message.py       Message ORM
 ├── pipeline.py              Pipeline — VAD→STT→LLM→TTS orchestrator, ~316 lines
 ├── config.py                Frozen dataclass config tree (AppConfig root)
-├── models.py                8 Pydantic WS message models — ALL used via model_dump()
+├── models.py                9 Pydantic WS message models — ALL used via model_dump()
 ├── errors.py                ErrorCode enum for structured error taxonomy
-├── prompts/teachers/emma.txt  System prompt, loaded at config time
+├── prompts/
+│   ├── teachers/emma.txt    System prompt, loaded at config time
+│   └── grammar/analyze.txt  Grammar analysis prompt
 └── core/
     ├── protocols.py         VADEngine/STTEngine/LLMEngine/TTSEngine Protocols + shared types
     ├── silero_vad.py        Silero neural VAD — the ONLY VAD backend
     ├── stt.py               Faster-Whisper STT
     ├── llm.py               OpenAI-compatible streaming LLM client
+    ├── grammar.py           Grammar analysis engine (GrammarAnalyzer)
     ├── tts.py               faster-qwen3-tts — the ONLY TTS backend, CUDA only
     ├── echo_canceller.py    RMS-correlation echo detection
     ├── filters.py           HallucinationFilter — runs on STT output before LLM
@@ -156,12 +159,13 @@ you'll likely reintroduce the circular import or an import-time CUDA load.
 
 ## WebSocket protocol
 
-All 8 message models in `models.py` are actively used via `.model_dump()` — not dead
+All 9 message models in `models.py` are actively used via `.model_dump()` — not dead
 code. `ErrorMessage` carries a typed `ErrorCode` (`llm_timeout`, `llm_error`, `stt_error`,
 `tts_error`, `internal_error`) plus `retryable: bool`. `Overloaded` is sent on backpressure
 (`domains/session/router.py`), not just logged. `SessionReady` is sent after WS joins an
-existing session to inform the client of the session UUID. If you add a new message type,
-add a model for it in the same change — don't add a raw dict.
+existing session to inform the client of the session UUID. `GrammarInsight` carries grammar
+corrections and vocabulary suggestions from the grammar analyzer. If you add a new message
+type, add a model for it in the same change — don't add a raw dict.
 
 **Session flow (two-step):**
 1. **`POST /api/v1/sessions`** (private, cookie-authed) → creates session, returns `session_id`.

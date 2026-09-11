@@ -25,3 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - REST session creation with per-user session lock
 - Database persistence (SQLAlchemy async) for users, sessions, messages
 - Domain-driven architecture: auth, users, session domains
+
+## [Unreleased]
+
+### Added
+
+- **Grammar Lab** — real-time grammar analysis during conversation
+  - `GrammarAnalyzer` engine (`core/grammar.py`) analyzes user speech via LLM
+  - `GrammarInsight` + `GrammarSuggestion` WebSocket message models
+  - `grammar_insight` message type added to `ServerMessage` discriminated union
+  - `GrammarConfig` dataclass (`enabled`, `model_id`, `temperature`, `timeout_s`, `system_prompt`)
+  - Non-blocking pipeline hook: grammar runs in parallel with LLM response
+  - Frontend: Zustand `grammar.store`, `GrammarLabPanel` renders corrections and suggestions
+  - Configurable via `GRAMMAR_ENABLED` and `GRAMMAR_MODEL_ID` env vars

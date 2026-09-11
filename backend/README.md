@@ -17,6 +17,7 @@ Browser mic ──float32 PCM @24kHz──▶  WebSocket  ──▶  VAD ──�
 - **Barge-in.** Start speaking while the assistant is mid-response — LLM/TTS streaming aborts, the pipeline resets, `interrupted` is sent.
 - **Echo cancellation.** RMS-correlation against a TTS reference buffer stops the assistant from hearing itself.
 - **Hallucination filter.** Low-confidence, repeated, and known-artifact STT output (`"thank you for watching"`, etc.) is dropped before it ever reaches the LLM.
+- **Grammar Lab.** Real-time grammar analysis and vocabulary suggestions during conversation. `GrammarAnalyzer` (`core/grammar.py`) runs non-blocking via `asyncio.create_task` after STT, sending `grammar_insight` WebSocket messages.
 - **Conversation memory.** Last N turns feed the LLM's context window.
 - **Per-connection isolation.** One `SessionHandler` + one `Pipeline` per WebSocket — no shared mutable state across users. Reconnection via a 30s grace pool keyed by `session_id`.
 - **Graceful shutdown.** Server lifespan drains and interrupts all active sessions, then closes their sockets.
@@ -89,6 +90,7 @@ FastAPI app  (main.py)
          ├─ SpeechToText     (core/stt.py)
          ├─ HallucinationFilter (core/filters.py)
          ├─ LLMEngine          (core/llm.py)
+         ├─ GrammarAnalyzer    (core/grammar.py)     non-blocking grammar analysis
          ├─ TextToSpeech       (core/tts.py)
          ├─ EchoCanceller      (core/echo_canceller.py)
          └─ ConversationManager (core/conversation.py)
@@ -121,12 +123,13 @@ FastAPI app  (main.py)
 6. Faster-Whisper STT  — transcribe (24kHz ─▶16kHz resample) ─▶ TranscriptionResult
 7. HallucinationFilter — drop if low-confidence / repeated / known-artifact
 8. emit full_transcription  ─▶ ConversationManager records user turn ─▶ THINKING
-9. LLMEngine.generate_stream() ─▶ emit chunk_response per token ─▶ FullResponse
-                          (aborted if interrupt_event set)
-10. TextToSpeech.synthesize_stream() ─▶ SPEAKING
-                          ─▶ stream binary float32 PCM chunks to client
-                          ─▶ store each chunk in EchoCanceller reference buffer
-11. TTS done ─▶ ConversationManager records assistant turn ─▶ IDLE
+9. GrammarAnalyzer     — non-blocking: asyncio.create_task → emit grammar_insight
+10. LLMEngine.generate_stream() ─▶ emit chunk_response per token ─▶ FullResponse
+                           (aborted if interrupt_event set)
+11. TextToSpeech.synthesize_stream() ─▶ SPEAKING
+                           ─▶ stream binary float32 PCM chunks to client
+                           ─▶ store each chunk in EchoCanceller reference buffer
+12. TTS done ─▶ ConversationManager records assistant turn ─▶ IDLE
 ```
 
 **Barge-in:** if VAD reports `JUST_STARTED` while the pipeline is in `THINKING` or `SPEAKING`, `interrupt()` fires — the interrupt `asyncio.Event` is set, the LLM/TTS streams break out of their loops, an `Interrupted` message is sent, and the pipeline returns to `IDLE` ready for the new utterance.
@@ -147,7 +150,7 @@ Path: **`/ws/transcriptions/{session_id}`** — cookie-authed. `{session_id}` is
 
 ### Server → Client
 
-All server→client text frames are one of eight Pydantic models, identified by `type`:
+All server→client text frames are one of nine Pydantic models, identified by `type`:
 
 | `type`                    | Fields                                        | When                                              |
 | ------------------------- | --------------------------------------------- | ------------------------------------------------- |
@@ -155,6 +158,7 @@ All server→client text frames are one of eight Pydantic models, identified by 
 | `full_transcription`      | `text`, `confidence`, `latency_ms`            | Speech ended and STT produced a non-empty result  |
 | `chunk_response`          | `text`, `done`, `latency_ms`                  | Per LLM token while streaming                     |
 | `full_response`           | `text`, `latency_ms`, `done`                  | LLM stream finished                               |
+| `grammar_insight`         | `original`, `corrected`, `suggestions`, `latency_ms` | Grammar analysis result                   |
 | `interrupted`             | `latency_ms`                                  | User barge-in aborted the response                |
 | `error`                   | `code`, `message`, `retryable`, `latency_ms`  | Any pipeline failure                              |
 | `overloaded`              | `latency_ms`                                  | Server dropping audio frames under backpressure   |
@@ -189,7 +193,7 @@ Additionally, the server sends **binary** frames containing `float32` PCM @24kHz
 
 ## Configuration
 
-All settings are frozen dataclasses in [`config.py`](app/config.py). `get_config()` reads from environment variables (`.env` file supported via `python-dotenv`). No runtime mutation — edit defaults in source or set env vars. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `LatencyConfig`.
+All settings are frozen dataclasses in [`config.py`](app/config.py). `get_config()` reads from environment variables (`.env` file supported via `python-dotenv`). No runtime mutation — edit defaults in source or set env vars. The root is `AppConfig`; child groups: `AudioConfig`, `SileroVADConfig`, `STTConfig`, `EchoCancellerConfig`, `FilterConfig`, `LLMConfig`, `TTSConfig`, `GrammarConfig`, `LatencyConfig`.
 
 ### Server
 
@@ -260,6 +264,18 @@ Plus a built-in `KNOWN_ARTIFACTS` list ("thank you for watching", "subscribe", e
 
 The persona system prompt currently ships as [`app/prompts/teachers/emma.txt`](app/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2. Load path is hardcoded in `_read_system_prompts`; changing persona means editing the file or the `field(default_factory=…)`.
 
+### Grammar Analysis
+
+| Setting                      | Default                          | Env Var             | Description                                    |
+| ---------------------------- | -------------------------------- | ------------------- | ---------------------------------------------- |
+| `GrammarConfig.enabled`      | `True`                           | `GRAMMAR_ENABLED`   | Toggle grammar analysis during conversation    |
+| `GrammarConfig.model_id`     | `""`                             | `GRAMMAR_MODEL_ID`  | LLM model for grammar (empty = reuse LLM)      |
+| `GrammarConfig.temperature`  | `0.3`                            | —                   | Lower = more deterministic corrections         |
+| `GrammarConfig.timeout_s`    | `30.0`                           | —                   | Per-request timeout                            |
+| `GrammarConfig.system_prompt`| contents of `prompts/grammar/analyze.txt` | —            | Grammar analysis prompt (loaded at startup)    |
+
+Grammar analysis runs non-blocking after STT via `asyncio.create_task`. Results are sent as `grammar_insight` WebSocket messages. Falls back to empty suggestions on timeout or parse errors.
+
 ### Text-to-Speech (faster-qwen3-tts)
 
 | Setting                            | Default                                 | Description                              |
@@ -302,15 +318,18 @@ backend/
 │   ├── main.py                   FastAPI app, WS endpoint, lifespan
 │   ├── pipeline.py               Pipeline — VAD→STT→LLM→TTS orchestrator
 │   ├── config.py                 Frozen dataclass config tree
-│   ├── models.py                 8 Pydantic WebSocket message models
+│   ├── models.py                 9 Pydantic WebSocket message models
 │   ├── errors.py                 ErrorCode enum
-│   ├── prompts/teachers/emma.txt system prompt persona
+│   ├── prompts/
+│   │   ├── teachers/emma.txt     system prompt persona
+│   │   └── grammar/analyze.txt   grammar analysis prompt
 │   ├── common/                   openapi, schemas, swagger, exceptions, security
 │   ├── core/
 │   │   ├── protocols.py          VADEngine/STTEngine/LLMEngine/TTSEngine Protocols
 │   │   ├── silero_vad.py         Silero VAD (the only VAD backend)
 │   │   ├── stt.py                Faster-Whisper STT
 │   │   ├── llm.py                OpenAI-compatible streaming client
+│   │   ├── grammar.py            GrammarAnalyzer — grammar analysis engine
 │   │   ├── tts.py                faster-qwen3-tts (CUDA)
 │   │   ├── tts_mlx.py            faster-qwen3-tts (Apple Silicon MPS)
 │   │   ├── echo_canceller.py     RMS-correlation echo detection

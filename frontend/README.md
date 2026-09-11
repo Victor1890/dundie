@@ -14,8 +14,8 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  backend (VAD → 
 - **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, exponential backoff reconnection (jitter, max-attempts, stop-retry close codes), and an outbound queue with oldest/newest drop strategy. Message format is `json` / `text` / `binary` with pluggable parsers/serializers.
 - **Live avatar visualization.** `AuroraCanvas` — a Canvas2D orb whose scale tracks mic RMS volume, with halo + outer rings. Smoothed via `requestAnimationFrame`-driven easing.
 - **Karaoke-style transcript.** `LyricsDisplay` scrolls and highlights the active assistant line in sync with call duration.
-- **Grammar Lab panel.** Right-sidebar tab for grammar/vocabulary suggestions (currently static placeholder content — see [Known Limitations](#known-limitations--dead-code)).
-- **Zustand stores.** Three independent stores — `voiceChat` (call state, mute, duration), `lyric` (assistant lines), `user` (unused — see limitations).
+- **Grammar Lab panel.** Right-sidebar tab for real-time grammar/vocabulary suggestions. Receives `grammar_insight` WebSocket messages, stores them in a Zustand `grammar` store, and renders corrections, vocabulary, and tips inline.
+- **Zustand stores.** Four independent stores — `voiceChat` (call state, mute, duration), `lyric` (assistant lines), `grammar` (grammar insights from live conversation), `user` (unused — see limitations).
 - **Dark Spotify-inspired design system.** Tailwind CSS v4 + shadcn/ui (new-york, neutral baseColor) with semantic `oklch` tokens. No light theme. Full reference in [`docs/design-system-guide.md`](docs/design-system-guide.md).
 - **React Compiler.** `babel-plugin-react-compiler` enabled via Vite plugin for automatic memoization.
 
@@ -95,6 +95,7 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
 - **Message routing** in the page:
   - `interrupted` → stop playback, `setIsSpeaking(false)`, record latency
   - `full_response` → `setIsSpeaking(true)`, append `{id, text, time}` to lyrics store, record latency
+  - `grammar_insight` → push `{original, corrected, suggestions}` to grammar store
   - `chunk_response` → record latency (streaming tokens not yet rendered)
   - `full_transcription` → record latency (user transcript not yet shown in UI)
   - `partial_transcription` → not handled (no UI for user transcripts yet)
@@ -125,6 +126,7 @@ Three Zustand stores (`src/modules/voice-avatar/store/`):
 | -------------- | ---------------------------------------------------- | ---------------------------- |
 | `voiceChat`    | `isMuted`, `isListening`, `isSpeaking`, `isCallActive`, `callDuration`, `latency`, `sessionId` | `VoiceAvatarPage`, `useWebSocketStream` |
 | `lyric`        | `ILyric[]` — assistant response lines with timestamps | `VoiceAvatarPage`, `TranscriptTab`, `GrammarLabPanel`     |
+| `grammar`      | `GrammarInsight[]` — grammar corrections and suggestions | `VoiceAvatarPage`, `GrammarLabPanel` |
 | `user`         | `IUser` — `{id, name, nickname}`                     | **Not used anywhere** — see limitations |
 
 ## WebSocket Protocol
@@ -147,6 +149,7 @@ Handled in `useWebSocketStream`'s `WsMessage` discriminated union:
 | `full_transcription`    | record latency                                          |
 | `chunk_response`        | record latency (streaming tokens not rendered)          |
 | `full_response`         | `setIsSpeaking(true)`, push `{id, text, time}` to lyrics |
+| `grammar_insight`       | push `{original, corrected, suggestions}` to grammar store |
 | `interrupted`           | `AudioPlaybackService.stop()`, `setIsSpeaking(false)`   |
 | `error`                 | logged via `onError`                                    |
 | `overloaded`            | _(no handler — ignored)_                               |
@@ -200,12 +203,12 @@ frontend/
             ├── components/
              │   ├── AuroraCanvas.tsx    Canvas2D volume-reactive orb
             │   ├── Avatar.tsx           Canvas2D orb with idle/listening/speaking modes + CSS fallback
-            │   ├── CallStatusHud.tsx    active-call pill + hardcoded latency
+            │   ├── CallStatusHud.tsx    active-call pill + live latency
             │   ├── Controls.tsx         mute / end-call buttons
             │   ├── StartCallScreen.tsx  pre-call CTA
             │   ├── TranscriptTab.tsx    scroll wrapper
             │   ├── LyricsDisplay.tsx    karaoke-style scrolling transcript
-            │   ├── GrammarLabPanel.tsx  grammar/vocab tab
+            │   ├── GrammarLabPanel.tsx  grammar/vocab tab — renders live insights
             │   ├── PreCallModal.tsx     ⚠ unused (only in commented-out imports)
             │   ├── ChatDisplay.tsx       ⚠ unused
             │   ├── SupportRecognition.tsx ⚠ unused
@@ -223,6 +226,7 @@ frontend/
             ├── store/
             │   ├── voiceChat.store.ts   call state machine
             │   ├── lyric.store.ts        ILyric[] for transcript
+            │   ├── grammar.store.ts      GrammarInsight[] for grammar insights
             │   ├── user.store.ts         ⚠ unused
             │   └── index.ts
             └── utils/format.ts
@@ -291,8 +295,6 @@ This is a working prototype with several stubs and landmines. Verified against `
 
 ### Bugs / landmines
 
-- **`GrammarLabPanel` inverted logic.** Renders "No suggestions recorded yet" when `lyrics.length` is truthy (i.e. when there *are* lyrics) and shows the static demo cards when `lyrics.length` is falsy. Likely backwards — verify intent before fixing.
-- **`CallStatusHud` hardcoded latency.** Displays `"Latency: 42ms"` with a `// TODO: replace with real latency measurement` comment. Not a live measurement.
 - **`chunk_response` ignored.** The `onTextReceived` switch early-returns on `chunk_response` (`if (data.type === "chunk_response") return;`), so streaming LLM tokens never reach the UI — only `full_response` is shown.
 - **Audio context autoplay policy.** `AudioPlaybackService` constructs an `AudioContext` but never calls `resume()` on it. After `handleStartCall` (a user gesture) the context starts; but if the browser suspends it (e.g. tab switch), there's no resume path. Call `audioPlayerRef.current.resume()` after enqueue if you hit silence.
 

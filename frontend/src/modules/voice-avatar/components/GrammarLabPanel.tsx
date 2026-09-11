@@ -1,5 +1,4 @@
 import { BookOpen, Lightbulb, Pencil, ArrowRight } from "lucide-react";
-import type { ILyric } from "@/modules/voice-avatar/store/lyric.store";
 import type { GrammarInsight } from "@/modules/voice-avatar/store/grammar.store";
 
 const suggestionIcon = {
