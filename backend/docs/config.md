@@ -17,9 +17,12 @@ All configuration uses **frozen dataclasses**. Change values in code, not at run
 AppConfig
 ├── AudioConfig          audio capture settings
 ├── STTConfig            speech-to-text settings
-├── SileroVADConfig      neural VAD settings (when vad_type="silero")
-├── RMSVADConfig         energy VAD settings (when vad_type="rms")
+├── SileroVADConfig      neural VAD settings
+├── EchoCancellerConfig  echo cancellation settings
+├── FilterConfig         hallucination filter settings
 ├── LLMConfig            language model settings
+├── GrammarConfig        grammar analysis settings
+├── TTSConfig            text-to-speech settings
 └── LatencyConfig        performance targets
 ```
 
@@ -30,14 +33,20 @@ Root config — compose all sub-configs here.
 ```python
 @dataclass(frozen=True)
 class AppConfig:
-    vad_type: Literal["rms", "silero"] = "silero"
     audio: AudioConfig = field(default_factory=AudioConfig)
     stt: STTConfig = field(default_factory=STTConfig)
-    vad: Union[SileroVADConfig, RMSVADConfig] = field(default_factory=RMSVADConfig)
+    vad: SileroVADConfig = field(default_factory=SileroVADConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    tts: TTSConfig = field(default_factory=TTSConfig)
+    echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)
+    filter: FilterConfig = field(default_factory=FilterConfig)
+    grammar: GrammarConfig = field(default_factory=GrammarConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
+    cors_origins: list[str] = field(default_factory=lambda: ["*"])
+    db_path: str = "dundie.db"
+    reconnect_grace_period_s: float = 30.0
 ```
 
 ## AudioConfig
@@ -64,19 +73,24 @@ class SileroVADConfig:
     pre_roll_chunks: int = 3  # Chunks captured before speech
 ```
 
-## RMSVADConfig
-
-Used when `vad_type="rms"`.
+## EchoCancellerConfig
 
 ```python
 @dataclass(frozen=True)
-class RMSVADConfig:
-    threshold: float = 800  # RMS energy threshold
-    max_phrase_chunks: int = 150  # Max phrase length
-    min_silence_chunks: int = 5  # Silence chunks to confirm end
-    pre_roll_chunks: int = 3  # Pre-roll buffer size
-    sample_rate: int = 16000  # Internal processing rate
-    echo_cooldown_ms: int = 150  # Post-response silence window
+class EchoCancellerConfig:
+    buffer_ms: int = 1000  # TTS reference buffer window
+    similarity_threshold: float = 0.6  # RMS-ratio above which audio is echo
+    enabled: bool = True  # Toggle echo cancellation
+```
+
+## FilterConfig
+
+```python
+@dataclass(frozen=True)
+class FilterConfig:
+    min_confidence: float = 0.3  # Drop STT output below this confidence
+    max_repetition: int = 3  # Max identical recent transcriptions before dropping
+    enabled: bool = True  # Toggle the filter
 ```
 
 ## STTConfig
@@ -117,8 +131,25 @@ class LatencyConfig:
     vad_ms: int = 50
     stt_ms: int = 400
     llm_ms: int = 300
-    total_ms: int = 800
+    tts_ms: int = 300
+    total_ms: int = 1000
 ```
+
+## GrammarConfig
+
+Grammar analysis settings. Uses the same LLM endpoint as the main pipeline.
+
+```python
+@dataclass(frozen=True)
+class GrammarConfig:
+    enabled: bool = True  # Toggle grammar analysis
+    model_id: str = ""  # Empty = reuse LLMConfig.model_id
+    temperature: float = 0.3  # Lower = more deterministic corrections
+    timeout_s: float = 30.0  # Per-request timeout
+    system_prompt: str = field(default_factory=_read_grammar_prompt)
+```
+
+Env vars: `GRAMMAR_ENABLED`, `GRAMMAR_MODEL_ID`.
 
 ## Helper Functions
 

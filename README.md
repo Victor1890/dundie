@@ -38,6 +38,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  Silero VAD ──
 - **Barge-In** — Speak while Emma is mid-response; the LLM/TTS streams abort and the pipeline resets
 - **Echo Cancellation** — RMS-correlation against a TTS reference buffer stops Emma from hearing itself
 - **Hallucination Filter** — Confidence, repetition, and known-artifact gating on STT output before it reaches the LLM
+- **Grammar Lab** — Real-time grammar analysis and vocabulary suggestions during conversation, streamed as `grammar_insight` WebSocket messages
 - **Per-Connection Isolation** — One `Pipeline` per WebSocket; no shared state across users; 30s reconnection grace pool
 - **Typed WebSocket Transport** — Exponential backoff + jitter reconnection, outbound queue with drop strategy, pluggable parsers per endpoint
 - **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; karaoke-style scrolling transcript
@@ -97,11 +98,11 @@ dundie/
 │   │   ├── main.py         FastAPI app, WS endpoint, lifespan
 │   │   ├── pipeline.py      VAD→STT→LLM→TTS orchestrator
 │   │   ├── config.py        Frozen dataclass config tree
-│   │   ├── models.py        8 Pydantic WebSocket message models
+│   │   ├── models.py        9 Pydantic WebSocket message models
 │   │   ├── errors.py        ErrorCode enum
 │   │   ├── domains/         auth, users, session (router, service, handler, manager, repository)
-│   │   ├── core/            silero_vad, stt, llm, tts, filters, echo_canceller, conversation, protocols
-│   │   └── prompts/teachers/emma.txt  Persona system prompt
+│   │   ├── core/            silero_vad, stt, llm, grammar, tts, filters, echo_canceller, conversation, protocols
+│   │   └── prompts/         teachers/emma.txt (persona), grammar/analyze.txt (grammar analysis)
 │   ├── tests/               Unit (mocked) + integration (GPU/LLM)
 │   ├── docs/                Module reference
 │   ├── scripts/             release.py
@@ -172,6 +173,7 @@ All server→client messages are Pydantic models, identified by `type`:
 | `full_transcription`    | `text`, `confidence`, `latency_ms`        | Speech ended and STT produced text |
 | `chunk_response`        | `text`, `done`, `latency_ms`              | Per LLM token while streaming   |
 | `full_response`         | `text`, `latency_ms`, `done`              | LLM stream finished             |
+| `grammar_insight`       | `original`, `corrected`, `suggestions`, `latency_ms` | Grammar analysis result |
 | `interrupted`           | `latency_ms`                              | User barge-in aborted response  |
 | `error`                 | `code`, `message`, `retryable`, `latency_ms` | Any pipeline failure        |
 | `overloaded`            | `latency_ms`                              | Server dropping audio frames    |
@@ -196,6 +198,7 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.p
 | `TTSConfig`        | `model_id="Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"`, `speaker="Serena"` |
 | `EchoCancellerConfig` | `enabled=true`, `buffer_ms=1000`, `similarity_threshold=0.6` |
 | `FilterConfig`     | `enabled=true`, `min_confidence=0.3`, `max_repetition=3`   |
+| `GrammarConfig`    | `enabled=true`, `model_id=""`, `temperature=0.3`, `timeout_s=30` |
 | `LatencyConfig`    | `vad_ms=50`, `stt_ms=400`, `llm_ms=300`, `tts_ms=300`, `total_ms=1000` |
 
 </details>
@@ -251,7 +254,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — call UI, message routing    |
 | `AuroraCanvas`     | `modules/voice-avatar/components/` | Canvas2D orb reactive to mic volume     |
 | `LyricsDisplay`    | `modules/voice-avatar/components/` | Karaoke-style scrolling transcript         |
-| `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions tab (placeholder) |
+| `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions from live conversation |
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
 | `useWebSocketStream` | `modules/voice-avatar/hooks/`    | Mic capture, WS send/receive, message routing |
 | `useAudioAnalyser` | `modules/voice-avatar/hooks/`    | RMS volume for visualizer                   |
@@ -334,8 +337,6 @@ A working prototype with several stubs and landmines:
 - WebSocket URL hardcoded — `manager.ts` reads `NEXT_PUBLIC_WEBSOCKET_BASE_URL` (Next.js naming) which doesn't exist in Vite
 - `useSpeechRecognition` calls `setCurrentTranscript` which doesn't exist on `VoiceChatState` — will crash if wired in
 - Dead code: `PreCallModal`, `ChatDisplay`, `SupportRecognition`, `SyncIndicator`, `useUserStore`, `sessionProvider`, `ChatMessage` type
-- `GrammarLabPanel` inverted logic — shows "no suggestions" when lyrics exist
-- `CallStatusHud` displays hardcoded "42ms" latency
 - `chunk_response` messages are silently ignored — only `full_response` reaches UI
 - `runtime.ts` uses `process.env` in the browser and logs it
 - Double mic capture (`useWebSocketStream` + `useAudioAnalyser` each call `getUserMedia`)
