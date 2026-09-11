@@ -1,151 +1,272 @@
-import p5 from "p5";
 import { useEffect, useRef } from "react";
 
 interface AuroraCanvasProps {
-	volume: number;
-	color?: string;
-	className?: string;
-	label?: string;
+  volume: number;
+  color?: string;
+  className?: string;
+  label?: string;
 }
 
-function resolveColor(variable: string): [number, number, number] {
-	const el = document.createElement("span");
-	el.style.color = `var(${variable})`;
-	el.style.position = "absolute";
-	el.style.visibility = "hidden";
-	document.body.appendChild(el);
-	const raw = getComputedStyle(el).color;
-	document.body.removeChild(el);
-	const m = raw.match(/\d+/g);
-	return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [160, 156, 146];
+type RGB = [number, number, number];
+
+function resolveColor(variable: string): RGB {
+  const el = document.createElement("span");
+
+  el.style.color = `var(${variable})`;
+  el.style.position = "absolute";
+  el.style.visibility = "hidden";
+
+  document.body.appendChild(el);
+
+  const raw = getComputedStyle(el).color;
+
+  el.remove();
+
+  const values = raw.match(/\d+/g);
+
+  return values
+    ? [Number(values[0]), Number(values[1]), Number(values[2])]
+    : [160, 156, 146];
 }
 
-export function AuroraCanvas({ volume, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
-	const containerRef = useRef<HTMLDivElement | null>(null);
-	const p5Ref = useRef<p5 | null>(null);
-	const volumeRef = useRef(0);
-	const targetVolumeRef = useRef(0);
-	const colorRgbRef = useRef<[number, number, number]>(resolveColor(color));
+export function AuroraCanvas({
+  volume,
+  color = "--avatar-accent",
+  className,
+  label,
+}: AuroraCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-	useEffect(() => {
-		colorRgbRef.current = resolveColor(color);
-	}, [color]);
+  const animationFrameRef = useRef<number | null>(null);
 
-	useEffect(() => {
-		targetVolumeRef.current = volume;
-	}, [volume]);
+  const volumeRef = useRef(0);
+  const targetVolumeRef = useRef(volume);
 
-	useEffect(() => {
-		const container = containerRef.current;
-		if (!container) return;
+  const colorRef = useRef<RGB>(resolveColor(color));
 
-		const { width, height } = container.getBoundingClientRect();
-		const canvasW = Math.round(width * 1.56);
-		const canvasH = Math.round(height * 1.56);
+  useEffect(() => {
+    targetVolumeRef.current = volume;
+  }, [volume]);
 
-		const sketch = (p: p5) => {
-			p.setup = () => {
-				p.createCanvas(canvasW, canvasH, p.WEBGL);
-			};
+  useEffect(() => {
+    colorRef.current = resolveColor(color);
+  }, [color]);
 
-			p.windowResized = () => {
-				const { width: w, height: h } = container.getBoundingClientRect();
-				p.resizeCanvas(Math.round(w * 1.56), Math.round(h * 1.56));
-			};
+  useEffect(() => {
+    const canvas = canvasRef.current;
 
-			p.draw = () => {
-				volumeRef.current += (targetVolumeRef.current - volumeRef.current) * 0.15;
-				const vol = volumeRef.current;
+    if (!canvas) {
+      return;
+    }
 
-				const w = p.width;
-				const h = p.height;
-				const baseRadius = Math.min(w, h) * 0.32;
-				const audioScale = 1 + vol * 0.45;
+    const context = canvas.getContext("2d", {
+      alpha: true,
+      desynchronized: true,
+    });
 
-				const [r, g, b] = colorRgbRef.current;
+    if (!context) {
+      return;
+    }
 
-				p.clear();
-				p.noStroke();
+    const resizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
 
-				const outerRingRadius = baseRadius * 1.4 * audioScale;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-				p.push();
-				p.stroke(r, g, b, 128);
-				p.strokeWeight(1.5);
-				p.noFill();
-				p.ellipse(0, 0, outerRingRadius * 2, outerRingRadius * 2);
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
 
-				p.stroke(r, g, b, 64);
-				p.strokeWeight(1);
-				p.ellipse(0, 0, outerRingRadius * 2.3, outerRingRadius * 2.3);
-				p.pop();
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
 
-				const haloRadius = baseRadius * 1.2 * audioScale;
+      /*
+       * Work in CSS pixels instead of physical pixels.
+       *
+       * This means:
+       *
+       * canvas CSS size = 256x256
+       * canvas drawing buffer = 512x512 on Retina
+       */
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
 
-				p.push();
-				p.noStroke();
-				p.fill(r, g, b, 30);
-				p.ellipse(0, 0, haloRadius * 2, haloRadius * 2);
-				p.pop();
+    resizeCanvas();
 
-				const orbRadius = baseRadius * audioScale;
+    const resizeObserver = new ResizeObserver(() => {
+      resizeCanvas();
+    });
 
-				p.push();
-				p.noStroke();
+    resizeObserver.observe(canvas);
 
-				for (let i = 5; i >= 1; i--) {
-					p.fill(r, g, b, 15 - i * 2);
-					p.ellipse(0, 0, (orbRadius + i * 8) * 2, (orbRadius + i * 8) * 2);
-				}
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
 
-				p.fill(r, g, b, 200);
-				p.ellipse(0, 0, orbRadius * 2, orbRadius * 2);
+      const width = rect.width;
+      const height = rect.height;
 
-				p.fill(r + 20, g + 20, b + 20, 150);
-				p.ellipse(0, 0, orbRadius * 1.4, orbRadius * 1.4);
+      /*
+       * Smooth volume.
+       */
+      volumeRef.current += (targetVolumeRef.current - volumeRef.current) * 0.15;
 
-				p.fill(r + 40, g + 40, b + 40, 100);
-				p.ellipse(0, 0, orbRadius * 0.8, orbRadius * 0.8);
+      const volume = volumeRef.current;
 
-				p.pop();
-			};
-		};
+      const [r, g, b] = colorRef.current;
 
-		p5Ref.current = new p5(sketch, container);
+      /*
+       * IMPORTANT:
+       *
+       * Everything is calculated from the CSS size of
+       * the actual canvas.
+       */
+      const baseRadius = Math.min(width, height) * 0.25;
 
-		const positionCanvas = () => {
-			const canvases = container.querySelectorAll("canvas");
-			if (canvases.length === 0) {
-				requestAnimationFrame(positionCanvas);
-				return;
-			}
+      const audioScale = 1 + volume * 0.25;
 
-			for (let i = 1; i < canvases.length; i++) {
-				canvases[i].remove();
-			}
+      const orbRadius = baseRadius * audioScale;
 
-			const canvas = canvases[0];
-			if (canvas.dataset.positioned) return;
-			canvas.dataset.positioned = "true";
+      const centerX = width / 2;
+      const centerY = height / 2;
 
-			Object.assign(canvas.style, {
-				position: "relative",
-				left: "-28%",
-				top: "-28%",
-			});
-			container.style.overflow = "visible";
-		};
-		requestAnimationFrame(positionCanvas);
+      context.clearRect(0, 0, width, height);
 
-		return () => {
-			p5Ref.current?.remove();
-			p5Ref.current = null;
-		};
-	}, []);
+      /*
+       * =========================
+       * OUTER RINGS
+       * =========================
+       */
 
-	return (
-		<div className={className}>
-			<div ref={containerRef} className="relative w-full h-full" role="img" aria-label={label} />
-		</div>
-	);
+      const outerRingRadius = orbRadius * 1.4;
+
+      context.beginPath();
+
+      context.arc(centerX, centerY, outerRingRadius, 0, Math.PI * 2);
+
+      context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.5)`;
+
+      context.lineWidth = 1.5;
+
+      context.stroke();
+
+      context.beginPath();
+
+      context.arc(centerX, centerY, outerRingRadius * 1.15, 0, Math.PI * 2);
+
+      context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.25)`;
+
+      context.lineWidth = 1;
+
+      context.stroke();
+
+      /*
+       * =========================
+       * HALO
+       * =========================
+       */
+
+      const haloRadius = orbRadius * 1.2;
+
+      context.beginPath();
+
+      context.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
+
+      context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.12)`;
+
+      context.fill();
+
+      /*
+       * =========================
+       * GLOW
+       * =========================
+       */
+
+      for (let i = 5; i >= 1; i--) {
+        const radius = orbRadius + i * 6;
+
+        const alpha = Math.max(0.02, (15 - i * 2) / 100);
+
+        context.beginPath();
+
+        context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+
+        context.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+
+        context.fill();
+      }
+
+      /*
+       * =========================
+       * MAIN ORB
+       * =========================
+       */
+
+      context.beginPath();
+
+      context.arc(centerX, centerY, orbRadius, 0, Math.PI * 2);
+
+      context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.78)`;
+
+      context.fill();
+
+      /*
+       * =========================
+       * INNER HIGHLIGHT
+       * =========================
+       */
+
+      context.beginPath();
+
+      context.arc(centerX, centerY, orbRadius * 0.7, 0, Math.PI * 2);
+
+      context.fillStyle = `rgba(
+					${Math.min(r + 20, 255)},
+					${Math.min(g + 20, 255)},
+					${Math.min(b + 20, 255)},
+					0.58
+				)`;
+
+      context.fill();
+
+      /*
+       * Smaller center highlight.
+       */
+      context.beginPath();
+
+      context.arc(centerX, centerY, orbRadius * 0.4, 0, Math.PI * 2);
+
+      context.fillStyle = `rgba(
+					${Math.min(r + 40, 255)},
+					${Math.min(g + 40, 255)},
+					${Math.min(b + 40, 255)},
+					0.38
+				)`;
+
+      context.fill();
+
+      animationFrameRef.current = requestAnimationFrame(draw);
+    };
+
+    animationFrameRef.current = requestAnimationFrame(draw);
+
+    return () => {
+      resizeObserver.disconnect();
+
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+
+        animationFrameRef.current = null;
+      }
+    };
+  }, []);
+
+  return (
+    <div className={className}>
+      <canvas
+        ref={canvasRef}
+        className="block w-full h-full"
+        role="img"
+        aria-label={label}
+      />
+    </div>
+  );
 }
