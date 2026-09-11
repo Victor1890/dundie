@@ -53,7 +53,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         return
 
     manager = get_session_manager()
-    logger.info(f"[{session_id}] Client connected")
+    print(f"[{session_id}] Client connected")
 
     # Set callbacks — engines build here
     ws_connect_time = time.perf_counter()
@@ -67,30 +67,44 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         await websocket.send_bytes(data)
 
     try:
-        pipeline = manager.connect(session_id, on_message=send, on_audio=send_audio)
-    except Exception:
-        await websocket.close(code=4404, reason="session not found, POST /api/sessions first")
+        print(f"[{session_id}] Connecting to session manager...")
+        pipeline = manager.connect(
+            session_id,
+            on_message=send,
+            on_audio=send_audio
+        )
+    except Exception as e:
+        logger.error(f"[{session_id}] Pipeline build failed: {e}", exc_info=True)
+        await websocket.close(code=4404, reason=str(e))
         return
 
     # Send SessionReady
     ready_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
-    ready_msg = SessionReady(session_id=session_id, latency_ms=ready_latency_ms)
+    ready_msg = SessionReady(session_id=session_id,
+                             latency_ms=ready_latency_ms)
     await websocket.send_json(ready_msg.model_dump())
 
     try:
-        logger.info(f"[{session_id}] Session initialized")
+        logger.info(
+            f"[{session_id}] Session initialized, waiting for audio...")
 
         while True:
             data = await websocket.receive_bytes()
-            audio = torch.from_numpy(np.frombuffer(data, dtype=np.float32).copy())
+            audio = torch.from_numpy(
+                np.frombuffer(data, dtype=np.float32).copy())
+            logger.debug(
+                f"[{session_id}] Received {len(data)} bytes ({len(audio)} samples)")
 
             if semaphore.locked():
                 dropped_chunks += 1
                 if dropped_chunks % 10 == 1:
-                    logger.warning(f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
+                    logger.warning(
+                        f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
                 try:
-                    overloaded_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
-                    overloaded_msg = Overloaded(latency_ms=overloaded_latency_ms)
+                    overloaded_latency_ms = (
+                        time.perf_counter() - ws_connect_time) * 1000
+                    overloaded_msg = Overloaded(
+                        latency_ms=overloaded_latency_ms)
                     await websocket.send_json(overloaded_msg.model_dump())
                 except Exception:
                     pass

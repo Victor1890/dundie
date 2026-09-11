@@ -15,7 +15,7 @@ from enum import Enum, auto
 from typing import Protocol
 
 import torch
-from config import AppConfig
+from config import AppConfig, get_device
 from core.conversation import ConversationManager, ConversationState
 from core.echo_canceller import EchoCanceller
 from core.filters import HallucinationFilter
@@ -137,6 +137,10 @@ class Pipeline:
         self._process_start_time = time.perf_counter()
         vad_result = self._vad.process(audio)
 
+        if vad_result.state != SpeechState.SILENCE:
+            logger.info(
+                f"VAD state: {vad_result.state}, confidence: {vad_result.confidence:.3f}")
+
         if vad_result.state == SpeechState.JUST_STARTED:
             logger.debug(f"Listening the voice user: {self._state}")
 
@@ -200,7 +204,8 @@ class Pipeline:
                         )
                         if partial_result.text and partial_result.text != self._last_partial_text:
                             self._last_partial_text = partial_result.text
-                            stt_latency_ms = _elapsed_ms(self._process_start_time)
+                            stt_latency_ms = _elapsed_ms(
+                                self._process_start_time)
                             await self._on_message(
                                 PartialTranscription(
                                     text=partial_result.text,
@@ -215,7 +220,7 @@ class Pipeline:
 
     async def _generate_response(self) -> None:
         """Generate LLM response, then synthesize and stream audio via TTS."""
-        logger.debug("[LLM]: Starting")
+        print("[LLM]: Starting")
 
         self._state = SessionState.THINKING
         self._conversation.assistant_started_speaking()
@@ -232,7 +237,7 @@ class Pipeline:
                 self._config.llm.system_prompt,
             ):
                 if self._interrupt_event.is_set():
-                    logger.debug("Interrupted during LLM streaming")
+                    print("[LLM]: Interrupted during LLM streaming")
                     break
 
                 now = time.perf_counter()
@@ -245,7 +250,7 @@ class Pipeline:
                 await self._on_message(chunk_msg.model_dump())
 
         except Exception as e:
-            logger.error(f"LLM streaming error: {e}")
+            print(f"[LLM]: LLM streaming error: {e}")
             elapsed_ms = _elapsed_ms(self._process_start_time)
             await self._on_message(
                 ErrorMessage(
@@ -380,12 +385,31 @@ def build_pipeline(
     from core.llm import LLMEngine
     from core.silero_vad import VADEngine as SileroVADEngine
     from core.stt import SpeechToText
-    from core.tts import TextToSpeech
 
+    logger.info("Building pipeline engines...")
     vad = SileroVADEngine(config.vad)
+    logger.info("VAD ready")
     stt = SpeechToText(config.stt)
+    logger.info("STT ready")
     llm = LLMEngine(config.llm)
-    tts = TextToSpeech(config.tts)
+    logger.info("LLM ready")
+
+    device = get_device()
+    if config.tts.backend == "mlx" or (config.tts.backend == "auto" and device == "mps"):
+        from core.tts_mlx import MLXTextToSpeech
+        tts = MLXTextToSpeech(config.tts)
+    else:
+        from core.tts import TextToSpeech
+        tts = TextToSpeech(config.tts)
+    logger.info("TTS ready")
+
+    import subprocess
+    r = subprocess.run(["ps", "-o", "rss=", "-p", str(subprocess.run(["pgrep", "-f", "python"],
+                       capture_output=True, text=True).stdout.strip())], capture_output=True, text=True)
+    if r.stdout.strip():
+        rss_mb = int(r.stdout.strip()) / 1024
+        logger.info(f"Process RSS: {rss_mb:.0f} MB")
+
     echo = EchoCanceller(config.echo)
     filt = HallucinationFilter(config.filter)
     conversation = ConversationManager()
