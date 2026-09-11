@@ -71,6 +71,25 @@ class ErrorMessage(BaseModel):
     latency_ms: float = 0.0
 
 
+class GrammarSuggestion(BaseModel):
+    """A single grammar/vocabulary suggestion."""
+
+    type: Literal["correction", "vocabulary", "tip"]
+    original: str
+    replacement: str
+    explanation: str
+
+
+class GrammarInsight(BaseModel):
+    """Grammar analysis result for a user utterance."""
+
+    type: Literal["grammar_insight"] = "grammar_insight"
+    original: str
+    corrected: str
+    suggestions: list[GrammarSuggestion]
+    latency_ms: float = 0.0
+
+
 class Overloaded(BaseModel):
     """Server under pressure, dropping audio chunks."""
 
@@ -94,6 +113,7 @@ ServerMessage = Annotated[
         FullResponse,
         Interrupted,
         ErrorMessage,
+        GrammarInsight,
         Overloaded,
         SessionReady,
     ],

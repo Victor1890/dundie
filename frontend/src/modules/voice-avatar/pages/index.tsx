@@ -14,7 +14,7 @@ import {
 } from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
-import { useLyricStore, useVoiceChatStore } from "../store";
+import { useGrammarStore, useLyricStore, useVoiceChatStore } from "../store";
 
 const AuroraCanvas = lazy(() =>
   import("../components/AuroraCanvas").then((m) => ({
@@ -38,6 +38,7 @@ export function VoiceAvatarPage() {
   } = useVoiceChatStore();
 
   const { lyrics, addLyric, clearLyrics } = useLyricStore();
+  const { insights, addInsight, clearInsights } = useGrammarStore();
   const { activity, label, color, bgColor, recordActivity } =
     useConversationActivity();
 
@@ -70,14 +71,14 @@ export function VoiceAvatarPage() {
           audioPlayerRef.current?.stop();
           setIsSpeaking(false);
           recordActivity("interrupted");
-		  data.latency_ms && setLatency(data.latency_ms);
+          data.latency_ms && setLatency(data.latency_ms);
           break;
         }
         case "full_transcription":
         case "chunk_response": {
           setIsSpeaking(false);
           recordActivity(data.type);
-		  setLatency(data.latency_ms);
+          setLatency(data.latency_ms);
           break;
         }
         case "full_response": {
@@ -90,6 +91,15 @@ export function VoiceAvatarPage() {
           };
           addLyric(newLyric);
           setLatency(data.latency_ms);
+          break;
+        }
+        case "grammar_insight": {
+          addInsight({
+            original: data.original,
+            corrected: data.corrected,
+            suggestions: data.suggestions,
+            latency_ms: data.latency_ms,
+          });
           break;
         }
       }
@@ -115,6 +125,7 @@ export function VoiceAvatarPage() {
     setIsCallActive(false);
     setIsSpeaking(false);
     clearLyrics();
+    clearInsights();
   };
 
   useEffect(() => {
@@ -251,7 +262,7 @@ export function VoiceAvatarPage() {
           {activeTab === "transcript" ? (
             <TranscriptTab currentTime={callDuration} lyrics={lyrics} />
           ) : (
-            <GrammarLabPanel lyrics={lyrics} />
+            <GrammarLabPanel insights={insights} />
           )}
         </div>
       </div>

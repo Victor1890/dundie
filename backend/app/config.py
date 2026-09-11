@@ -64,6 +64,14 @@ def _read_system_prompts():
         return ""
 
 
+def _read_grammar_prompt():
+    try:
+        with open("prompts/grammar/analyze.txt", "r", encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
 @dataclass(frozen=True)
 class LLMConfig:
     """LLM settings."""
@@ -103,6 +111,17 @@ class LatencyConfig:
 
 
 @dataclass(frozen=True)
+class GrammarConfig:
+    """Grammar analysis settings."""
+
+    enabled: bool = True
+    model_id: str = ""
+    temperature: float = 0.3
+    timeout_s: float = 30.0
+    system_prompt: str = field(default_factory=_read_grammar_prompt)
+
+
+@dataclass(frozen=True)
 class AppConfig:
     """Root configuration."""
 
@@ -113,6 +132,7 @@ class AppConfig:
     tts: TTSConfig = field(default_factory=TTSConfig)
     echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)
     filter: FilterConfig = field(default_factory=FilterConfig)
+    grammar: GrammarConfig = field(default_factory=GrammarConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     host: str = "0.0.0.0"
     port: int = 4000
@@ -179,5 +199,9 @@ def get_config() -> AppConfig:
             api_key=os.environ.get("LLM_API_KEY", ""),
             base_url=os.environ.get("LLM_BASE_URL", "http://localhost:1234"),
             model_id=os.environ.get("LLM_MODEL_ID", "google/gemma-4-e2b"),
+        ),
+        grammar=GrammarConfig(
+            enabled=os.environ.get("GRAMMAR_ENABLED", "true").lower() == "true",
+            model_id=os.environ.get("GRAMMAR_MODEL_ID", ""),
         ),
     )

@@ -20,6 +20,18 @@ type WsMessage =
 			latency_ms: number,
 	}
 	| {
+			type: "grammar_insight";
+			original: string;
+			corrected: string;
+			suggestions: Array<{
+				type: "correction" | "vocabulary" | "tip";
+				original: string;
+				replacement: string;
+				explanation: string;
+			}>;
+			latency_ms: number;
+	}
+	| {
 			type: "interrupted";
 			latency_ms: number;
 	  };

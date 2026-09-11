@@ -19,6 +19,7 @@ from config import AppConfig, get_device
 from core.conversation import ConversationManager, ConversationState
 from core.echo_canceller import EchoCanceller
 from core.filters import HallucinationFilter
+from core.grammar import GrammarAnalyzer
 from core.protocols import LLMEngine, SpeechState, STTEngine, TTSEngine, VADEngine
 from models import (
     ChunkResponse,
@@ -89,6 +90,7 @@ class Pipeline:
         on_message: ResponseCallback,
         on_audio: AudioCallback,
         on_turn_end: TurnEndCallback | None = None,
+        grammar: GrammarAnalyzer | None = None,
     ) -> None:
         self._config = config
 
@@ -100,6 +102,7 @@ class Pipeline:
         self._echo = echo
         self._filter = filter
         self._conversation = conversation
+        self._grammar = grammar
 
         # Callbacks
         self._on_message = on_message
@@ -189,6 +192,9 @@ class Pipeline:
             self._conversation.user_stopped_speaking(filtered.text)
             self._last_partial_text = ""
             self._last_partial_time = 0.0
+
+            if self._grammar and self._config.grammar.enabled:
+                asyncio.create_task(self._run_grammar(filtered.text))
 
             await self._generate_response()
 
@@ -333,6 +339,13 @@ class Pipeline:
         logger.debug(
             f"[TTS] Finished: {chunk_count} chunks in {total_ms:.0f}ms")
 
+    async def _run_grammar(self, text: str) -> None:
+        """Run grammar analysis and send insight to client."""
+        if self._grammar is None:
+            return
+        insight = await self._grammar.analyze(text)
+        await self._on_message(insight.model_dump())
+
     async def interrupt(self) -> None:
         """Interrupt current response (barge-in)."""
         if not self._is_responding and not self._is_speaking:
@@ -362,6 +375,8 @@ class Pipeline:
             await self._llm.close()
         if self._tts is not None:
             await self._tts.close()
+        if self._grammar is not None:
+            await self._grammar.close()
         if self._echo is not None:
             self._echo.clear()
 
@@ -414,6 +429,12 @@ def build_pipeline(
     filt = HallucinationFilter(config.filter)
     conversation = ConversationManager()
 
+    grammar: GrammarAnalyzer | None = None
+    if config.grammar.enabled:
+        from core.grammar import GrammarAnalyzer as _GrammarAnalyzer
+        grammar = _GrammarAnalyzer(config.grammar, config.llm)
+        logger.info("Grammar analyzer ready")
+
     on_turn_end: TurnEndCallback | None = None
     if session_db_id is not None and save_message is not None:
         async def _on_turn_end(user_text: str, assistant_text: str, latency_ms: float) -> None:
@@ -435,4 +456,5 @@ def build_pipeline(
         on_message=on_message,
         on_audio=on_audio,
         on_turn_end=on_turn_end,
+        grammar=grammar,
     )
