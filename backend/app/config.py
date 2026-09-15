@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,7 @@ class AppConfig:
     reconnect_grace_period_s: float = 30.0
 
 
-def get_device() -> str:
+def get_device() -> Literal['cpu', 'cuda', 'mps']:
     """Auto-detect best available device."""
     try:
         import torch
@@ -201,7 +202,8 @@ def get_config() -> AppConfig:
             model_id=os.environ.get("LLM_MODEL_ID", "google/gemma-4-e2b"),
         ),
         grammar=GrammarConfig(
-            enabled=os.environ.get("GRAMMAR_ENABLED", "true").lower() == "true",
+            enabled=os.environ.get(
+                "GRAMMAR_ENABLED", "true").lower() == "true",
             model_id=os.environ.get("GRAMMAR_MODEL_ID", ""),
         ),
     )

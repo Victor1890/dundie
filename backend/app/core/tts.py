@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
-from config import TTSConfig
-from faster_qwen3_tts import FasterQwen3TTS, get_optimal_device
+from config import TTSConfig, get_device
+from faster_qwen3_tts import FasterQwen3TTS
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +53,13 @@ class TextToSpeech:
         """Load faster-qwen3-tts model."""
         model_id = self._config.model_id
 
-        logger.info("Loading FasterQwen3TTS (%s, %s)", model_id, get_optimal_device())
+        logger.info("Loading FasterQwen3TTS (%s, %s)", model_id, get_device())
         start = time.time()
 
         self._model = FasterQwen3TTS.from_pretrained(
             model_id,
-            device=get_optimal_device(),
-            dtype=torch.bfloat16 if get_optimal_device() == "cpu" else torch.float32,
+            device=get_device(),
+            dtype=torch.bfloat16 if get_device() == "cpu" else torch.float32,
             attn_implementation="sdpa",
         )
 
