@@ -22,7 +22,7 @@ We accept weaker spoken correction and about 60 seconds of model memory in excha
 - Without the prompt-pinning patch, output turns to gibberish once the context fills.
 - Without the user-audio patch, the model barely hears the learner.
 - Linux with NVIDIA is the supported setup.
-- Windows with CUDA is included but may be slower than real time on 6 GB.
-- Mac stays on the old pipeline until a 4-bit MLX runtime is measured on an M4.
+- Windows is not in this release; it was borderline on 6 GB and never run.
+- Mac is not in this release; it stays on the old pipeline on `main`.
 
 Decisions and measurements: https://github.com/Victor1890/dundie/issues/13
