@@ -119,6 +119,27 @@ class SessionReady(BaseModel):
     latency_ms: float = 0.0
 
 
+class CallWarning(BaseModel):
+    """A call limit is `seconds_left` away. `reason` is time_limit or silence."""
+
+    type: Literal["call_warning"] = "call_warning"
+    reason: Literal["time_limit", "silence"]
+    seconds_left: int
+
+
+class CallWarningCleared(BaseModel):
+    """The learner spoke during a silence warning."""
+
+    type: Literal["call_warning_cleared"] = "call_warning_cleared"
+
+
+class CallEnded(BaseModel):
+    """The relay ended the call. `reason` is time_limit or silence."""
+
+    type: Literal["call_ended"] = "call_ended"
+    reason: Literal["time_limit", "silence"]
+
+
 ServerMessage = Annotated[
     Union[
         PartialTranscription,
@@ -132,6 +153,9 @@ ServerMessage = Annotated[
         GrammarInsight,
         Overloaded,
         SessionReady,
+        CallWarning,
+        CallWarningCleared,
+        CallEnded,
     ],
     Field(discriminator="type"),
 ]

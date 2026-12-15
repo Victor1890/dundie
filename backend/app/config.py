@@ -141,6 +141,15 @@ class DuplexConfig:
 
 
 @dataclass(frozen=True)
+class CallLimitsConfig:
+    """Call limits (docs/specs/personaplex-integration.md section 7)."""
+
+    time_limit_s: float = 900.0
+    silence_limit_s: float = 180.0
+    warn_s: float = 60.0
+
+
+@dataclass(frozen=True)
 class AppConfig:
     """Root configuration."""
 
@@ -154,6 +163,7 @@ class AppConfig:
     grammar: GrammarConfig = field(default_factory=GrammarConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
     duplex: DuplexConfig = field(default_factory=DuplexConfig)
+    call_limits: CallLimitsConfig = field(default_factory=CallLimitsConfig)
     host: str = "0.0.0.0"
     port: int = 4000
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
@@ -225,6 +235,10 @@ def get_config() -> AppConfig:
             port=int(os.environ.get("DUPLEX_PORT", "4100")),
             voice=os.environ.get("DUPLEX_VOICE", "VARF0"),
             prompt_file=os.environ.get("DUPLEX_PROMPT_FILE", _DUPLEX_PROMPT),
+        ),
+        call_limits=CallLimitsConfig(
+            time_limit_s=float(os.environ.get("CALL_TIME_LIMIT_S", "900")),
+            silence_limit_s=float(os.environ.get("CALL_SILENCE_LIMIT_S", "180")),
         ),
         grammar=GrammarConfig(
             enabled=os.environ.get(
