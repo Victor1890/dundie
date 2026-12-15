@@ -50,6 +50,9 @@ const READ_SHAPES = [
   `- PR body+head: --kind body -- pr view <N> --json body,headRefOid`,
   `- PR metadata: --kind metadata -- pr view <N> --json files,labels,body,additions,deletions,changedFiles`,
   `- issue state: --kind state -- issue view <N> --json state --jq .state`,
+  `- PR comments+state: --kind json -- pr view <N> --json comments,isDraft,state,mergeable,statusCheckRollup (reviewThreads is NOT a valid pr view field)`,
+  `- PR review threads: --kind json -- api graphql -f query='query{repository(owner:"<o>",name:"<r>"){pullRequest(number:<N>){reviewThreads(first:100){nodes{path isResolved comments(first:20){nodes{author{login} body}}}}}}}'`,
+  `- board cards/columns: NEVER raw gh project item-list/field-list (no args = invalid read = run halt). Use .claude/bin/super-board-card.sh --config ${input.configPath} items | move <N> <Status>`,
   `A read whose output misses its shape exits 64 for that call only and prints the valid form: fix the read, do not halt.`,
 ].join('\n')
 const READ_FAILURE = READ_SHAPES + '\n' + `Required GitHub reads use .claude/bin/super-board-github-read.py: three total attempts, exit 79 means run halted. Check --check before any GitHub write, migration, or merge. On exit 79 preserve worktree/card/approval/claims, make no more GitHub calls, and report status=halted (preflight verdict=halted). Never retry a mutation. Config: ${input.configPath}.`
@@ -164,9 +167,9 @@ const lanePrompt = (lane, card) => [
 //   medium (default):    sonnet / opus / session
 //   high   (run --high): opus for every card
 const LADDERS = {
-  low: { low: 'haiku', medium: 'sonnet', high: 'opus' },
-  medium: { low: 'sonnet', medium: 'opus', high: undefined },
-  high: { low: 'opus', medium: 'opus', high: 'opus' },
+  low: { low: 'haiku', medium: 'sonnet', high: 'sonnet' },
+  medium: { low: 'sonnet', medium: 'sonnet', high: undefined },
+  high: { low: 'sonnet', medium: 'sonnet', high: 'sonnet' },
 }
 const ladder = LADDERS[input.tier || 'medium']
 const tierFor = (cls) => (cls ? ladder[cls.complexity] : undefined)
