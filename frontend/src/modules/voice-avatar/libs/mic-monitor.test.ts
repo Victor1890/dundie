@@ -92,4 +92,12 @@ describe("MicMonitor", () => {
 		monitor.setMuted(true, 21000);
 		expect(seen.at(-1)).toBeNull();
 	});
+
+	it("keeps a mute made before session_ready", () => {
+		const { monitor, seen } = setup();
+		monitor.setMuted(true, 0);
+		monitor.start(1000);
+		monitor.push(tone(RATE, 0), 25000);
+		expect(seen).toEqual([]);
+	});
 });

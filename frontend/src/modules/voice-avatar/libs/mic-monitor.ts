@@ -38,9 +38,9 @@ export class MicMonitor {
 		}
 	}
 
+	/** Clears the call state. `muted` mirrors the UI toggle, so it survives a reset. */
 	reset(): void {
 		this.startedAt = null;
-		this.muted = false;
 		this.heardSpeech = false;
 		this.lastClipAt = 0;
 		this.window = [];
