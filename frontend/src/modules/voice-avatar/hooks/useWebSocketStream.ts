@@ -32,6 +32,14 @@ type WsMessage =
 			latency_ms: number;
 	}
 	| {
+			type: "assistant_text";
+			text: string;
+	  }
+	| {
+			type: "speaking";
+			speaking: boolean;
+	  }
+	| {
 			type: "interrupted";
 			latency_ms: number;
 	  };
