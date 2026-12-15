@@ -21,25 +21,21 @@ https://github.com/Victor1890/dundie
 
 ---
 
-Dundie is a real-time voice assistant for learning English. You speak naturally to **Emma** — an AI teacher persona — and it transcribes, replies in conversation, corrects your English mid-flow, and talks back. A browser client over WebSocket, a Python pipeline server, streaming end-to-end with a sub-1s latency target.
+Dundie is a real-time voice assistant for learning English. You speak naturally to **Emma** — an AI teacher persona — and it transcribes, replies in conversation, corrects your English mid-flow, and talks back. A browser client over WebSocket, a Python relay server in front of the PersonaPlex model server, full duplex end to end.
 
 ```
-Browser mic ──AudioWorklet──▶  WebSocket  ──▶  Silero VAD ──▶ Faster-Whisper STT ──▶ Hallucination Filter
-     ▲                                                                         │
-     │                                                                         ▼
-     └──── binary TTS chunks + JSON control ◀── faster-qwen3-tts ◀── OpenAI-compatible LLM
+Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶  PersonaPlex model server (:4100)
+     ▲                                                              │
+     └──────── Emma's audio + JSON control (words, warnings) ◀──────┘
 ```
 
 ## Features
 
-- **Real-Time Voice Pipeline** — Sub-1s latency target with streaming VAD → STT → LLM → TTS over WebSocket
-- **Streaming End-to-End** — Partial STT during speech, chunked LLM tokens, streaming TTS audio — nothing waits for the whole turn
-- **Single Backend Per Stage** — Silero VAD, Faster-Whisper STT, `faster-qwen3-tts` TTS — no toggles or fallback paths
-- **Barge-In** — Speak while Emma is mid-response; the LLM/TTS streams abort and the pipeline resets
-- **Echo Cancellation** — RMS-correlation against a TTS reference buffer stops Emma from hearing itself
-- **Hallucination Filter** — Confidence, repetition, and known-artifact gating on STT output before it reaches the LLM
-- **Grammar Lab** — Real-time grammar analysis and vocabulary suggestions during conversation, streamed as `grammar_insight` WebSocket messages
-- **Per-Connection Isolation** — One `Pipeline` per WebSocket; no shared state across users; 30s reconnection grace pool
+- **Full-Duplex Call** — PersonaPlex hears and speaks at the same time; the relay forwards audio both ways, so Emma can be interrupted
+- **Learner Transcript** — faster-whisper `small.en` on CPU transcribes the learner for the saved history
+- **Call Limits** — time and silence limits warn one minute early and end the call with a reason
+- **Grammar Lab** — Off by default (`GRAMMAR_ENABLED=true` turns it on): grammar analysis through an OpenAI-compatible LLM, streamed as `grammar_insight` WebSocket messages
+- **One Call at a Time** — The model server holds one call; a second connection gets `busy`
 - **Typed WebSocket Transport** — Exponential backoff + jitter reconnection, outbound queue with drop strategy, pluggable parsers per endpoint
 - **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; karaoke-style scrolling transcript
 - **Frozen Config** — Backend settings are immutable dataclasses; client state in Zustand stores
@@ -51,15 +47,14 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  Silero VAD ──
 
 - **Python** 3.10+ and **[uv](https://docs.astral.sh/uv/)**
 - **Node.js** 22+ and **pnpm** 11.1.2+
-- **GPU strongly recommended** — STT on CPU is ~10x slower; TTS only works on CUDA or Apple Silicon (MPS, experimental)
-- An **OpenAI-compatible LLM endpoint** reachable from the server (default `http://localhost:1234`, e.g. [LM Studio](https://lmstudio.ai/) or [Ollama](https://ollama.com/))
-- Optional: `HF_TOKEN` — some gated HuggingFace models (Qwen3-TTS) need it to download
+- **NVIDIA GPU, `nvcc` and `cmake`** — for the PersonaPlex model server (`backend/scripts/setup-duplex.sh`)
+- Optional: an **OpenAI-compatible LLM endpoint** for Grammar Lab (default `http://localhost:1234`, e.g. [LM Studio](https://lmstudio.ai/) or [Ollama](https://ollama.com/))
 
 ### Two-Command Setup
 
 ```bash
-# Backend — install deps, create venv, predownload models
-cd backend && ./setup.sh && source .venv/bin/activate
+# Backend — install deps, create venv, build the model server
+cd backend && ./setup.sh && source .venv/bin/activate && scripts/setup-duplex.sh
 
 # Frontend — install deps, copy env
 cd ../frontend && pnpm install && cp .env.example .env.local
@@ -68,10 +63,13 @@ cd ../frontend && pnpm install && cp .env.example .env.local
 ### Run
 
 ```bash
-# Terminal 1 — backend (port 4000)
+# Terminal 1 — model server (port 4100)
+cd backend && scripts/run-duplex.sh
+
+# Terminal 2 — backend (port 4000)
 cd backend && python -m app
 
-# Terminal 2 — frontend (port 3000)
+# Terminal 3 — frontend (port 3000)
 cd frontend && pnpm dev
 ```
 
@@ -89,24 +87,24 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ## Architecture
 
-Dundie is a two-app repository — a Python FastAPI voice pipeline backend and a TanStack Start React frontend. No monorepo tooling; each app is installed and run from its own directory.
+Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. No monorepo tooling; each app is installed and run from its own directory.
 
 ```
 dundie/
-├── backend/                Python FastAPI voice pipeline — :4000
+├── backend/                Python FastAPI relay — :4000
 │   ├── app/
 │   │   ├── main.py         FastAPI app, WS endpoint, lifespan
-│   │   ├── pipeline.py      VAD→STT→LLM→TTS orchestrator
 │   │   ├── config.py        Frozen dataclass config tree
 │   │   ├── models.py        9 Pydantic WebSocket message models
 │   │   ├── errors.py        ErrorCode enum
 │   │   ├── domains/         auth, users, session (router, service, handler, manager, repository)
-│   │   ├── core/            silero_vad, stt, llm, grammar, tts, filters, echo_canceller, conversation, protocols
+│   │   ├── core/            duplex, transcript, call_limits, llm, grammar, conversation
 │   │   └── prompts/         teachers/emma.txt (persona), grammar/analyze.txt (grammar analysis)
-│   ├── tests/               Unit (mocked) + integration (GPU/LLM)
+│   ├── tests/               Unit tests (mocked, no GPU)
 │   ├── docs/                Module reference
-│   ├── scripts/             release.py
-│   └── setup.sh             One-command install + model predownload
+│   ├── duplex/              patched moshi.cpp server and patches
+│   ├── scripts/             setup-duplex.sh, run-duplex.sh, release.py
+│   └── setup.sh             Venv and Python dependencies
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
     │   ├── routes/          File-based router ("/" redirects to "/session")
@@ -128,8 +126,8 @@ dundie/
 | State          | Zustand 5                                                  |
 | Visualization  | Canvas2D                                                    |
 | Backend        | FastAPI / Python 3.10+ / Uvicorn                          |
-| Voice Pipeline | Silero VAD / Faster-Whisper STT / faster-qwen3-tts TTS    |
-| LLM            | OpenAI-compatible (httpx async streaming)                |
+| Voice Model    | PersonaPlex 7B (patched moshi.cpp) / faster-whisper (learner transcript) |
+| LLM (Grammar Lab) | OpenAI-compatible (httpx async streaming)             |
 | Transport      | WebSocket (binary audio + JSON control messages)           |
 | Tooling        | uv (Python) / pnpm (JS) / Biome (lint+format) / mypy      |
 
@@ -139,7 +137,7 @@ dundie/
 
 ### Backend — `backend/`
 
-FastAPI voice pipeline server. One `Pipeline` per WebSocket connection orchestrates VAD → STT → hallucination filter → LLM → TTS with barge-in, echo cancellation, and conversation memory.
+FastAPI relay server. Each WebSocket call is relayed to the PersonaPlex model server, with a learner transcript, call limits and saved history.
 
 ```bash
 cd backend
@@ -151,14 +149,10 @@ python -m app                    # Start server on :4000
 <summary>Development commands</summary>
 
 ```bash
-pytest                                          # Full test suite
-pytest tests/test_pipeline_unit.py tests/test_errors.py tests/test_filters.py tests/test_reconnection.py
-                                                # Unit tests only (mocked, no GPU)
+pytest                                          # Full test suite (mocked, no GPU)
 ruff check . && ruff format .                   # Lint + format
 mypy app                                         # Type check
 ```
-
-> `test_llm.py` and `test_stt.py` are currently broken — see [`backend/AGENTS.md`](backend/AGENTS.md) for details.
 
 </details>
 
@@ -169,17 +163,14 @@ All server→client messages are Pydantic models, identified by `type`:
 
 | `type`                  | Fields                                    | When                            |
 | ----------------------- | ----------------------------------------- | ------------------------------- |
-| `partial_transcription` | `text`, `confidence`, `latency_ms`        | During speech, every ~800ms     |
-| `full_transcription`    | `text`, `confidence`, `latency_ms`        | Speech ended and STT produced text |
-| `chunk_response`        | `text`, `done`, `latency_ms`              | Per LLM token while streaming   |
-| `full_response`         | `text`, `latency_ms`, `done`              | LLM stream finished             |
+| `full_transcription`    | `text`, `confidence`, `latency_ms`        | Learner utterance transcribed |
+| `full_response`         | `text`, `latency_ms`, `done`              | Emma finished an utterance             |
 | `grammar_insight`       | `original`, `corrected`, `suggestions`, `latency_ms` | Grammar analysis result |
-| `interrupted`           | `latency_ms`                              | User barge-in aborted response  |
-| `error`                 | `code`, `message`, `retryable`, `latency_ms` | Any pipeline failure        |
+| `error`                 | `code`, `message`, `retryable`, `latency_ms` | Call error (`busy`, model server) |
 | `overloaded`            | `latency_ms`                              | Server dropping audio frames    |
 | `session_ready`         | `session_id`, `latency_ms`                | WS joined existing session      |
 
-Error codes: `llm_timeout`, `llm_error`, `stt_error`, `tts_error`, `internal_error`
+Error codes: `llm_timeout`, `llm_error`, `stt_error`, `tts_error`, `internal_error` (the relay only sends `internal_error`)
 
 </details>
 
@@ -190,16 +181,12 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.p
 
 | Config Group       | Key Settings                                               |
 | ------------------ | ---------------------------------------------------------- |
-| `AppConfig`        | `host=0.0.0.0`, `port=4000`, `reconnect_grace_period_s=30` |
+| `AppConfig`        | `host=0.0.0.0`, `port=4000`                                |
 | `AudioConfig`      | `sample_rate=24000`, `channels=1`, `dtype="float32"`      |
-| `SileroVADConfig`  | `threshold=0.65`, `min_speech_ms=100`, `min_silence_ms=400` |
-| `STTConfig`         | `model_size="base"`, `device="auto"`, `language="en"`     |
+| `DuplexConfig`     | `host=127.0.0.1`, `port=4100`, `voice="VARF0"`            |
+| `CallLimitsConfig` | `time_limit_s=900`, `silence_limit_s=180`, `warn_s=60`     |
 | `LLMConfig`        | `base_url=http://localhost:1234` (env: `LLM_BASE_URL`)     |
-| `TTSConfig`        | `model_id="Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"`, `speaker="Serena"` |
-| `EchoCancellerConfig` | `enabled=true`, `buffer_ms=1000`, `similarity_threshold=0.6` |
-| `FilterConfig`     | `enabled=true`, `min_confidence=0.3`, `max_repetition=3`   |
-| `GrammarConfig`    | `enabled=true`, `model_id=""`, `temperature=0.3`, `timeout_s=30` |
-| `LatencyConfig`    | `vad_ms=50`, `stt_ms=400`, `llm_ms=300`, `tts_ms=300`, `total_ms=1000` |
+| `GrammarConfig`    | `enabled=false`, `model_id=""`, `temperature=0.3`, `timeout_s=30` |
 
 </details>
 
@@ -258,7 +245,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
 | `useWebSocketStream` | `modules/voice-avatar/hooks/`    | Mic capture, WS send/receive, message routing |
 | `useAudioAnalyser` | `modules/voice-avatar/hooks/`    | RMS volume for visualizer                   |
-| `AudioPlaybackService` | `modules/voice-avatar/libs/`     | TTS chunk queue + gapless playback          |
+| `AudioPlaybackService` | `modules/voice-avatar/libs/`     | Emma audio chunk queue + gapless playback          |
 | `WebSocketConnectionManager` | `modules/voice-avatar/libs/websocket/` | Multi-endpoint WS with backoff + queue |
 
 </details>
@@ -272,17 +259,9 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 <details>
 <summary>Full list</summary>
 
-### faster-qwen3-tts (fork pin: `Victor1890/faster-qwen3-tts@b2ceab8`)
-
-The sole TTS backend, pinned in [`backend/pyproject.toml`](backend/pyproject.toml) to the `feat/mlx-silicon` fork branch, not upstream. Carries Apple Silicon (MPS) support pending upstream PR #119. Verify the fork's license and upstream merge status before redistributing.
-
-### Silero VAD (MIT)
-
-Loaded via `torch.hub` from [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad). Wrapper in `backend/app/core/silero_vad.py`; model downloaded by `setup.sh`.
-
 ### Faster-Whisper (MIT)
 
-[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/core/stt.py` for all STT.
+[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/core/transcript.py` for the learner transcript.
 
 ### shadcn/ui, Radix UI, Tailwind CSS v4 (MIT)
 
@@ -308,7 +287,7 @@ MIT License — see [LICENSE](LICENSE).
 
 This project bundles third-party code under MIT, ISC, BSD-3-Clause, Apache-2.0, and LGPL-2.1 licenses. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full list with copyright holders.
 
-Model weights (Silero VAD, Qwen3-TTS) are downloaded from upstream at install time and licensed under their respective model-card terms — this project does not redistribute weights.
+Model weights (PersonaPlex, faster-whisper) are downloaded from upstream at install time and licensed under their respective model-card terms — this project does not redistribute weights.
 
 ---
 
@@ -337,13 +316,12 @@ A working prototype with several stubs and landmines:
 - WebSocket URL hardcoded — `manager.ts` reads `NEXT_PUBLIC_WEBSOCKET_BASE_URL` (Next.js naming) which doesn't exist in Vite
 - `useSpeechRecognition` calls `setCurrentTranscript` which doesn't exist on `VoiceChatState` — will crash if wired in
 - Dead code: `PreCallModal`, `ChatDisplay`, `SupportRecognition`, `SyncIndicator`, `useUserStore`, `sessionProvider`, `ChatMessage` type
-- `chunk_response` messages are silently ignored — only `full_response` reaches UI
 - `runtime.ts` uses `process.env` in the browser and logs it
 - Double mic capture (`useWebSocketStream` + `useAudioAnalyser` each call `getUserMedia`)
 
 </details>
 
-For the full maintenance context — intentional lazy imports, removed RMS-VAD / `qwen-tts` backends, broken tests, stale docs — see:
+For the full maintenance context — intentional lazy imports, removed old pipeline, stale docs — see:
 
 - **Backend**: [`backend/AGENTS.md`](backend/AGENTS.md) (read before editing) · [`backend/README.md`](backend/README.md)
 - **Frontend**: [`frontend/README.md`](frontend/README.md)

@@ -13,28 +13,21 @@ prompts = ["**/*.txt"]
 [project]
 name = "dundie-backend"
 version = "0.1.0"
-description = "Real-time voice assistant backend: VAD → STT → LLM → TTS over WebSocket"
+description = "Real-time voice assistant backend: WebSocket relay to the PersonaPlex model server"
 requires-python = ">=3.10"
 dependencies = [
-    "torch>=2.5,<3.0",
-    "torchvision",
-    "torchaudio>=2.5,<3.0",
     "numpy>=1.26,<2.0",
     "fastapi[standard]",
     "uvicorn>=0.47,<1.0",
     "httpx>=0.28,<1.0",
     "faster-whisper>=1.2,<2.0",
-    "faster-qwen3-tts>=0.3.2,<0.4",
-    "transformers>=4.57,<5.0",
     "soundfile>=0.14,<1.0",
-    "onnxruntime>=1.16,<1.24",
     "pydantic[email]>=2.0,<3.0",
     "python-dotenv>=1.0,<2.0",
     "sqlalchemy[asyncio]>=2.0,<3.0",
     "aiosqlite>=0.20,<1.0",
     "pyjwt>=2.0,<3.0",
     "bcrypt>=4.0,<5.0",
-    "mlx-audio>=0.1; sys_platform == 'darwin'",
 ]
 
 [project.optional-dependencies]
@@ -54,6 +47,11 @@ select = ["E", "F", "I", "W"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+# faster-whisper lists onnxruntime for its optional VAD filter, which the learner
+# transcript never turns on. The marker below can never be true, so uv skips it.
+[tool.uv]
+override-dependencies = ["onnxruntime; python_version < '0'"]
 
 [tool.pytest.ini_options]
 pythonpath = ["app"]

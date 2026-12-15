@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import uuid
 
-from config import get_config
 from domains.session.manager import SessionManager
 from domains.session.repository import create_db_session, save_message
 from pydantic import BaseModel, ConfigDict, Field
@@ -33,21 +32,15 @@ def get_session_manager() -> SessionManager:
     """Lazy singleton — created on first POST /sessions or WS connect."""
     global _session_manager
     if _session_manager is None:
-        _session_manager = SessionManager(get_config())
+        _session_manager = SessionManager()
         logger.info("SessionManager initialized (lazy)")
-    return _session_manager
-
-
-def get_session_manager_if_exists() -> SessionManager | None:
-    """For lifespan shutdown — returns None if never created."""
     return _session_manager
 
 
 async def create_session() -> SessionResponse:
     """Create a new session.
 
-    Generates session UUID, creates DB row, registers pipeline in SessionManager.
-    Pipeline builds lazily when WS endpoint sets callbacks.
+    Generates session UUID, creates DB row, registers its metadata in SessionManager.
     """
     manager = get_session_manager()
 
