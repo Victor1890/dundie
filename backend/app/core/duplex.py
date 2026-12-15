@@ -27,8 +27,20 @@ FRAME_S = 0.08
 MAX_BUFFER_BYTES = 5 * FRAME_BYTES  # 400 ms
 
 
+_probing = False  # a probe holds the model server's one slot; calls wait until it lets go
+
+
 async def probe_model_server(cfg: DuplexConfig, timeout_s: float = 0.5) -> str:
     """Health of the model server: `down`, `busy` or `up`. Sends nothing, imports no PyTorch."""
+    global _probing
+    _probing = True
+    try:
+        return await _probe(cfg, timeout_s)
+    finally:
+        _probing = False
+
+
+async def _probe(cfg: DuplexConfig, timeout_s: float) -> str:
     try:
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(cfg.host, cfg.port), timeout_s
@@ -43,6 +55,10 @@ async def probe_model_server(cfg: DuplexConfig, timeout_s: float = 0.5) -> str:
         return "up"
     finally:
         writer.close()
+        try:
+            await writer.wait_closed()
+        except OSError:
+            pass
 
 
 class DuplexError(Exception):
@@ -103,6 +119,8 @@ class DuplexRelay:
 
     async def _connect(self) -> None:
         last: Exception | None = None
+        while _probing:  # a health probe is holding the server's slot for a moment
+            await asyncio.sleep(0.01)
         for attempt in range(self._cfg.connect_retries):
             try:
                 self._reader, self._writer = await asyncio.open_connection(

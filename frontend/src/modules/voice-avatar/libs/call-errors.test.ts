@@ -8,4 +8,7 @@ describe("call error messages", () => {
 	it("falls back for any other error", () => {
 		expect(errorText("cannot reach model server")).toContain("could not start");
 	});
+	it("says the call ended when it had already started", () => {
+		expect(errorText("model server closed the connection", true)).toContain("ended");
+	});
 });

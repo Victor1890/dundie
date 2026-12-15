@@ -65,6 +65,7 @@ export function VoiceAvatarPage() {
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const startedRef = useRef(false);
   const audioPlayerRef = useRef<AudioPlaybackService | null>(null);
 
   const { volume } = useAudioAnalyser(isCallActive);
@@ -80,12 +81,14 @@ export function VoiceAvatarPage() {
     onTextReceived: (data) => {
       switch (data.type) {
         case "session_ready": {
+          startedRef.current = true;
           setIsConnecting(false);
           break;
         }
         case "error": {
           handleEndCall();
-          setEndedNotice(errorText(data.message));
+          setEndedNotice(errorText(data.message, startedRef.current));
+          startedRef.current = false;
           break;
         }
         case "overloaded": {
@@ -159,6 +162,7 @@ export function VoiceAvatarPage() {
       onSuccess: (response) => {
         setSessionId(response.session_id);
         audioPlayerRef.current = new AudioPlaybackService();
+        startedRef.current = false;
         setIsConnecting(true);
         setIsCallActive(true);
       },

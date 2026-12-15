@@ -58,3 +58,22 @@ def test_health_route_does_not_import_torch():
     assert body["model_server"] in {"up", "busy", "down"}
     assert "device" not in body
     assert ("torch" in sys.modules) == before
+
+
+def test_call_waits_while_a_probe_holds_the_slot():
+    from core import duplex
+
+    async def go():
+        duplex._probing = True
+        cfg = DuplexConfig(port=1, connect_retries=1, connect_retry_s=0.01)
+        task = asyncio.create_task(duplex.DuplexRelay(cfg, "p", None)._connect())
+        await asyncio.sleep(0.05)
+        waited = not task.done()
+        duplex._probing = False
+        try:
+            await task
+        except duplex.DuplexError:
+            pass
+        return waited
+
+    assert run(go()) is True
