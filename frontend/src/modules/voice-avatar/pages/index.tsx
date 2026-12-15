@@ -64,7 +64,7 @@ export function VoiceAvatarPage() {
   );
   const createSession = useCreateSession();
 
-  useWebSocketStream({
+  const { micWarning } = useWebSocketStream({
     playAudioChuck: (rawAudio) => {
       audioPlayerRef.current?.enqueueChunk(rawAudio);
     },
@@ -180,6 +180,15 @@ export function VoiceAvatarPage() {
           bgColor={bgColor}
           latency={latency}
         />
+
+        {micWarning && (
+          <p
+            role="status"
+            className="absolute top-16 inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground"
+          >
+            {micWarning}
+          </p>
+        )}
 
         {/* Avatar Central Arena */}
         <div className="flex flex-col items-center justify-center my-auto gap-6">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MicMonitor, type MicWarning } from "@/modules/voice-avatar/libs/mic-monitor";
 import { WebSocketConnectionManager } from "@/modules/voice-avatar/libs/websocket";
 import { useVoiceChatStore } from "../store/voiceChat.store";
 
@@ -11,14 +12,14 @@ type WsMessage =
 			type: "full_transcription" | "chunk_response" | "partial_transcription";
 			text: string;
 			confidence: number;
-			latency_ms: number,
+			latency_ms: number;
 	  }
 	| {
-			type: "full_response",
-			text: string,
-			done: boolean,
-			latency_ms: number,
-	}
+			type: "full_response";
+			text: string;
+			done: boolean;
+			latency_ms: number;
+	  }
 	| {
 			type: "grammar_insight";
 			original: string;
@@ -30,7 +31,7 @@ type WsMessage =
 				explanation: string;
 			}>;
 			latency_ms: number;
-	}
+	  }
 	| {
 			type: "assistant_text";
 			text: string;
@@ -41,6 +42,11 @@ type WsMessage =
 	  }
 	| {
 			type: "interrupted";
+			latency_ms: number;
+	  }
+	| {
+			type: "session_ready";
+			session_id: string;
 			latency_ms: number;
 	  };
 
@@ -56,6 +62,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;
 	isConnected: boolean;
 	isSupported: boolean;
+	micWarning: MicWarning;
 } {
 	const { onError, onTextReceived, playAudioChuck } = options;
 
@@ -66,6 +73,9 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	const websocketManagerRef = useRef<WebSocketConnectionManager | null>(null);
 
 	const [isConnected, setIsConnected] = useState<boolean>(false);
+	const [micWarning, setMicWarning] = useState<MicWarning>(null);
+	const isMutedRef = useRef(false);
+	const micMonitorRef = useRef<MicMonitor>(new MicMonitor(setMicWarning));
 
 	const { isMuted, isCallActive, isListening, setIsListening, sessionId } = useVoiceChatStore();
 
@@ -124,6 +134,9 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 				if (data.type === "audio") {
 					return playAudioChuck?.(data.audio);
 				}
+				if (data.type === "session_ready") {
+					micMonitorRef.current.start(performance.now());
+				}
 				onTextReceived?.(data);
 			},
 		});
@@ -165,7 +178,8 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			workletNodeRef.current = workletNode;
 
 			workletNode.port.onmessage = (event) => {
-				if (isMuted) return;
+				micMonitorRef.current.push(new Float32Array(event.data), performance.now());
+				if (isMutedRef.current) return;
 
 				const manager = websocketManagerRef.current;
 				if (manager && manager.getConnectionState("transcriptions") === "open") {
@@ -183,6 +197,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	};
 
 	const stopStream = (): void => {
+		micMonitorRef.current.reset();
 		if (workletNodeRef.current) {
 			workletNodeRef.current.disconnect();
 			workletNodeRef.current = null;
@@ -248,6 +263,8 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	}, [isCallActive]);
 
 	useEffect(() => {
+		isMutedRef.current = isMuted;
+		micMonitorRef.current.setMuted(isMuted, performance.now());
 		if (!mediaStreamRef.current) return;
 		const audioTrack = mediaStreamRef.current.getAudioTracks()[0];
 		if (audioTrack) {
@@ -268,5 +285,5 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		!!(window.AudioContext || window.webkitAudioContext) &&
 		!!AudioWorkletNode;
 
-	return { isListening, isConnected, isSupported };
+	return { isListening, isConnected, isSupported, micWarning };
 }
