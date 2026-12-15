@@ -128,6 +128,14 @@ build() {
         -DSentencePiece_LIBRARY_DIR="$src/sentencepiece/install/lib" \
         -DMOSHI_BUILD_TOOLS=OFF >/dev/null
     cmake --build "$src/moshi.cpp/build" -j "$jobs"
+
+    echo "== model server"
+    cmake -S "$BACKEND_DIR/duplex/server" -B "$DUPLEX_HOME/server" -DCMAKE_BUILD_TYPE=Release \
+        -DMOSHI_DIR="$src/moshi.cpp" \
+        -DGGML_INCLUDE_DIR="$src/ggml/include" -DGGML_LIBRARY_DIR="$src/ggml/build/src" \
+        -DSentencePiece_INCLUDE_DIR="$src/sentencepiece/install/include" \
+        -DSentencePiece_LIBRARY_DIR="$src/sentencepiece/install/lib" >/dev/null
+    cmake --build "$DUPLEX_HOME/server" -j "$jobs"
 }
 
 main() {
