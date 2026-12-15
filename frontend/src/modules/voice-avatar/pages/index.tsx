@@ -77,7 +77,18 @@ export function VoiceAvatarPage() {
           data.latency_ms && setLatency(data.latency_ms);
           break;
         }
-        case "full_transcription":
+        case "full_transcription": {
+          setIsSpeaking(false);
+          recordActivity(data.type);
+          setLatency(data.latency_ms);
+          addLyric({
+            id: crypto.randomUUID(),
+            text: data.text,
+            time: callDuration,
+            speaker: "you",
+          });
+          break;
+        }
         case "chunk_response": {
           setIsSpeaking(false);
           recordActivity(data.type);

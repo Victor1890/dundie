@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
 from core.duplex import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
+from core.transcript import LearnerTranscript
+from core.transcript import transcribe_cpu as _transcribe
 from domains.session.repository import save_message
 from domains.session.service import SessionResponse, get_session_manager
 from domains.session.service import create_session as create_session_service
@@ -17,6 +20,7 @@ from models import (
     ErrorCode,
     ErrorMessage,
     FullResponse,
+    FullTranscription,
     Overloaded,
     SessionReady,
     Speaking,
@@ -90,8 +94,10 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     cfg = get_config().duplex
     relay: DuplexRelay | None = None
     tracker: UtteranceTracker | None = None
+    transcript: LearnerTranscript | None = None
     session_db_id = get_session_manager().pop_meta(session_id).session_db_id
     try:
+
         async def on_speaking(speaking: bool) -> None:
             await websocket.send_json(Speaking(speaking=speaking).model_dump())
 
@@ -104,6 +110,22 @@ async def ws_endpoint_transcription(websocket: WebSocket):
                 pass
 
         tracker = UtteranceTracker(on_speaking, on_utterance)
+
+        async def on_learner_text(text: str, confidence: float, started: datetime) -> None:
+            if session_db_id is not None:
+                await save_message(
+                    session_db_id, "user", text, confidence=confidence, created_at=started
+                )
+            try:
+                await websocket.send_json(
+                    FullTranscription(
+                        text=text, confidence=confidence, latency_ms=ms()
+                    ).model_dump()
+                )
+            except Exception:  # call already over; the message is saved
+                pass
+
+        transcript = LearnerTranscript(on_learner_text, lambda a: _transcribe(a))
 
         async def on_audio(frame: bytes) -> None:
             await websocket.send_bytes(frame)
@@ -136,7 +158,9 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         logger.info(f"[{session_id}] Call started")
 
         while True:
-            if not relay.feed(await websocket.receive_bytes()):
+            data = await websocket.receive_bytes()
+            transcript.feed(data)
+            if not relay.feed(data):
                 await on_overloaded()
     except WebSocketDisconnect:
         logger.info(f"[{session_id}] Client disconnected")
@@ -148,6 +172,8 @@ async def ws_endpoint_transcription(websocket: WebSocket):
             await tracker.flush()
         if relay:
             await relay.close()
+        if transcript:
+            await transcript.close()
         try:
             await websocket.close()
         except Exception:

@@ -57,7 +57,7 @@ export function LyricsDisplay({ lyrics, currentTime }: LyricsDisplayProps) {
               )}
             >
               <span className="inline-block transition-all duration-300">
-                {line.text}
+                {line.speaker === "you" ? `You: ${line.text}` : line.text}
               </span>
             </div>
           );
