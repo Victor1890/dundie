@@ -52,3 +52,5 @@ context_audio.wav
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+# PersonaPlex build and model files (scripts/setup-duplex.sh)
+.duplex/
