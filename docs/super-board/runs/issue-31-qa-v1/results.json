@@ -1,0 +1,35 @@
+[
+  {
+    "ac": 4,
+    "session_ready_s": 4.75,
+    "frames_back": 259,
+    "loud_frames": 101,
+    "first_loud_s_after_send": 0.05,
+    "text": " Hello, thanks for calling Hmm, That sounds nice. Oh, nice. Sure, I' say Tokyo. It' always busy, but I love the food, the museums, and the neon lights. It just feels alive. How about you?",
+    "pass": true
+  },
+  {
+    "ac": 5,
+    "run": 1,
+    "emma_speaking_for_s_before": 1.2,
+    "stopped_after_onset_s": null,
+    "pass": false,
+    "text": " Hello, this is Emma from English for adults. Oh, that sounds fun. Well, I had a great morning. I made some coffee, read a few pages, and then took my dog for a walk. The sun was shining, the air was fresh, and it was just perfect. How"
+  },
+  {
+    "ac": 5,
+    "run": 2,
+    "emma_speaking_for_s_before": 1.2,
+    "stopped_after_onset_s": 0.4,
+    "pass": true,
+    "text": " Hello, Good morning. That's right. Yeah, sounds like a fun day. You played at the park, huh? No worries, it happens. It' okay, you know, sometimes the train is slow. Maybe try the app next time. It shows live arrivals."
+  },
+  {
+    "ac": 5,
+    "run": 3,
+    "emma_speaking_for_s_before": 1.2,
+    "stopped_after_onset_s": 0.53,
+    "pass": true,
+    "text": " Hello, this is Emma. How are you doing today? That sounds like a fun time. Sure, what city do you love? Great choice. You can say hi with a capital H and a capital H. Just read it out loud. Hi."
+  }
+]
