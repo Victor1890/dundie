@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -15,47 +14,6 @@ class AudioConfig:
     sample_rate: int = 24000
     channels: int = 1
     dtype: str = "float32"
-
-
-@dataclass(frozen=True)
-class SileroVADConfig:
-    """Silero VAD settings."""
-
-    threshold: float = 0.65
-    min_speech_ms: int = 100
-    min_silence_ms: int = 400
-    echo_cooldown_ms: int = 500
-    pre_roll_chunks: int = 3
-
-
-@dataclass(frozen=True)
-class STTConfig:
-    """Speech-to-Text settings."""
-
-    model_size: str = "base"
-    device: str = "auto"
-    language: str = "en"
-    beam_size: int = 1
-    partial_interval_ms: int = 800
-    enable_partial: bool = True
-
-
-@dataclass(frozen=True)
-class EchoCancellerConfig:
-    """Echo cancellation settings."""
-
-    buffer_ms: int = 1000
-    similarity_threshold: float = 0.6
-    enabled: bool = True
-
-
-@dataclass(frozen=True)
-class FilterConfig:
-    """Hallucination filter settings."""
-
-    min_confidence: float = 0.3
-    max_repetition: int = 3
-    enabled: bool = True
 
 
 def _read_system_prompts():
@@ -87,36 +45,10 @@ class LLMConfig:
 
 
 @dataclass(frozen=True)
-class TTSConfig:
-    """Text-to-Speech settings (Qwen3-TTS 0.6B CustomVoice)."""
-
-    sample_rate: int = 24000
-    max_audio_length_ms: int = 8000
-    temperature: float = 0.8
-    top_k: int = 50
-    model_id: str = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
-    language: str = "English"
-    speaker: str = "Serena"
-    chunk_size: int = 8
-    backend: str = "auto"  # "auto" | "mlx" | "cuda"
-
-
-@dataclass(frozen=True)
-class LatencyConfig:
-    """Latency targets in milliseconds."""
-
-    vad_ms: int = 50
-    stt_ms: int = 400
-    llm_ms: int = 300
-    tts_ms: int = 300
-    total_ms: int = 1000
-
-
-@dataclass(frozen=True)
 class GrammarConfig:
     """Grammar analysis settings."""
 
-    enabled: bool = True
+    enabled: bool = False
     model_id: str = ""
     temperature: float = 0.3
     timeout_s: float = 30.0
@@ -154,35 +86,14 @@ class AppConfig:
     """Root configuration."""
 
     audio: AudioConfig = field(default_factory=AudioConfig)
-    stt: STTConfig = field(default_factory=STTConfig)
-    vad: SileroVADConfig = field(default_factory=SileroVADConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
-    tts: TTSConfig = field(default_factory=TTSConfig)
-    echo: EchoCancellerConfig = field(default_factory=EchoCancellerConfig)
-    filter: FilterConfig = field(default_factory=FilterConfig)
     grammar: GrammarConfig = field(default_factory=GrammarConfig)
-    latency: LatencyConfig = field(default_factory=LatencyConfig)
     duplex: DuplexConfig = field(default_factory=DuplexConfig)
     call_limits: CallLimitsConfig = field(default_factory=CallLimitsConfig)
     host: str = "0.0.0.0"
     port: int = 4000
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
     db_path: str = "dundie.db"
-    reconnect_grace_period_s: float = 30.0
-
-
-def get_device() -> Literal['cpu', 'cuda', 'mps']:
-    """Auto-detect best available device."""
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            return "cuda"
-        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-            return "mps"
-    except ImportError:
-        pass
-    return "cpu"
 
 
 def validate_config(config: AppConfig) -> list[str]:
@@ -191,15 +102,6 @@ def validate_config(config: AppConfig) -> list[str]:
 
     if not config.llm.api_key:
         warnings.append("LLM_API_KEY not set — LLM calls will fail at runtime")
-
-    try:
-        import torch
-
-        if config.stt.device == "auto" and not torch.cuda.is_available():
-            warnings.append("CUDA unavailable, STT will use CPU (slower)")
-    except ImportError:
-        if config.stt.device == "auto":
-            warnings.append("torch not installed, STT will use CPU")
 
     if config.llm.timeout_s <= 0:
         warnings.append("LLM timeout must be positive")
@@ -241,8 +143,7 @@ def get_config() -> AppConfig:
             silence_limit_s=float(os.environ.get("CALL_SILENCE_LIMIT_S", "180")),
         ),
         grammar=GrammarConfig(
-            enabled=os.environ.get(
-                "GRAMMAR_ENABLED", "true").lower() == "true",
+            enabled=os.environ.get("GRAMMAR_ENABLED", "false").lower() == "true",
             model_id=os.environ.get("GRAMMAR_MODEL_ID", ""),
         ),
     )

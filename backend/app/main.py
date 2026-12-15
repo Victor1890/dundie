@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from common.exceptions import register_exception_handlers
 from common.openapi import custom_openapi
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
-from config import get_config, get_device, validate_config
+from config import get_config, validate_config
 from core.duplex import probe_model_server
 from db.database import Database, create_engine, init_db
 from fastapi import APIRouter, FastAPI
@@ -30,35 +30,15 @@ async def lifespan(_app: FastAPI):
     for w in warnings:
         logger.warning(w)
 
-    device = get_device() if _config.stt.device == "auto" else _config.stt.device
-    logger.info(f"Starting voice assistant on device: {device}")
+    logger.info("Starting voice assistant")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
 
     _db = create_engine(_config.db_path)
     await init_db(_db)
-    # SessionManager: lazy-initialized by get_session_manager() in domains/session/service.py
 
     yield
 
     logger.info("Shutting down voice assistant")
-    from domains.session.service import get_session_manager_if_exists
-
-    manager = get_session_manager_if_exists()
-    if manager is not None:
-        for session_id, pipeline, close_cb in manager.active_sessions():
-            try:
-                await pipeline.interrupt()
-            except Exception:
-                pass
-            try:
-                await pipeline.shutdown()
-            except Exception:
-                pass
-            if close_cb:
-                try:
-                    await close_cb()
-                except Exception:
-                    pass
     if _db:
         await _db.engine.dispose()
         _db = None
@@ -68,8 +48,8 @@ app = FastAPI(
     title="Voice Assistant API",
     description=(
         "Real-time voice assistant backend — "
-        "browser mic → Silero VAD → Faster-Whisper STT → LLM → TTS, "
-        "streamed over WebSocket."
+        "browser mic → WebSocket relay → PersonaPlex model server, "
+        "streamed back over WebSocket."
     ),
     version="0.1.0",
     docs_url="/docs",

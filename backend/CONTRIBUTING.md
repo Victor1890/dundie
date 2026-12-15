@@ -7,7 +7,6 @@
 git clone https://github.com/Victor1890/dundie-v1.git
 cd dundie-v1/backend
 ./setup.sh              # Linux/macOS
-# or: setup_windows.bat # Windows
 
 # Install dev dependencies
 uv sync --extra dev
@@ -17,11 +16,7 @@ pre-commit install
 ## Running Tests
 
 ```bash
-# Unit tests (mocked engines, no GPU needed)
-pytest tests/test_pipeline_unit.py tests/test_errors.py tests/test_filters.py tests/test_reconnection.py
-
-# Integration tests (requires GPU + LLM server at localhost:1234)
-pytest tests/test_llm.py tests/test_pipeline.py tests/test_full_pipeline.py
+pytest   # mocked, no GPU, no model server
 ```
 
 ## Code Style
@@ -42,9 +37,9 @@ pytest tests/test_llm.py tests/test_pipeline.py tests/test_full_pipeline.py
 
 ## Architecture
 
-See `AGENTS.md` for full codebase context, including lazy-import rationale, session isolation guarantees, and known landmines.
+See `AGENTS.md` for full codebase context, including the call path and known landmines.
 
-Key rule: **one `Pipeline` per WebSocket connection, never shared mutable state across connections.**
+Key rule: **one call at a time; the model server holds it.**
 
 ## Reporting Issues
 
