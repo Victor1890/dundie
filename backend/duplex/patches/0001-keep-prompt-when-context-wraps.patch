@@ -1,0 +1,41 @@
+diff --git i/src/moshi.cpp w/src/moshi.cpp
+index db71498..f0ced0a 100644
+--- i/src/moshi.cpp
++++ w/src/moshi.cpp
+@@ -894,6 +894,10 @@ void moshi_lm_start( moshi_context_t * moshi, moshi_lm_gen_t * gen, float depth_
+             gen->voice,
+             gen->text_prompt_tokens
+         );
++        // keep voice and system prompt in context when the ring wraps
++        auto & transformer = gen->lm_states->transformer;
++        if ( transformer->offset < gen->lm->model->transformer->capacity )
++            transformer->pinned = transformer->offset;
+     }
+ }
+ 
+diff --git i/src/moshi/modules/transformer.h w/src/moshi/modules/transformer.h
+index 4aa5df9..7804fcc 100644
+--- i/src/moshi/modules/transformer.h
++++ w/src/moshi/modules/transformer.h
+@@ -1110,6 +1110,7 @@ struct moshi_streaming_transformer_graph_t {
+ 
+ struct moshi_streaming_transformer_state_t {
+     int offset;
++    int pinned = 0; // leading cache slots (system prompt) that the ring never overwrites
+     own_ptr_vector<moshi_streaming_transformer_layer_state_t> layers;
+     moshi_streaming_transformer_graph_t graph;
+ };
+@@ -1283,8 +1284,11 @@ void moshi_streaming_transformer_graph_step(
+ 
+     // update indices
+     std::vector<int32_t> offsets( ggml_nelements( states->graph.indices ) );
+-    for (int i = 0; i < offsets.size(); i++)
+-        offsets[i] = (offset + i) % capacity;
++    for (int i = 0; i < offsets.size(); i++) {
++        int pos = offset + i;
++        offsets[i] = pos < capacity ? pos
++            : states->pinned + (pos - capacity) % (capacity - states->pinned);
++    }
+     states->graph.ctx->tensor_set( states->graph.indices, offsets );
+ }
+ 
