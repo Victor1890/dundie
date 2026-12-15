@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build patched moshi.cpp with CUDA and download the pinned PersonaPlex model files.
-# Everything goes to $DUPLEX_HOME (default: backend/.duplex, git-ignored).
+# Everything goes to $DUPLEX_HOME (default: ~/.cache/dundie-duplex, shared by every worktree).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
 
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DUPLEX_HOME="${DUPLEX_HOME:-$BACKEND_DIR/.duplex}"
+DUPLEX_HOME="${DUPLEX_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/dundie-duplex}"
 PATCH_DIR="$BACKEND_DIR/duplex/patches"
 MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
 
