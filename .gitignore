@@ -7,3 +7,4 @@
 .claude/super-board/upgrade.json
 .claude/bin/__pycache__
 datetime
+.claude/super-board/github-halt-*.json
