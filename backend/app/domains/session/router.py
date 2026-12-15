@@ -8,6 +8,7 @@ from datetime import datetime
 
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
+from core.call_limits import CallLimits
 from core.duplex import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
 from core.transcript import LearnerTranscript
 from core.transcript import transcribe_cpu as _transcribe
@@ -17,6 +18,9 @@ from domains.session.service import create_session as create_session_service
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from models import (
     AssistantText,
+    CallEnded,
+    CallWarning,
+    CallWarningCleared,
     ErrorCode,
     ErrorMessage,
     FullResponse,
@@ -95,6 +99,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     relay: DuplexRelay | None = None
     tracker: UtteranceTracker | None = None
     transcript: LearnerTranscript | None = None
+    limits: CallLimits | None = None
     session_db_id = get_session_manager().pop_meta(session_id).session_db_id
     try:
 
@@ -125,7 +130,26 @@ async def ws_endpoint_transcription(websocket: WebSocket):
             except Exception:  # call already over; the message is saved
                 pass
 
-        transcript = LearnerTranscript(on_learner_text, lambda a: _transcribe(a))
+        async def on_warning(reason: str, seconds_left: int) -> None:
+            await websocket.send_json(
+                CallWarning(reason=reason, seconds_left=seconds_left).model_dump()  # type: ignore[arg-type]
+            )
+
+        async def on_cleared() -> None:
+            await websocket.send_json(CallWarningCleared().model_dump())
+
+        async def on_limit(reason: str) -> None:
+            logger.info(f"[{session_id}] Call ended: {reason}")
+            await websocket.send_json(CallEnded(reason=reason).model_dump())  # type: ignore[arg-type]
+            await websocket.close()
+
+        lim = get_config().call_limits
+        limits = CallLimits(
+            lim.time_limit_s, lim.silence_limit_s, lim.warn_s, on_warning, on_cleared, on_limit
+        )
+        transcript = LearnerTranscript(
+            on_learner_text, lambda a: _transcribe(a), on_speech=limits.speech
+        )
 
         async def on_audio(frame: bytes) -> None:
             await websocket.send_bytes(frame)
@@ -155,6 +179,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
             return
         # session_ready only once the model is ready (about 5 to 6 s)
         await websocket.send_json(SessionReady(session_id=session_id, latency_ms=ms()).model_dump())
+        limits.start()
         logger.info(f"[{session_id}] Call started")
 
         while True:
@@ -168,6 +193,8 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         logger.error(f"[{session_id}] Error: {e}", exc_info=True)
     finally:
         _call_active = False
+        if limits:
+            await limits.close()
         if tracker:
             await tracker.flush()
         if relay:

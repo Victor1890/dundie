@@ -47,8 +47,13 @@ def transcribe_cpu(audio: np.ndarray) -> tuple[str, float]:
 class UtteranceDetector:
     """Cuts the microphone stream into utterances by volume."""
 
-    def __init__(self, on_utterance: Callable[[np.ndarray, datetime], None]) -> None:
+    def __init__(
+        self,
+        on_utterance: Callable[[np.ndarray, datetime], None],
+        on_speech: Callable[[], None] | None = None,
+    ) -> None:
         self._emit = on_utterance
+        self._on_speech = on_speech
         self._chunks: list[np.ndarray] = []
         self._len = 0
         self._quiet = 0
@@ -59,6 +64,8 @@ class UtteranceDetector:
         if not len(x):
             return
         if float(np.sqrt(np.mean(x * x))) >= SPEECH_LEVEL:
+            if self._on_speech:
+                self._on_speech()
             if self._started is None:
                 self._started = datetime.now(timezone.utc) - timedelta(seconds=len(x) / SAMPLE_RATE)
             self._quiet = 0
@@ -85,10 +92,11 @@ class LearnerTranscript:
         self,
         on_text: Callable[[str, float, datetime], Awaitable[None]],
         transcribe: Callable[[np.ndarray], tuple[str, float]] = transcribe_cpu,
+        on_speech: Callable[[], None] | None = None,
     ) -> None:
         self._on_text = on_text
         self._transcribe = transcribe
-        self._detector = UtteranceDetector(self._submit)
+        self._detector = UtteranceDetector(self._submit, on_speech)
         self._running: asyncio.Task[None] | None = None
         self._waiting: tuple[np.ndarray, datetime] | None = None
 

@@ -45,6 +45,13 @@ type WsMessage =
 			latency_ms: number;
 	  }
 	| {
+			type: "call_warning";
+			reason: "time_limit" | "silence";
+			seconds_left: number;
+	  }
+	| { type: "call_warning_cleared" }
+	| { type: "call_ended"; reason: "time_limit" | "silence" }
+	| {
 			type: "session_ready";
 			session_id: string;
 			latency_ms: number;

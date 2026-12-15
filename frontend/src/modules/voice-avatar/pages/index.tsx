@@ -14,6 +14,7 @@ import {
 } from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
+import { endedText, warningText } from "../libs/call-limits";
 import { useGrammarStore, useLyricStore, useVoiceChatStore } from "../store";
 
 const AuroraCanvas = lazy(() =>
@@ -53,6 +54,9 @@ export function VoiceAvatarPage() {
 
   // Emma's words for the utterance in progress, shown while she speaks.
   const [liveText, setLiveText] = useState("");
+  // Warning before a call limit, and the reason shown after a call ended by one.
+  const [limitWarning, setLimitWarning] = useState<string | null>(null);
+  const [endedNotice, setEndedNotice] = useState<string | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -115,6 +119,19 @@ export function VoiceAvatarPage() {
           setLatency(data.latency_ms);
           break;
         }
+        case "call_warning": {
+          setLimitWarning(warningText(data.reason, data.seconds_left));
+          break;
+        }
+        case "call_warning_cleared": {
+          setLimitWarning(null);
+          break;
+        }
+        case "call_ended": {
+          handleEndCall();
+          setEndedNotice(endedText(data.reason));
+          break;
+        }
         case "grammar_insight": {
           addInsight({
             original: data.original,
@@ -130,6 +147,7 @@ export function VoiceAvatarPage() {
   });
 
   const handleStartCall = async () => {
+    setEndedNotice(null);
     createSession.mutate(undefined, {
       onSuccess: (response) => {
         setSessionId(response.session_id);
@@ -148,6 +166,7 @@ export function VoiceAvatarPage() {
     setIsSpeaking(false);
     clearLyrics();
     setLiveText("");
+    setLimitWarning(null);
     clearInsights();
   };
 
@@ -171,6 +190,14 @@ export function VoiceAvatarPage() {
   if (!isCallActive) {
     return (
       <div className="h-full bg-background flex flex-col items-center justify-center p-6">
+        {endedNotice && (
+          <p
+            role="status"
+            className="mb-4 max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground"
+          >
+            {endedNotice}
+          </p>
+        )}
         <StartCallScreen
           onStartCall={() => handleStartCall()}
           isStarting={createSession.isPending}
@@ -191,6 +218,15 @@ export function VoiceAvatarPage() {
           bgColor={bgColor}
           latency={latency}
         />
+
+        {limitWarning && (
+          <p
+            role="alert"
+            className="absolute top-28 inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground"
+          >
+            {limitWarning}
+          </p>
+        )}
 
         {micWarning && (
           <p
