@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 
-import numpy as np
-import torch
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
-from domains.session.service import SessionResponse, get_session_manager
+from config import get_config
+from core.duplex import DuplexError, DuplexRelay, RelayCallbacks
+from domains.session.service import SessionResponse
 from domains.session.service import create_session as create_session_service
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from models import ErrorCode, ErrorMessage, Overloaded, SessionReady
@@ -42,101 +41,82 @@ async def create_session() -> SessionResponse:
     return await create_session_service()
 
 
+_call_active = False  # one call at a time, like the model server
+
+
+def _read_prompt(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
 @ws_router.websocket("/ws/transcriptions")
 async def ws_endpoint_transcription(websocket: WebSocket):
+    """Relay browser audio to the model server and Emma's audio back."""
+    global _call_active
     await websocket.accept()
 
-    # Get session_id from query param
     session_id = websocket.query_params.get("session_id")
     if not session_id:
         await websocket.close(code=4400, reason="missing session_id query param")
         return
 
-    manager = get_session_manager()
-    print(f"[{session_id}] Client connected")
+    t0 = time.perf_counter()
 
-    # Set callbacks — engines build here
-    ws_connect_time = time.perf_counter()
-    semaphore = asyncio.Semaphore(2)
-    dropped_chunks = 0
+    def ms() -> float:
+        return (time.perf_counter() - t0) * 1000
 
-    async def send(message: dict):
-        await websocket.send_json(message)
-
-    async def send_audio(data: bytes):
-        await websocket.send_bytes(data)
-
-    try:
-        print(f"[{session_id}] Connecting to session manager...")
-        pipeline = manager.connect(
-            session_id,
-            on_message=send,
-            on_audio=send_audio
+    async def send_error(message: str, retryable: bool) -> None:
+        await websocket.send_json(
+            ErrorMessage(
+                code=ErrorCode.INTERNAL_ERROR, message=message, retryable=retryable, latency_ms=ms()
+            ).model_dump()
         )
-    except Exception as e:
-        logger.error(f"[{session_id}] Pipeline build failed: {e}", exc_info=True)
-        await websocket.close(code=4404, reason=str(e))
+
+    if _call_active:
+        await send_error("busy", True)
+        await websocket.close()
         return
+    _call_active = True
 
-    # Send SessionReady
-    ready_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
-    ready_msg = SessionReady(session_id=session_id,
-                             latency_ms=ready_latency_ms)
-    await websocket.send_json(ready_msg.model_dump())
-
+    cfg = get_config().duplex
+    relay: DuplexRelay | None = None
     try:
-        logger.info(
-            f"[{session_id}] Session initialized, waiting for audio...")
+        async def on_text(text: str) -> None:
+            await websocket.send_json({"type": "assistant_text", "text": text})
+
+        async def on_overloaded() -> None:
+            await websocket.send_json(Overloaded(latency_ms=ms()).model_dump())
+
+        async def on_end(reason: str) -> None:
+            await send_error(reason, False)
+            await websocket.close()
+
+        relay = DuplexRelay(
+            cfg,
+            _read_prompt(cfg.prompt_file),
+            RelayCallbacks(websocket.send_bytes, on_text, on_overloaded, on_end),
+        )
+        try:
+            await relay.start()
+        except DuplexError as e:
+            logger.error(f"[{session_id}] Model server: {e}")
+            await send_error("busy" if e.busy else str(e), e.busy)
+            return
+        # session_ready only once the model is ready (about 5 to 6 s)
+        await websocket.send_json(SessionReady(session_id=session_id, latency_ms=ms()).model_dump())
+        logger.info(f"[{session_id}] Call started")
 
         while True:
-            data = await websocket.receive_bytes()
-            audio = torch.from_numpy(
-                np.frombuffer(data, dtype=np.float32).copy())
-            logger.debug(
-                f"[{session_id}] Received {len(data)} bytes ({len(audio)} samples)")
-
-            if semaphore.locked():
-                dropped_chunks += 1
-                if dropped_chunks % 10 == 1:
-                    logger.warning(
-                        f"[{session_id}] Dropping audio chunks ({dropped_chunks} total)")
-                try:
-                    overloaded_latency_ms = (
-                        time.perf_counter() - ws_connect_time) * 1000
-                    overloaded_msg = Overloaded(
-                        latency_ms=overloaded_latency_ms)
-                    await websocket.send_json(overloaded_msg.model_dump())
-                except Exception:
-                    pass
-                continue
-
-            async def limited_handle(audio_chunk: torch.Tensor = audio):
-                async with semaphore:
-                    await pipeline.process_audio(audio_chunk)
-
-            asyncio.create_task(limited_handle())
-
+            if not relay.feed(await websocket.receive_bytes()):
+                await on_overloaded()
     except WebSocketDisconnect:
         logger.info(f"[{session_id}] Client disconnected")
-
     except Exception as e:
-        logger.error(f"[{session_id}] Error: {e}")
-        try:
-            error_latency_ms = (time.perf_counter() - ws_connect_time) * 1000
-            await websocket.send_json(
-                ErrorMessage(
-                    code=ErrorCode.INTERNAL_ERROR,
-                    message=str(e),
-                    retryable=False,
-                    latency_ms=error_latency_ms,
-                ).model_dump()
-            )
-        except Exception:
-            pass
-
+        logger.error(f"[{session_id}] Error: {e}", exc_info=True)
     finally:
-        manager.remove(session_id)
-        await pipeline.shutdown()
+        _call_active = False
+        if relay:
+            await relay.close()
         try:
             await websocket.close()
         except Exception:

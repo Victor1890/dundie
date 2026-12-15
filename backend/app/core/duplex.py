@@ -1,0 +1,165 @@
+"""Relay between one browser call and the PersonaPlex model server.
+
+Wire format (spec section 4): 1 byte type, 4 bytes big-endian length, payload.
+Browser audio is float32 24 kHz; it is re-sliced into 1920-sample (80 ms) frames
+on an 80 ms clock, with silence when no microphone frame is ready.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from config import DuplexConfig
+
+logger = logging.getLogger(__name__)
+
+START, AUDIO, END, READY, TEXT, BUSY, ERROR = 1, 2, 3, 4, 5, 6, 7
+
+FRAME_SAMPLES = 1920
+FRAME_BYTES = FRAME_SAMPLES * 4
+FRAME_S = 0.08
+MAX_BUFFER_BYTES = 5 * FRAME_BYTES  # 400 ms
+
+
+class DuplexError(Exception):
+    """The model server refused or failed the call. `busy` is True when it is in use."""
+
+    def __init__(self, message: str, busy: bool = False) -> None:
+        super().__init__(message)
+        self.busy = busy
+
+
+async def _read_frame(reader: asyncio.StreamReader) -> tuple[int, bytes]:
+    head = await reader.readexactly(5)
+    return head[0], await reader.readexactly(int.from_bytes(head[1:], "big"))
+
+
+def _frame(kind: int, payload: bytes = b"") -> bytes:
+    return bytes([kind]) + len(payload).to_bytes(4, "big") + payload
+
+
+@dataclass
+class RelayCallbacks:
+    on_audio: Callable[[bytes], Awaitable[None]]
+    on_text: Callable[[str], Awaitable[None]]
+    on_overloaded: Callable[[], Awaitable[None]]
+    on_end: Callable[[str], Awaitable[None]]  # server closed or failed; arg is the reason
+
+
+class DuplexRelay:
+    def __init__(self, cfg: DuplexConfig, prompt: str, callbacks: RelayCallbacks) -> None:
+        self._cfg = cfg
+        self._prompt = prompt
+        self._cb = callbacks
+        self._buf = bytearray()
+        self._reader: asyncio.StreamReader | None = None
+        self._writer: asyncio.StreamWriter | None = None
+        self._tasks: list[asyncio.Task[None]] = []
+        self._closing = False
+
+    async def start(self) -> None:
+        """Connect (with retries), send `start`, wait for `ready`. Raises DuplexError."""
+        await self._connect()
+        assert self._reader and self._writer
+        start = json.dumps({"voice": self._cfg.voice, "prompt": self._prompt})
+        self._writer.write(_frame(START, start.encode()))
+        await self._writer.drain()
+        try:
+            kind, payload = await asyncio.wait_for(
+                _read_frame(self._reader), self._cfg.ready_timeout_s
+            )
+        except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError) as e:
+            await self.close()
+            raise DuplexError(f"model server did not become ready: {e!r}") from e
+        if kind != READY:
+            await self.close()
+            msg = payload.decode(errors="replace") or "model server error"
+            raise DuplexError(msg, busy=kind == BUSY)
+        self._tasks = [asyncio.create_task(self._clock()), asyncio.create_task(self._read())]
+
+    async def _connect(self) -> None:
+        last: Exception | None = None
+        for attempt in range(self._cfg.connect_retries):
+            try:
+                self._reader, self._writer = await asyncio.open_connection(
+                    self._cfg.host, self._cfg.port
+                )
+                return
+            except OSError as e:
+                last = e
+                logger.warning("model server connect failed (%d): %s", attempt + 1, e)
+                await asyncio.sleep(self._cfg.connect_retry_s)
+        raise DuplexError(f"cannot reach model server: {last}")
+
+    def feed(self, data: bytes) -> bool:
+        """Buffer browser audio. Returns False when older audio had to be dropped."""
+        self._buf += data[: len(data) // 4 * 4]
+        over = len(self._buf) - MAX_BUFFER_BYTES
+        if over > 0:
+            del self._buf[:over]
+            return False
+        return True
+
+    async def _clock(self) -> None:
+        assert self._writer
+        loop = asyncio.get_running_loop()
+        next_at = loop.time()
+        try:
+            while True:
+                if len(self._buf) >= FRAME_BYTES:
+                    frame = bytes(self._buf[:FRAME_BYTES])
+                    del self._buf[:FRAME_BYTES]
+                else:
+                    frame = bytes(FRAME_BYTES)
+                self._writer.write(_frame(AUDIO, frame))
+                await self._writer.drain()
+                next_at += FRAME_S
+                delay = next_at - loop.time()
+                if delay < -FRAME_S:  # fell behind: resync instead of bursting
+                    next_at = loop.time()
+                    delay = 0
+                await asyncio.sleep(max(delay, 0))
+        except (ConnectionError, OSError):
+            pass
+
+    async def _read(self) -> None:
+        assert self._reader
+        reason = "model server closed the connection"
+        try:
+            while True:
+                kind, payload = await _read_frame(self._reader)
+                if kind == AUDIO:
+                    await self._cb.on_audio(payload)
+                elif kind == TEXT:
+                    await self._cb.on_text(payload.decode(errors="replace"))
+                elif kind in (ERROR, BUSY):
+                    reason = payload.decode(errors="replace") or "model server error"
+                    break
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            pass
+        if not self._closing:
+            await self._cb.on_end(reason)
+
+    async def close(self) -> None:
+        """End the conversation. Safe to call twice."""
+        self._closing = True
+        current = asyncio.current_task()
+        for t in self._tasks:
+            if t is not current:
+                t.cancel()
+        if self._writer:
+            try:
+                self._writer.write(_frame(END))
+                await self._writer.drain()
+            except (ConnectionError, OSError):
+                pass
+            self._writer.close()
+            try:
+                await self._writer.wait_closed()
+            except (ConnectionError, OSError):
+                pass
+            self._writer = None
