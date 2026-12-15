@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 
@@ -122,6 +123,23 @@ class GrammarConfig:
     system_prompt: str = field(default_factory=_read_grammar_prompt)
 
 
+# Next to this file, not relative to the working directory.
+_DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/emma-duplex.txt")
+
+
+@dataclass(frozen=True)
+class DuplexConfig:
+    """Model server relay settings (docs/specs/personaplex-integration.md section 5)."""
+
+    host: str = "127.0.0.1"
+    port: int = 4100
+    voice: str = "VARF0"
+    prompt_file: str = _DUPLEX_PROMPT
+    connect_retries: int = 5
+    connect_retry_s: float = 1.0
+    ready_timeout_s: float = 30.0
+
+
 @dataclass(frozen=True)
 class AppConfig:
     """Root configuration."""
@@ -135,6 +153,7 @@ class AppConfig:
     filter: FilterConfig = field(default_factory=FilterConfig)
     grammar: GrammarConfig = field(default_factory=GrammarConfig)
     latency: LatencyConfig = field(default_factory=LatencyConfig)
+    duplex: DuplexConfig = field(default_factory=DuplexConfig)
     host: str = "0.0.0.0"
     port: int = 4000
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
@@ -200,6 +219,12 @@ def get_config() -> AppConfig:
             api_key=os.environ.get("LLM_API_KEY", ""),
             base_url=os.environ.get("LLM_BASE_URL", "http://localhost:1234"),
             model_id=os.environ.get("LLM_MODEL_ID", "google/gemma-4-e2b"),
+        ),
+        duplex=DuplexConfig(
+            host=os.environ.get("DUPLEX_HOST", "127.0.0.1"),
+            port=int(os.environ.get("DUPLEX_PORT", "4100")),
+            voice=os.environ.get("DUPLEX_VOICE", "VARF0"),
+            prompt_file=os.environ.get("DUPLEX_PROMPT_FILE", _DUPLEX_PROMPT),
         ),
         grammar=GrammarConfig(
             enabled=os.environ.get(
