@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MicMonitor, type MicWarning } from "@/modules/voice-avatar/libs/mic-monitor";
 import { WebSocketConnectionManager } from "@/modules/voice-avatar/libs/websocket";
 import { useVoiceChatStore } from "../store/voiceChat.store";
 
@@ -34,6 +35,11 @@ type WsMessage =
 	| {
 			type: "interrupted";
 			latency_ms: number;
+	  }
+	| {
+			type: "session_ready";
+			session_id: string;
+			latency_ms: number;
 	  };
 
 export interface WebSocketStreamOptions {
@@ -48,6 +54,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;
 	isConnected: boolean;
 	isSupported: boolean;
+	micWarning: MicWarning;
 } {
 	const { onError, onTextReceived, playAudioChuck } = options;
 
@@ -58,6 +65,8 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	const websocketManagerRef = useRef<WebSocketConnectionManager | null>(null);
 
 	const [isConnected, setIsConnected] = useState<boolean>(false);
+	const [micWarning, setMicWarning] = useState<MicWarning>(null);
+	const micMonitorRef = useRef<MicMonitor>(new MicMonitor(setMicWarning));
 
 	const { isMuted, isCallActive, isListening, setIsListening, sessionId } = useVoiceChatStore();
 
@@ -116,6 +125,9 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 				if (data.type === "audio") {
 					return playAudioChuck?.(data.audio);
 				}
+				if (data.type === "session_ready") {
+					micMonitorRef.current.start(performance.now());
+				}
 				onTextReceived?.(data);
 			},
 		});
@@ -157,6 +169,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			workletNodeRef.current = workletNode;
 
 			workletNode.port.onmessage = (event) => {
+				micMonitorRef.current.push(new Float32Array(event.data), performance.now());
 				if (isMuted) return;
 
 				const manager = websocketManagerRef.current;
@@ -175,6 +188,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	};
 
 	const stopStream = (): void => {
+		micMonitorRef.current.reset();
 		if (workletNodeRef.current) {
 			workletNodeRef.current.disconnect();
 			workletNodeRef.current = null;
@@ -260,5 +274,5 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		!!(window.AudioContext || window.webkitAudioContext) &&
 		!!AudioWorkletNode;
 
-	return { isListening, isConnected, isSupported };
+	return { isListening, isConnected, isSupported, micWarning };
 }
