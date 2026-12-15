@@ -9,6 +9,7 @@ from common.exceptions import register_exception_handlers
 from common.openapi import custom_openapi
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config, get_device, validate_config
+from core.duplex import probe_model_server
 from db.database import Database, create_engine, init_db
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -89,8 +90,8 @@ app.add_middleware(
 )
 
 
+from domains.session.router import call_active, ws_router  # noqa: E402
 from domains.session.router import route as session_route  # noqa: E402
-from domains.session.router import ws_router  # noqa: E402
 
 api_router = APIRouter(prefix="/api", tags=["api"])
 api_router.include_router(session_route)
@@ -111,13 +112,15 @@ def redirect_to_docs() -> RedirectResponse:
     responses={
         200: {
             "description": "Service is healthy",
-            "content": {"application/json": {"example": {"status": "ok", "device": "cuda"}}},
+            "content": {"application/json": {"example": {"status": "ok", "model_server": "up"}}},
         }
     },
 )
 async def health():
-    """Health check endpoint."""
-    return {"status": "ok", "device": get_device()}
+    """Health check: the model server is `up`, `busy` or `down`. Never imports PyTorch."""
+    # A call in this process already holds the model server; do not probe it.
+    model_server = "busy" if call_active() else await probe_model_server(_config.duplex)
+    return {"status": "ok" if model_server != "down" else "degraded", "model_server": model_server}
 
 
 @app.get(

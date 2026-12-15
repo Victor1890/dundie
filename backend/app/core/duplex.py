@@ -27,6 +27,24 @@ FRAME_S = 0.08
 MAX_BUFFER_BYTES = 5 * FRAME_BYTES  # 400 ms
 
 
+async def probe_model_server(cfg: DuplexConfig, timeout_s: float = 0.5) -> str:
+    """Health of the model server: `down`, `busy` or `up`. Sends nothing, imports no PyTorch."""
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(cfg.host, cfg.port), timeout_s
+        )
+    except (OSError, asyncio.TimeoutError):
+        return "down"
+    try:
+        # A busy server answers a new client with BUSY at once; a free one waits for `start`.
+        kind, _ = await asyncio.wait_for(_read_frame(reader), 0.2)
+        return "busy" if kind == BUSY else "up"
+    except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError):
+        return "up"
+    finally:
+        writer.close()
+
+
 class DuplexError(Exception):
     """The model server refused or failed the call. `busy` is True when it is in use."""
 
