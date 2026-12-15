@@ -77,6 +77,10 @@ class SessionManager:
             save_message=save_message,
         )
 
+    def pop_meta(self, session_id: str) -> SessionMeta:
+        """Take the metadata stored at POST /sessions (empty if unknown)."""
+        return self._meta.pop(session_id, SessionMeta())
+
     def connect(
         self,
         session_id: str,

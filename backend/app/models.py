@@ -54,6 +54,20 @@ class FullResponse(BaseModel):
     done: bool = True
 
 
+class AssistantText(BaseModel):
+    """One word of Emma's speech, as she says it."""
+
+    type: Literal["assistant_text"] = "assistant_text"
+    text: str
+
+
+class Speaking(BaseModel):
+    """Emma is (true) or is not (false) producing sound."""
+
+    type: Literal["speaking"] = "speaking"
+    speaking: bool
+
+
 class Interrupted(BaseModel):
     """Assistant was interrupted by user barge-in."""
 
@@ -113,6 +127,8 @@ ServerMessage = Annotated[
         FullResponse,
         Interrupted,
         ErrorMessage,
+        AssistantText,
+        Speaking,
         GrammarInsight,
         Overloaded,
         SessionReady,

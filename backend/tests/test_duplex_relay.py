@@ -177,3 +177,79 @@ def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monke
     prompt = Path(DuplexConfig().prompt_file)
     assert prompt.is_absolute()
     assert prompt.read_text(encoding="utf-8").strip()
+
+
+# --- Emma's words: speaking flag and utterances (issue #32) ---
+
+import struct
+
+from core.duplex import UtteranceTracker, output_level
+
+
+def _frame_of(value: float) -> bytes:
+    return struct.pack("<1920f", *([value] * 1920))
+
+
+def test_output_level_is_rms_of_float32_samples():
+    assert output_level(_frame_of(0.0)) == 0.0
+    assert abs(output_level(_frame_of(0.5)) - 0.5) < 1e-6
+
+
+def test_speaking_follows_loudness_with_a_short_hang():
+    async def go():
+        flips = []
+
+        async def on_speaking(v): flips.append(v)
+        async def on_utt(t): pass
+
+        tr = UtteranceTracker(on_speaking, on_utt)
+        await tr.audio(_frame_of(0.0))
+        await tr.audio(_frame_of(0.3))
+        await tr.audio(_frame_of(0.3))
+        await tr.audio(_frame_of(0.0))
+        await tr.audio(_frame_of(0.0))
+        assert flips == [True]  # still inside the hang
+        await tr.audio(_frame_of(0.0))
+        assert flips == [True, False]
+
+    run(go())
+
+
+def test_utterance_ends_after_quiet_and_joins_words_once():
+    async def go():
+        done = []
+
+        async def on_speaking(v): pass
+        async def on_utt(t): done.append(t)
+
+        tr = UtteranceTracker(on_speaking, on_utt, quiet_s=0.05)
+        for w in ("Hello", " there", "friend"):
+            tr.text(w)
+            await asyncio.sleep(0.02)
+        assert done == []  # words keep arriving, so the utterance stays open
+        await asyncio.sleep(0.12)
+        assert done == ["Hello there friend"]
+        tr.text("Next")
+        await asyncio.sleep(0.12)
+        assert done == ["Hello there friend", "Next"]
+
+    run(go())
+
+
+def test_flush_ends_an_open_utterance_and_empty_flush_does_nothing():
+    async def go():
+        done = []
+
+        async def on_speaking(v): pass
+        async def on_utt(t): done.append(t)
+
+        tr = UtteranceTracker(on_speaking, on_utt, quiet_s=10)
+        await tr.flush()
+        assert done == []
+        tr.text("Bye")
+        await tr.flush()
+        assert done == ["Bye"]
+        await tr.flush()
+        assert done == ["Bye"]
+
+    run(go())

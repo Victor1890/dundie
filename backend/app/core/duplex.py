@@ -10,6 +10,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
+from array import array
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -163,3 +165,78 @@ class DuplexRelay:
             except (ConnectionError, OSError):
                 pass
             self._writer = None
+
+
+SPEAKING_LEVEL = 0.01  # RMS of a float32 output frame that counts as Emma talking
+SPEAKING_HANG_FRAMES = 3  # quiet frames (240 ms) before `speaking` turns false
+UTTERANCE_QUIET_S = 1.0  # no text for this long ends an utterance
+
+
+def output_level(frame: bytes) -> float:
+    """RMS loudness of a float32 audio frame."""
+    samples = array("f")
+    samples.frombytes(frame[: len(frame) // 4 * 4])
+    if not samples:
+        return 0.0
+    return math.sqrt(sum(x * x for x in samples) / len(samples))
+
+
+class UtteranceTracker:
+    """Turns Emma's output into `speaking` flips and whole utterances.
+
+    `audio()` takes each output frame; `text()` takes each streamed word. An utterance
+    ends after `quiet_s` without text, or when `flush()` is called.
+    """
+
+    def __init__(
+        self,
+        on_speaking: Callable[[bool], Awaitable[None]],
+        on_utterance: Callable[[str], Awaitable[None]],
+        quiet_s: float = UTTERANCE_QUIET_S,
+    ) -> None:
+        self._on_speaking = on_speaking
+        self._on_utterance = on_utterance
+        self._quiet_s = quiet_s
+        self._words: list[str] = []
+        self._timer: asyncio.Task[None] | None = None
+        self._speaking = False
+        self._quiet_frames = 0
+
+    async def audio(self, frame: bytes) -> None:
+        if output_level(frame) >= SPEAKING_LEVEL:
+            self._quiet_frames = 0
+            if not self._speaking:
+                self._speaking = True
+                await self._on_speaking(True)
+        elif self._speaking:
+            self._quiet_frames += 1
+            if self._quiet_frames >= SPEAKING_HANG_FRAMES:
+                self._speaking = False
+                await self._on_speaking(False)
+
+    def text(self, word: str) -> None:
+        word = word.strip()
+        if not word:
+            return
+        self._words.append(word)
+        if self._timer:
+            self._timer.cancel()
+        self._timer = asyncio.create_task(self._after_quiet())
+
+    async def _after_quiet(self) -> None:
+        await asyncio.sleep(self._quiet_s)
+        self._timer = None
+        await self._emit()
+
+    async def _emit(self) -> None:
+        if self._words:
+            text = " ".join(self._words)
+            self._words = []
+            await self._on_utterance(text)
+
+    async def flush(self) -> None:
+        """End the open utterance now (call ended)."""
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
+        await self._emit()

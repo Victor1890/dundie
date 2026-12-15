@@ -7,11 +7,20 @@ import time
 
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
-from core.duplex import DuplexError, DuplexRelay, RelayCallbacks
-from domains.session.service import SessionResponse
+from core.duplex import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
+from domains.session.repository import save_message
+from domains.session.service import SessionResponse, get_session_manager
 from domains.session.service import create_session as create_session_service
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from models import ErrorCode, ErrorMessage, Overloaded, SessionReady
+from models import (
+    AssistantText,
+    ErrorCode,
+    ErrorMessage,
+    FullResponse,
+    Overloaded,
+    SessionReady,
+    Speaking,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -80,9 +89,29 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
     cfg = get_config().duplex
     relay: DuplexRelay | None = None
+    tracker: UtteranceTracker | None = None
+    session_db_id = get_session_manager().pop_meta(session_id).session_db_id
     try:
+        async def on_speaking(speaking: bool) -> None:
+            await websocket.send_json(Speaking(speaking=speaking).model_dump())
+
+        async def on_utterance(text: str) -> None:
+            if session_db_id is not None:
+                await save_message(session_db_id, "assistant", text)
+            try:
+                await websocket.send_json(FullResponse(text=text, latency_ms=ms()).model_dump())
+            except Exception:  # call already over; the message is saved
+                pass
+
+        tracker = UtteranceTracker(on_speaking, on_utterance)
+
+        async def on_audio(frame: bytes) -> None:
+            await websocket.send_bytes(frame)
+            await tracker.audio(frame)
+
         async def on_text(text: str) -> None:
-            await websocket.send_json({"type": "assistant_text", "text": text})
+            tracker.text(text)
+            await websocket.send_json(AssistantText(text=text).model_dump())
 
         async def on_overloaded() -> None:
             await websocket.send_json(Overloaded(latency_ms=ms()).model_dump())
@@ -94,7 +123,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         relay = DuplexRelay(
             cfg,
             _read_prompt(cfg.prompt_file),
-            RelayCallbacks(websocket.send_bytes, on_text, on_overloaded, on_end),
+            RelayCallbacks(on_audio, on_text, on_overloaded, on_end),
         )
         try:
             await relay.start()
@@ -115,6 +144,8 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         logger.error(f"[{session_id}] Error: {e}", exc_info=True)
     finally:
         _call_active = False
+        if tracker:
+            await tracker.flush()
         if relay:
             await relay.close()
         try:

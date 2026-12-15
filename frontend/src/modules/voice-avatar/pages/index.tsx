@@ -51,6 +51,9 @@ export function VoiceAvatarPage() {
           ? "--timeline-thinking"
           : "--avatar-accent";
 
+  // Emma's words for the utterance in progress, shown while she speaks.
+  const [liveText, setLiveText] = useState("");
+
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioPlayerRef = useRef<AudioPlaybackService | null>(null);
@@ -81,9 +84,17 @@ export function VoiceAvatarPage() {
           setLatency(data.latency_ms);
           break;
         }
+        case "assistant_text": {
+          setLiveText((prev) => (prev ? `${prev} ${data.text}` : data.text));
+          break;
+        }
+        case "speaking": {
+          setIsSpeaking(data.speaking);
+          break;
+        }
         case "full_response": {
           recordActivity("full_response");
-          setIsSpeaking(true);
+          setLiveText("");
           const newLyric = {
             id: crypto.randomUUID(),
             text: data.text,
@@ -125,6 +136,7 @@ export function VoiceAvatarPage() {
     setIsCallActive(false);
     setIsSpeaking(false);
     clearLyrics();
+    setLiveText("");
     clearInsights();
   };
 
@@ -260,7 +272,14 @@ export function VoiceAvatarPage() {
         {/* Content Panel Area */}
         <div className="flex-1 overflow-hidden min-h-0 relative">
           {activeTab === "transcript" ? (
-            <TranscriptTab currentTime={callDuration} lyrics={lyrics} />
+            <TranscriptTab
+              currentTime={callDuration}
+              lyrics={
+                liveText
+                  ? [...lyrics, { id: "live", text: liveText, time: callDuration }]
+                  : lyrics
+              }
+            />
           ) : (
             <GrammarLabPanel insights={insights} />
           )}
