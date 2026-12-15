@@ -19,7 +19,7 @@ backend, CUDA only), streamed back over a WebSocket. Target: sub-1s total latenc
 
 ```bash
 ./setup.sh                       # or setup_windows.bat — installs deps via uv, detects CUDA
-scripts/setup-duplex.sh          # PersonaPlex: patched moshi.cpp + models into .duplex/ (or $DUPLEX_HOME)
+scripts/setup-duplex.sh          # PersonaPlex: patched moshi.cpp + models into ~/.cache/dundie-duplex (or $DUPLEX_HOME)
 python -m app                    # entry point, from backend/ (see repo layout below)
 pytest                           # full suite — test_llm.py and test_stt.py currently fail, see below
 ruff check . && ruff format .

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DUPLEX_HOME="${DUPLEX_HOME:-$BACKEND_DIR/.duplex}"
+DUPLEX_HOME="${DUPLEX_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/dundie-duplex}"
 DUPLEX_PORT="${DUPLEX_PORT:-4100}"
 SERVER="$DUPLEX_HOME/server/duplex-server"
 SRC="$DUPLEX_HOME/src"
