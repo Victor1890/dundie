@@ -9,7 +9,7 @@ type WsMessage =
 			audio: ArrayBuffer;
 	  }
 	| {
-			type: "full_transcription" | "chunk_response" | "partial_transcription";
+			type: "full_transcription";
 			text: string;
 			confidence: number;
 			latency_ms: number;
@@ -40,10 +40,8 @@ type WsMessage =
 			type: "speaking";
 			speaking: boolean;
 	  }
-	| {
-			type: "interrupted";
-			latency_ms: number;
-	  }
+	| { type: "overloaded"; latency_ms: number }
+	| { type: "error"; code: string; message: string; retryable: boolean }
 	| {
 			type: "call_warning";
 			reason: "time_limit" | "silence";

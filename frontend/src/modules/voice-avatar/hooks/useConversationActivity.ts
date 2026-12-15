@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useVoiceChatStore } from "../store";
 
-export type ConversationActivityEvent = "full_transcription" | "chunk_response" | "full_response" | "interrupted";
+export type ConversationActivityEvent = "full_transcription" | "full_response";
 
 type Activity = "listening" | "thinking" | "speaking" | "ready";
 
@@ -49,13 +49,8 @@ export function useConversationActivity() {
 	const recordActivity = useCallback((event: ConversationActivityEvent) => {
 		switch (event) {
 			case "full_transcription":
-			case "chunk_response":
 			case "full_response": {
 				setProcessing(true);
-				break;
-			}
-			case "interrupted": {
-				setProcessing(false);
 				break;
 			}
 		}

@@ -61,6 +61,11 @@ async def create_session() -> SessionResponse:
 _call_active = False  # one call at a time, like the model server
 
 
+def call_active() -> bool:
+    """True while this process relays a call."""
+    return _call_active
+
+
 def _read_prompt(path: str) -> str:
     with open(path, encoding="utf-8") as f:
         return f.read().strip()

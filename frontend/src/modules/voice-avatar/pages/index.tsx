@@ -14,6 +14,7 @@ import {
 } from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
+import { errorText, OVERLOADED_TEXT } from "../libs/call-errors";
 import { endedText, warningText } from "../libs/call-limits";
 import { useGrammarStore, useLyricStore, useVoiceChatStore } from "../store";
 
@@ -57,9 +58,14 @@ export function VoiceAvatarPage() {
   // Warning before a call limit, and the reason shown after a call ended by one.
   const [limitWarning, setLimitWarning] = useState<string | null>(null);
   const [endedNotice, setEndedNotice] = useState<string | null>(null);
+  // True from the start of a call until the model is ready (about 5 to 6 s).
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [overloadNotice, setOverloadNotice] = useState<string | null>(null);
+  const overloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const startedRef = useRef(false);
   const audioPlayerRef = useRef<AudioPlaybackService | null>(null);
 
   const { volume } = useAudioAnalyser(isCallActive);
@@ -74,11 +80,21 @@ export function VoiceAvatarPage() {
     },
     onTextReceived: (data) => {
       switch (data.type) {
-        case "interrupted": {
-          audioPlayerRef.current?.stop();
-          setIsSpeaking(false);
-          recordActivity("interrupted");
-          data.latency_ms && setLatency(data.latency_ms);
+        case "session_ready": {
+          startedRef.current = true;
+          setIsConnecting(false);
+          break;
+        }
+        case "error": {
+          handleEndCall();
+          setEndedNotice(errorText(data.message, startedRef.current));
+          startedRef.current = false;
+          break;
+        }
+        case "overloaded": {
+          setOverloadNotice(OVERLOADED_TEXT);
+          if (overloadTimerRef.current) clearTimeout(overloadTimerRef.current);
+          overloadTimerRef.current = setTimeout(() => setOverloadNotice(null), 4000);
           break;
         }
         case "full_transcription": {
@@ -91,12 +107,6 @@ export function VoiceAvatarPage() {
             time: callDuration,
             speaker: "you",
           });
-          break;
-        }
-        case "chunk_response": {
-          setIsSpeaking(false);
-          recordActivity(data.type);
-          setLatency(data.latency_ms);
           break;
         }
         case "assistant_text": {
@@ -152,6 +162,8 @@ export function VoiceAvatarPage() {
       onSuccess: (response) => {
         setSessionId(response.session_id);
         audioPlayerRef.current = new AudioPlaybackService();
+        startedRef.current = false;
+        setIsConnecting(true);
         setIsCallActive(true);
       },
     });
@@ -163,6 +175,8 @@ export function VoiceAvatarPage() {
     audioPlayerRef.current?.destroy();
     audioPlayerRef.current = null;
     setIsCallActive(false);
+    setIsConnecting(false);
+    setOverloadNotice(null);
     setIsSpeaking(false);
     clearLyrics();
     setLiveText("");
@@ -213,7 +227,7 @@ export function VoiceAvatarPage() {
         {/* Top Status HUD */}
         <CallStatusHud
           callDuration={callDuration}
-          label={label}
+          label={isConnecting ? "Connecting" : label}
           color={color}
           bgColor={bgColor}
           latency={latency}
@@ -225,6 +239,15 @@ export function VoiceAvatarPage() {
             className="absolute top-28 inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground"
           >
             {limitWarning}
+          </p>
+        )}
+
+        {overloadNotice && (
+          <p
+            role="status"
+            className="absolute top-40 inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground"
+          >
+            {overloadNotice}
           </p>
         )}
 
@@ -260,7 +283,11 @@ export function VoiceAvatarPage() {
           </div>
           <div className="text-center space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              {isListening ? "Listening intently..." : "Speaking gracefully..."}
+              {isConnecting
+                ? "Connecting to Emma..."
+                : isListening
+                  ? "Listening intently..."
+                  : "Speaking gracefully..."}
             </p>
           </div>
         </div>
