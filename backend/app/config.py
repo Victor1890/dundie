@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 
@@ -122,12 +123,8 @@ class GrammarConfig:
     system_prompt: str = field(default_factory=_read_grammar_prompt)
 
 
-def _read_duplex_prompt(path: str) -> str:
-    try:
-        with open(path, encoding="utf-8") as f:
-            return f.read().strip()
-    except FileNotFoundError:
-        return ""
+# Next to this file, not relative to the working directory.
+_DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/emma-duplex.txt")
 
 
 @dataclass(frozen=True)
@@ -137,7 +134,7 @@ class DuplexConfig:
     host: str = "127.0.0.1"
     port: int = 4100
     voice: str = "VARF0"
-    prompt_file: str = "prompts/teachers/emma-duplex.txt"
+    prompt_file: str = _DUPLEX_PROMPT
     connect_retries: int = 5
     connect_retry_s: float = 1.0
     ready_timeout_s: float = 30.0
@@ -227,7 +224,7 @@ def get_config() -> AppConfig:
             host=os.environ.get("DUPLEX_HOST", "127.0.0.1"),
             port=int(os.environ.get("DUPLEX_PORT", "4100")),
             voice=os.environ.get("DUPLEX_VOICE", "VARF0"),
-            prompt_file=os.environ.get("DUPLEX_PROMPT_FILE", "prompts/teachers/emma-duplex.txt"),
+            prompt_file=os.environ.get("DUPLEX_PROMPT_FILE", _DUPLEX_PROMPT),
         ),
         grammar=GrammarConfig(
             enabled=os.environ.get(

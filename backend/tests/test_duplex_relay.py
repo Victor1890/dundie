@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 from config import DuplexConfig
@@ -169,3 +170,10 @@ def test_unreachable_server_gives_clear_error():
             await relay.start()
 
     run(go())
+
+
+def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    prompt = Path(DuplexConfig().prompt_file)
+    assert prompt.is_absolute()
+    assert prompt.read_text(encoding="utf-8").strip()
