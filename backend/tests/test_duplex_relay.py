@@ -253,3 +253,15 @@ def test_flush_ends_an_open_utterance_and_empty_flush_does_nothing():
         assert done == ["Bye"]
 
     run(go())
+
+
+def test_feed_drops_input_older_than_400ms_and_reports_overload():
+    from core.duplex import MAX_BUFFER_BYTES
+
+    relay = DuplexRelay(
+        DuplexConfig(), "prompt B",
+        RelayCallbacks(None, None, None, None),
+    )
+    assert relay.feed(bytes(MAX_BUFFER_BYTES)) is True
+    assert relay.feed(bytes(FRAME_BYTES)) is False
+    assert len(relay._buf) == MAX_BUFFER_BYTES
