@@ -12,14 +12,14 @@ type WsMessage =
 			type: "full_transcription" | "chunk_response" | "partial_transcription";
 			text: string;
 			confidence: number;
-			latency_ms: number,
+			latency_ms: number;
 	  }
 	| {
-			type: "full_response",
-			text: string,
-			done: boolean,
-			latency_ms: number,
-	}
+			type: "full_response";
+			text: string;
+			done: boolean;
+			latency_ms: number;
+	  }
 	| {
 			type: "grammar_insight";
 			original: string;
@@ -31,7 +31,7 @@ type WsMessage =
 				explanation: string;
 			}>;
 			latency_ms: number;
-	}
+	  }
 	| {
 			type: "interrupted";
 			latency_ms: number;
@@ -66,6 +66,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 
 	const [isConnected, setIsConnected] = useState<boolean>(false);
 	const [micWarning, setMicWarning] = useState<MicWarning>(null);
+	const isMutedRef = useRef(false);
 	const micMonitorRef = useRef<MicMonitor>(new MicMonitor(setMicWarning));
 
 	const { isMuted, isCallActive, isListening, setIsListening, sessionId } = useVoiceChatStore();
@@ -170,7 +171,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 
 			workletNode.port.onmessage = (event) => {
 				micMonitorRef.current.push(new Float32Array(event.data), performance.now());
-				if (isMuted) return;
+				if (isMutedRef.current) return;
 
 				const manager = websocketManagerRef.current;
 				if (manager && manager.getConnectionState("transcriptions") === "open") {
@@ -254,6 +255,8 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	}, [isCallActive]);
 
 	useEffect(() => {
+		isMutedRef.current = isMuted;
+		micMonitorRef.current.setMuted(isMuted, performance.now());
 		if (!mediaStreamRef.current) return;
 		const audioTrack = mediaStreamRef.current.getAudioTracks()[0];
 		if (audioTrack) {

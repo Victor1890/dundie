@@ -13,6 +13,7 @@ const CLIP_WINDOW_MS = 3_000;
 /** Watches mic chunks and reports a warning (or null). Time is passed in, so it is testable. */
 export class MicMonitor {
 	private startedAt: number | null = null;
+	private muted = false;
 	private heardSpeech = false;
 	private warning: MicWarning = null;
 	private lastClipAt = 0;
@@ -25,8 +26,21 @@ export class MicMonitor {
 		this.startedAt = now;
 	}
 
+	/** A deliberate mute is not a fault: ignore chunks while muted, restart the silence clock on unmute. */
+	setMuted(muted: boolean, now: number): void {
+		if (muted === this.muted) return;
+		this.muted = muted;
+		if (muted) {
+			this.window = [];
+			if (this.warning === SILENT_MESSAGE) this.set(null);
+		} else if (this.startedAt !== null) {
+			this.startedAt = now;
+		}
+	}
+
 	reset(): void {
 		this.startedAt = null;
+		this.muted = false;
 		this.heardSpeech = false;
 		this.lastClipAt = 0;
 		this.window = [];
@@ -34,7 +48,7 @@ export class MicMonitor {
 	}
 
 	push(samples: Float32Array, now: number): void {
-		if (this.startedAt === null || samples.length === 0) return;
+		if (this.startedAt === null || this.muted || samples.length === 0) return;
 
 		let sum = 0;
 		let clipped = 0;

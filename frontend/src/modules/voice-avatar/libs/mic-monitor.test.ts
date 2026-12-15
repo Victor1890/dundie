@@ -70,4 +70,26 @@ describe("MicMonitor", () => {
 		monitor.push(tone(RATE, 0), 30000);
 		expect(seen).toEqual([]);
 	});
+
+	it("does not warn while the learner is muted, and restarts the 20 s clock on unmute", () => {
+		const { monitor, seen } = setup();
+		monitor.start(1000);
+		monitor.setMuted(true, 2000);
+		monitor.push(tone(RATE, 0), 30000);
+		expect(seen).toEqual([]);
+		monitor.setMuted(false, 40000);
+		monitor.push(tone(RATE, 0), 59999);
+		expect(seen).toEqual([]);
+		monitor.push(tone(RATE, 0), 60000);
+		expect(seen.at(-1)).toBe(SILENT_MESSAGE);
+	});
+
+	it("clears a silent warning when the learner mutes", () => {
+		const { monitor, seen } = setup();
+		monitor.start(0);
+		monitor.push(tone(RATE, 0), 20000);
+		expect(seen.at(-1)).toBe(SILENT_MESSAGE);
+		monitor.setMuted(true, 21000);
+		expect(seen.at(-1)).toBeNull();
+	});
 });
