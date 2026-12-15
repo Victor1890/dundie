@@ -30,7 +30,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 ## 3. Build and setup (#19)
 
-- `setup-duplex.sh` clones into `backend/.duplex/` (git-ignored).
+- `setup-duplex.sh` clones into `backend/.duplex/` (git-ignored). `DUPLEX_HOME` moves it, so worktrees can share one copy.
 - Pins: moshi.cpp `f1fabbd`, ggml `8cf09e9c` (branch `for_moshi`), SentencePiece `v0.2.0`.
 - It applies both patches, then builds moshi.cpp with CUDA, then builds the model server.
 - Patch 1 keeps the voice and persona prompt when the context wraps (#18, resolution comment).
@@ -157,11 +157,11 @@ Update `README.md`, `backend/README.md` and `backend/AGENTS.md` to match **(asse
 ## 10. Suggested build order (assembly)
 
 1. Setup script, patches and model server.
-2. Relay, with tests against a fake model server.
-3. Client messages.
-4. Transcript and history.
+2. Relay audio path, with tests against a fake model server.
+3. Connecting state, busy, overload and health.
+4. Emma's words, then the learner transcript and history.
 5. Call limits and microphone warnings.
-6. Removal of the old pipeline.
+6. Removal of the old pipeline, then the live acceptance run.
 
 A card over 400 changed lines goes to human merge.
 

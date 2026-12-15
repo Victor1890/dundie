@@ -1,6 +1,6 @@
 # Dundie
 
-Real-time voice assistant for learning English. User speaks to "Emma"; she transcribes, replies, corrects and talks back. Status: prototype.
+Real-time voice assistant for learning English. The learner speaks to Emma, an AI teacher, who answers by voice. Status: prototype. `staging` is moving to PersonaPlex; see `docs/specs/personaplex-integration.md`.
 
 ## Apps
 
@@ -11,9 +11,14 @@ Real-time voice assistant for learning English. User speaks to "Emma"; she trans
 
 ## Pipeline
 
-Browser mic, WebSocket, Silero VAD, Faster-Whisper STT, hallucination filter, OpenAI-compatible LLM, faster-qwen3-tts.
+Target on `staging`: browser mic, WebSocket, relay in FastAPI, local model server running PersonaPlex 7B (q4_k, patched moshi.cpp). Faster-Whisper on CPU transcribes the learner.
+
+Old pipeline (still on `main`, being removed from `staging`): Silero VAD, Faster-Whisper STT, hallucination filter, OpenAI-compatible LLM, faster-qwen3-tts.
 
 ## Test notes
 
-- TTS needs CUDA (Apple Silicon experimental). Full voice flow needs an LLM endpoint, default `http://localhost:1234`.
+- PersonaPlex needs Linux, an NVIDIA GPU with 6 GB and CUDA. Run one model server at a time.
+- Model and build files live in `backend/.duplex/`, or in `DUPLEX_HOME` when set.
+- Cards that need a person to speak to Emma are labelled `qa` and stay in Backlog until the owner runs them.
+- Terms: `GLOSSARY.md`.
 - `backend/AGENTS.md` reports some backend tests failing. Confirm the baseline before blaming a change.
