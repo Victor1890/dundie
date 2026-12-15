@@ -4,6 +4,7 @@ export interface ILyric {
 	id: string;
 	text: string;
 	time: number;
+	speaker?: "you";
 }
 
 interface LyricState {

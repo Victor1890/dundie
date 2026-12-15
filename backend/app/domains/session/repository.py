@@ -33,6 +33,7 @@ async def save_message(
     content: str,
     confidence: float | None = None,
     latency_ms: float | None = None,
+    created_at: datetime | None = None,
 ) -> None:
     """Insert a Message row. Fire-and-forget — logs on failure, never raises."""
     try:
@@ -44,6 +45,8 @@ async def save_message(
                 confidence=confidence,
                 latency_ms=latency_ms,
             )
+            if created_at is not None:
+                msg.created_at = created_at
             db.add(msg)
             await db.commit()
             return
