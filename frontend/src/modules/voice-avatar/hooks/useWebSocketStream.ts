@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { MicMonitor, type MicWarning } from "@/modules/voice-avatar/libs/mic-monitor";
-import { WebSocketConnectionManager } from "@/modules/voice-avatar/libs/websocket";
+import { MicMonitor, type MicWarning } from "../libs/mic-monitor";
+import { WebSocketConnectionManager } from "../libs/websocket";
 import { useVoiceChatStore } from "../store/voiceChat.store";
 
 type WsMessage =
@@ -114,7 +114,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		manager.registerEndpoint<string>({
 			key: "transcriptions",
 			url: wsUrl,
-			serializeMessage: (msg: any) => msg,
+			serializeMessage: (msg: unknown) => msg as string,
 			parseMessage: async (rawData: unknown) => {
 				if (rawData instanceof ArrayBuffer) {
 					return { type: "audio", audio: rawData };

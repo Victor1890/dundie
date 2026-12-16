@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.2.4/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.4.15/schema.json",
 	"vcs": {
 		"enabled": false,
 		"clientKind": "git",
@@ -8,13 +8,16 @@
 	"files": {
 		"ignoreUnknown": false,
 		"includes": [
-			"**/src/**/*",
+			"src/**/*",
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
-			"!**/src/routeTree.gen.ts",
-			"!**/src/styles.css",
-			"!**/src/modules/ui/styles/globals.css"
+			"!.agents",
+			"!.opencode",
+			"!.claude",
+			"!src/routeTree.gen.ts",
+			"!src/styles.css",
+			"!src/shared/styles/globals.css"
 		]
 	},
 	"formatter": {
@@ -35,6 +38,48 @@
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["src/shared/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@/modules", "@/modules/**", "**/modules/**"],
+										"message": "shared/ must not import modules/."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/modules/voice-avatar/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@/modules/**", "!@/modules/voice-avatar", "!@/modules/voice-avatar/**"],
+										"message": "A module must not import another module."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	],
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double",

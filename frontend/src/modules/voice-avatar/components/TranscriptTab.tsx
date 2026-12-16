@@ -1,4 +1,4 @@
-import type { ILyric } from "@/modules/voice-avatar/store/lyric.store";
+import type { ILyric } from "../store/lyric.store";
 import { LyricsDisplay } from "./LyricsDisplay";
 
 interface TranscriptTabProps {
