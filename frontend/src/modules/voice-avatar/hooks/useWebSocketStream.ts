@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { appConfig } from "@/shared/config";
 import { MicMonitor, type MicWarning } from "../libs/mic-monitor";
 import { WebSocketConnectionManager } from "../libs/websocket";
 import { useVoiceChatStore } from "../store/voiceChat.store";
@@ -61,8 +62,6 @@ export interface WebSocketStreamOptions {
 	playAudioChuck?: (rawAudio: ArrayBuffer) => void;
 }
 
-const WS_BASE_URL = import.meta.env.DD_WS_BASE_URL ?? "ws://localhost:4000/ws";
-
 export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	isListening: boolean;
 	isConnected: boolean;
@@ -93,7 +92,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			throw new Error("No session ID available for WebSocket connection");
 		}
 
-		const wsUrl = `${WS_BASE_URL}/transcriptions?session_id=${sessionId}`;
+		const wsUrl = `${appConfig.wsUrl}/transcriptions?session_id=${sessionId}`;
 
 		const manager = new WebSocketConnectionManager({
 			onError: ({ key, error }) => {

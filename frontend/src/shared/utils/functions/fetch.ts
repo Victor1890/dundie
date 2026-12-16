@@ -1,22 +1,12 @@
+import { appConfig } from "../../config";
 import { ERROR_CODE_MESSAGES } from "../constants";
-
-export function getAPIBase(): string {
-	// import.
-	const proxy = import.meta.env.DD_PROXY;
-	const frontend = import.meta.env.DD_FRONTEND_URL;
-	const backend = import.meta.env.DD_BACKEND_URL;
-	const serviceUrl = proxy === "true" ? frontend : backend;
-	const apiUri = import.meta.env.DD_API_BASE_URL;
-	const base = `${serviceUrl.replace(/\/$/, "")}${apiUri}`;
-	return base.trim();
-}
 
 export class BaseFetchProvider {
 	private readonly api: string;
 	private readonly headers: HeadersInit;
 	private readonly config?: RequestInit;
 
-	constructor(api = getAPIBase(), headers: HeadersInit = {}, config: RequestInit = {}) {
+	constructor(api = appConfig.apiBase, headers: HeadersInit = {}, config: RequestInit = {}) {
 		this.api = api;
 		this.headers = {
 			"Content-Type": "application/json",

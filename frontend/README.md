@@ -43,13 +43,13 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts` `envPrefix`). C
 
 | Variable             | Default                        | Description                                                                 |
 | -------------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| `NODE_ENV`           | `development`                  | `development` or `production`                                               |
 | `DD_PROXY`           | `false`                        | `"true"` routes API calls through the frontend URL (Vite dev proxy); otherwise hits the backend directly |
 | `DD_FRONTEND_URL`    | `http://localhost:3000`        | Frontend origin, used as the API base when `DD_PROXY=true`                  |
-| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin, used as the API base when `DD_PROXY=false`                 |
+| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin, used as the API base when `DD_PROXY=false`, and for the WebSocket |
 | `DD_API_BASE_URL`    | `/api`                         | REST API path prefix appended to the service URL                           |
+| `DD_WS_BASE_URL`     | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                                            |
 
-> **WebSocket URL is hardcoded.** `WebSocketConnectionManager` defaults to `ws://localhost:4000/ws` and reads `process.env.NEXT_PUBLIC_WEBSOCKET_BASE_URL` — a Next.js env var that doesn't exist in this Vite app. It will always fall back to the default. Set the backend URL correctly before deploying. See [Known Limitations](#known-limitations).
+All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build must set `DD_BACKEND_URL`, `DD_FRONTEND_URL` and `DD_API_BASE_URL`, or it throws at startup.
 
 ### Building for production
 
@@ -163,7 +163,7 @@ Handled in `useWebSocketStream`'s `WsMessage` discriminated union:
 ```
 frontend/
 ├── .cta.json                          TanStack Start scaffold manifest
-├── .env.example                       env vars (DD_PROXY, DD_FRONTEND_URL, DD_BACKEND_URL, DD_API_BASE_URL)
+├── .env.example                       env vars (DD_PROXY, DD_FRONTEND_URL, DD_BACKEND_URL, DD_API_BASE_URL, DD_WS_BASE_URL)
 ├── .npmrc                             pnpm: save-exact, engine-strict, ignore-scripts, min-release-age
 ├── .nvmrc                             Node v22.21.1
 ├── biome.json                         Biome config: tabs, 120 cols, double quotes, semicolons
@@ -192,7 +192,7 @@ frontend/
     │   ├── styles/globals.css         Tailwind v4 entry + semantic tokens (oklch)
     │   └── utils/
     │       ├── constants/error-message.ts  Spanish-language error message map (legacy)
-    │       └── functions/             cn.ts, fetch.ts (BaseFetchProvider), url.ts, websocket.ts, runtime.ts, time.ts
+    │       └── functions/             cn.ts, fetch.ts (BaseFetchProvider), url.ts, websocket.ts, time.ts
     └── modules/
         └── voice-avatar/
             ├── constant.ts            ASSISTANT_NAME = "Emma"
@@ -298,8 +298,6 @@ This is a working prototype with several stubs and landmines. Verified against `
 
 ### Configuration holes
 
-- **Hardcoded WebSocket URL.** `manager.ts` reads `process.env.NEXT_PUBLIC_WEBSOCKET_BASE_URL` (Next.js naming) and ignores the `DD_BACKEND_URL` env var. In this Vite app `process.env` is unavailable in the browser, so it always falls back to `ws://localhost:4000/ws`. Replace with `import.meta.env.DD_BACKEND_URL`-derived URL before deploying.
-- **`runtime.ts` uses `process.env` in browser** and logs it (`console.log("process.env:", process.env)`). This will log `undefined` and throw for any key not in `window.dundie.__env__`. Unused by the voice flow, but remove or gate it before production.
 - **Double mic capture.** `useWebSocketStream` and `useAudioAnalyser` each call `getUserMedia` independently — two audio tracks, two `AudioContext`s. Consolidate into one stream if you see permission prompts or echo.
 - **No CORS/proxy for WS.** WebSocket doesn't enforce CORS, but the REST path (`BaseFetchProvider`) will hit the backend directly when `DD_PROXY=false`. Set `DD_PROXY=true` and wire a Vite proxy in `vite.config.ts` to avoid browser same-origin issues with the REST API (currently unused, but the infra is there).
 - **Error message map is in Spanish** (`error-message.ts`). Inconsistent with the rest of the English UI.

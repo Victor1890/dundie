@@ -1,9 +1,8 @@
+import { appConfig } from "@/shared/config";
 import { joinWebSocketUrl } from "@/shared/utils";
 import { isAbsoluteWebSocketUrl } from "@/shared/utils/functions/url";
 import { WebSocketEndpointClient } from "./client";
 import type { WebSocketConnectionState, WebSocketEndpointConfig, WebSocketManagerOptions } from "./interface";
-
-const DEFAULT_WEBSOCKET_BASE_URL = process.env.NEXT_PUBLIC_WEBSOCKET_BASE_URL ?? "ws://localhost:4000/ws";
 
 const DEFAULT_RECONNECT_INITIAL_BACKOFF_MS = 500;
 const DEFAULT_RECONNECT_MAX_BACKOFF_MS = 8000;
@@ -140,11 +139,11 @@ export class WebSocketConnectionManager {
 				return config.url;
 			}
 
-			return joinWebSocketUrl(this._options.baseUrl ?? DEFAULT_WEBSOCKET_BASE_URL, config.url);
+			return joinWebSocketUrl(this._options.baseUrl ?? appConfig.wsUrl, config.url);
 		}
 
 		if (config.path) {
-			const url = joinWebSocketUrl(this._options.baseUrl ?? DEFAULT_WEBSOCKET_BASE_URL, config.path);
+			const url = joinWebSocketUrl(this._options.baseUrl ?? appConfig.wsUrl, config.path);
 
 			return url;
 		}
