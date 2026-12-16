@@ -1,7 +1,4 @@
-export function readRuntimeConfig<T extends string | number | boolean>(
-	key: string,
-	defaultValue?: T,
-): T {
+export function readRuntimeConfig<T extends string | number | boolean>(key: string, defaultValue?: T): T {
 	// @ts-ignore
 	if (typeof window !== "undefined" && window.dundie?.__env__) {
 		// @ts-ignore
@@ -16,11 +13,6 @@ export function readRuntimeConfig<T extends string | number | boolean>(
 
 	if (defaultValue) return defaultValue;
 
-	console.log(
-		`Runtime configuration for key "${key}" is missing and no default value was provided.`,
-		process.env,
-	);
-	throw new Error(
-		`Runtime configuration for key "${key}" is missing and no default value was provided.`,
-	);
+	console.log(`Runtime configuration for key "${key}" is missing and no default value was provided.`, process.env);
+	throw new Error(`Runtime configuration for key "${key}" is missing and no default value was provided.`);
 }

@@ -18,11 +18,7 @@ export type WebSocketMessageFormat = "json" | "text" | "binary";
 /**
  * Supported payload types for outbound websocket messages.
  */
-export type WebSocketOutboundPayload =
-	| string
-	| ArrayBuffer
-	| ArrayBufferView
-	| Blob;
+export type WebSocketOutboundPayload = string | ArrayBuffer | ArrayBufferView | Blob;
 
 /**
  * Controls reconnection behavior after unexpected socket closure.
@@ -77,10 +73,7 @@ export interface WebSocketQueueConfig {
  * 	onMessage: (message) => console.info(message.text),
  * };
  */
-export interface WebSocketEndpointConfig<
-	TInboundMessage = unknown,
-	TOutboundMessage = unknown,
-> {
+export interface WebSocketEndpointConfig<TInboundMessage = unknown, TOutboundMessage = unknown> {
 	/** Stable endpoint identifier used by the connection manager. */
 	key: string;
 	/** Relative websocket path appended to manager baseUrl when url is not provided. */
@@ -101,9 +94,7 @@ export interface WebSocketEndpointConfig<
 	 * Optional custom inbound parser.
 	 * Use this for schema validation or transforming raw payloads before onMessage.
 	 */
-	parseMessage?: (
-		rawData: unknown,
-	) => Promise<TInboundMessage> | TInboundMessage;
+	parseMessage?: (rawData: unknown) => Promise<TInboundMessage> | TInboundMessage;
 	/** Optional custom serializer for outbound messages. */
 	serializeMessage?: (message: TOutboundMessage) => WebSocketOutboundPayload;
 	/** Called after payload parsing completes successfully. */
@@ -148,10 +139,7 @@ export interface WebSocketManagerOptions {
 /**
  * Internal, fully-resolved endpoint config consumed by the endpoint client.
  */
-export interface ResolvedWebSocketEndpointConfig<
-	TInboundMessage = unknown,
-	TOutboundMessage = unknown,
-> {
+export interface ResolvedWebSocketEndpointConfig<TInboundMessage = unknown, TOutboundMessage = unknown> {
 	/** Stable endpoint identifier used by the manager registry. */
 	key: string;
 	/** Final absolute websocket URL after resolution. */
@@ -185,9 +173,7 @@ export interface ResolvedWebSocketEndpointConfig<
 		dropStrategy: "oldest" | "newest";
 	};
 	/** Final custom parser passed through from endpoint config. */
-	parseMessage?: (
-		rawData: unknown,
-	) => Promise<TInboundMessage> | TInboundMessage;
+	parseMessage?: (rawData: unknown) => Promise<TInboundMessage> | TInboundMessage;
 	/** Final custom serializer passed through from endpoint config. */
 	serializeMessage?: (message: TOutboundMessage) => WebSocketOutboundPayload;
 	/** Final message callback passed through from endpoint config. */
