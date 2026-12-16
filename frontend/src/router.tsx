@@ -5,32 +5,32 @@ import { routeTree } from "@/routeTree.gen";
 import * as TanstackQuery from "@/shared/integrations/tanstack-query/root-provider";
 
 export type RouterContext = {
-  queryClient: QueryClient;
+	queryClient: QueryClient;
 };
 
 export function getRouter() {
-  const rqContext = TanstackQuery.getContext();
+	const rqContext = TanstackQuery.getContext();
 
-  const router = createTanStackRouter({
-    routeTree,
-    context: {
-      ...rqContext,
-    },
-    scrollRestoration: true,
-    defaultPreload: "intent",
-    defaultPreloadStaleTime: 0,
-  });
+	const router = createTanStackRouter({
+		routeTree,
+		context: {
+			...rqContext,
+		},
+		scrollRestoration: true,
+		defaultPreload: "intent",
+		defaultPreloadStaleTime: 0,
+	});
 
-  setupRouterSsrQueryIntegration({
-    router,
-    queryClient: rqContext.queryClient,
-  });
+	setupRouterSsrQueryIntegration({
+		router,
+		queryClient: rqContext.queryClient,
+	});
 
-  return router;
+	return router;
 }
 
 declare module "@tanstack/react-router" {
-  interface Register {
-    router: ReturnType<typeof getRouter>;
-  }
+	interface Register {
+		router: ReturnType<typeof getRouter>;
+	}
 }

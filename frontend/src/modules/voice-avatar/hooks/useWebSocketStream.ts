@@ -114,7 +114,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 		manager.registerEndpoint<string>({
 			key: "transcriptions",
 			url: wsUrl,
-			serializeMessage: (msg: any) => msg,
+			serializeMessage: (msg: unknown) => msg as string,
 			parseMessage: async (rawData: unknown) => {
 				if (rawData instanceof ArrayBuffer) {
 					return { type: "audio", audio: rawData };

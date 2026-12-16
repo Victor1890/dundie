@@ -12,6 +12,9 @@
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
+			"!.agents",
+			"!.opencode",
+			"!.claude",
 			"!src/routeTree.gen.ts",
 			"!src/styles.css",
 			"!src/shared/styles/globals.css"
