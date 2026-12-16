@@ -1,8 +1,8 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
-import * as TanstackQuery from "@/modules/core/integrations/tanstack-query/root-provider";
 import { routeTree } from "@/routeTree.gen";
-import type { QueryClient } from "@tanstack/react-query";
+import * as TanstackQuery from "@/shared/integrations/tanstack-query/root-provider";
 
 export type RouterContext = {
   queryClient: QueryClient;

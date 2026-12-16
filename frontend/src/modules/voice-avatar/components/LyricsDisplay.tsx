@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { cn } from "@/modules/ui/utils";
-import type { ILyric } from "@/modules/voice-avatar/store/lyric.store";
+import { cn } from "@/shared/utils";
+import type { ILyric } from "../store/lyric.store";
 
 interface LyricsDisplayProps {
   lyrics: ILyric[];

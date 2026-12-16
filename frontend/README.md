@@ -83,7 +83,7 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
 ### How the pieces fit
 
 - **Router** (`src/router.tsx`) creates a TanStack Router from the generated file-based route tree with SSR+Query integration (`setupRouterSsrQueryIntegration`). Default preload on `intent`.
-- **RootDocument** (`src/modules/core/root-document.tsx`) is the HTML shell — `<html lang="en-US" className="dark">`. Hardcoded dark mode. Bundles the TanStack Devtools panel (Router + Query).
+- **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell — `<html lang="en-US" className="dark">`. Hardcoded dark mode. Bundles the TanStack Devtools panel (Router + Query).
 - **VoiceAvatarPage** is the single route. When `isCallActive` is false it renders `StartCallScreen`; when active it renders the split-panel call UI. Session creation uses `useCreateSession` which POSTs to `/api/v1/sessions` (cookie-authed) to get a `session_id`.
 - **`useWebSocketStream`** is the data bus. On call start it:
   1. Acquires the mic via `getUserMedia` (echo cancellation + noise suppression + auto gain).
@@ -183,19 +183,17 @@ frontend/
     │   ├── __root.tsx                 root route, <html className="dark">, title "Dundie - Your AI Teacher for Learning English"
     │   ├── index.tsx                  "/" → redirect to "/session"
     │   └── session.tsx               "/session" → MainLayout → VoiceAvatarPage
+    ├── shared/                        app shell and cross-domain code
+    │   ├── root-document.tsx          HTML shell + TanStack Devtools
+    │   ├── integrations/tanstack-query/   QueryClient context for router
+    │   ├── components/                shadcn primitives (button, divider)
+    │   │   ├── common/header.tsx
+    │   │   └── layout/                default.tsx (Header + children), main.tsx
+    │   ├── styles/globals.css         Tailwind v4 entry + semantic tokens (oklch)
+    │   └── utils/
+    │       ├── constants/error-message.ts  Spanish-language error message map (legacy)
+    │       └── functions/             cn.ts, fetch.ts (BaseFetchProvider), url.ts, websocket.ts, runtime.ts, time.ts
     └── modules/
-        ├── core/
-        │   ├── root-document.tsx       HTML shell + TanStack Devtools
-        │   └── integrations/tanstack-query/   QueryClient context for router
-        ├── ui/
-        │   ├── components/             shadcn primitives (button, dialog, divider, input, label)
-        │   │   ├── common/header.tsx
-        │   │   └── layout/             default.tsx (Header + children), main.tsx
-        │   ├── styles/globals.css      Tailwind v4 entry + semantic tokens (oklch)
-        │   └── utils/                  cn() (clsx + tailwind-merge) + re-exports
-        ├── utils/
-        │   ├── constants/error-message.ts  Spanish-language error message map (legacy)
-        │   └── functions/              fetch.ts (BaseFetchProvider), url.ts, websocket.ts, runtime.ts, time.ts
         └── voice-avatar/
             ├── constant.ts            ASSISTANT_NAME = "Emma"
             ├── types.ts                ChatMessage (unused — see limitations)
@@ -272,8 +270,8 @@ pnpm test         # vitest run
 
 Dark, Spotify-inspired. Documented in [`docs/design-system-guide.md`](docs/design-system-guide.md).
 
-- **Tailwind CSS v4** via `@tailwindcss/vite` (no `tailwind.config.js` — CSS-first config in `src/modules/ui/styles/globals.css`).
-- **shadcn/ui** (new-york style, `neutral` baseColor, `cssVariables: true`). `components.json` points at `@/modules/ui/components`.
+- **Tailwind CSS v4** via `@tailwindcss/vite` (no `tailwind.config.js` — CSS-first config in `src/shared/styles/globals.css`).
+- **shadcn/ui** (new-york style, `neutral` baseColor, `cssVariables: true`). `components.json` points at `@/shared/components`.
 - **Radix UI** primitives via the `radix-ui` umbrella package.
 - **Semantic tokens**: `--background`, `--card`, `--muted`, `--foreground`, `--primary`, `--destructive`, etc. — all `oklch`. Light values exist but the root is dark by default and `<html className="dark">` in `RootDocument`.
 - **Icons**: `lucide-react`.
@@ -308,7 +306,7 @@ This is a working prototype with several stubs and landmines. Verified against `
 
 ## Contributing
 
-This frontend is half of a two-repo project. The backend lives at [`../backend/`](../backend/). No `CONTRIBUTING.md` exists for the frontend yet — follow the Biome config for style and keep components under `modules/<feature>/{components,hooks,libs,services,store}`.
+This frontend is half of a two-repo project. The backend lives at [`../backend/`](../backend/). No `CONTRIBUTING.md` exists for the frontend yet — follow the Biome config for style and keep components under `src/modules/<feature>/{components,hooks,libs,services,store}`.
 
 ## Support
 

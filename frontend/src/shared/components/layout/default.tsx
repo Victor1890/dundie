@@ -1,4 +1,4 @@
-import { Header } from "@/modules/ui/components/common/header";
+import { Header } from "@/shared/components/common/header";
 
 interface DefaultLayoutProps {
 	children: React.ReactNode;
