@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { cn } from "@/modules/ui/utils";
+import { cn } from "@/shared/utils";
 
 export type AvatarMode = "idle" | "speaking" | "listening";
 

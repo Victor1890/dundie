@@ -1,5 +1,5 @@
 import { Phone } from "lucide-react";
-import { Button } from "@/modules/ui/components/button";
+import { Button } from "@/shared/components/button";
 import { VoiceAvatar } from "./Avatar";
 
 interface StartCallScreenProps {

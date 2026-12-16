@@ -1,7 +1,7 @@
 import { MessageSquare, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Button } from "@/modules/ui/components/button";
-import { cn } from "@/modules/ui/utils";
+import { Button } from "@/shared/components/button";
+import { cn } from "@/shared/utils";
 import { CallStatusHud } from "../components/CallStatusHud";
 import { CallControls } from "../components/Controls";
 import { GrammarLabPanel } from "../components/GrammarLabPanel";

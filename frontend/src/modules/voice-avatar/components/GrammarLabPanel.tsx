@@ -1,5 +1,5 @@
-import { BookOpen, Lightbulb, Pencil, ArrowRight } from "lucide-react";
-import type { GrammarInsight } from "@/modules/voice-avatar/store/grammar.store";
+import { ArrowRight, BookOpen, Lightbulb, Pencil } from "lucide-react";
+import type { GrammarInsight } from "../store/grammar.store";
 
 const suggestionIcon = {
   correction: Pencil,

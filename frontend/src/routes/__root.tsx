@@ -1,8 +1,8 @@
 import { createRootRouteWithContext } from "@tanstack/react-router";
-import { RootDocument } from "@/modules/core/root-document";
 import type { RouterContext } from "@/router";
+import { RootDocument } from "@/shared/root-document";
 import "unfonts.css";
-import "@/modules/ui/styles/globals.css";
+import "@/shared/styles/globals.css";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({

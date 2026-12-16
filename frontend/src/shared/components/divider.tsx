@@ -1,4 +1,4 @@
-import { cn } from "@/modules/ui/utils";
+import { cn } from "@/shared/utils";
 
 interface DividerProps extends React.ComponentProps<"hr"> {
 	orientation?: "horizontal" | "vertical";

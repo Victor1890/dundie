@@ -1,5 +1,5 @@
-import { joinWebSocketUrl } from "@/modules/utils";
-import { isAbsoluteWebSocketUrl } from "@/modules/utils/functions/url";
+import { joinWebSocketUrl } from "@/shared/utils";
+import { isAbsoluteWebSocketUrl } from "@/shared/utils/functions/url";
 import { WebSocketEndpointClient } from "./client";
 import type {
 	WebSocketConnectionState,

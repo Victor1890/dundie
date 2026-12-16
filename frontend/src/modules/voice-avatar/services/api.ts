@@ -1,4 +1,4 @@
-import { BaseFetchProvider } from "@/modules/utils";
+import { BaseFetchProvider } from "@/shared/utils";
 import type { SessionResponse } from "./interface";
 
 class SessionProvider extends BaseFetchProvider {
