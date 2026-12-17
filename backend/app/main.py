@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+from call.router import router as call_router
 from config import get_config
-from core.duplex import probe_model_server
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from health.router import router as health_router
 
 logger = logging.getLogger(__name__)
 
@@ -48,21 +49,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-from domains.session.router import call_active, ws_router  # noqa: E402
-
-app.include_router(ws_router)
+app.include_router(call_router)
+app.include_router(health_router)
 
 
 @app.get("/", include_in_schema=False)
 def redirect_to_docs() -> RedirectResponse:
     """Redirect root to Swagger UI."""
     return RedirectResponse(url="/docs", status_code=301)
-
-
-@app.get("/health", tags=["Health"])
-async def health():
-    """Health check: the model server is `up`, `busy` or `down`. Never imports PyTorch."""
-    # A call in this process already holds the model server; do not probe it.
-    model_server = "busy" if call_active() else await probe_model_server(_config.duplex)
-    return {"status": "ok" if model_server != "down" else "degraded", "model_server": model_server}

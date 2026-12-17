@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 from unittest.mock import MagicMock, patch
 
-from domains.session import router as session_router
+from call import router as session_router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -28,7 +28,7 @@ class FakeRelay:
 
 def test_words_speaking_and_full_response_reach_browser():
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
         patch.object(session_router, "_read_prompt", return_value="p"),
@@ -49,7 +49,7 @@ def test_time_limit_sends_warning_then_call_ended_and_frees_the_slot():
     from config import CallLimitsConfig
 
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     cfg = MagicMock()
     cfg.call_limits = CallLimitsConfig(time_limit_s=0.5, silence_limit_s=100, warn_s=0.25)
 
@@ -92,7 +92,7 @@ def test_silence_ends_call_even_while_emma_talks():
             await self.cb.on_audio(struct.pack("<1920f", *([0.3] * 1920)))
 
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     cfg = MagicMock()
     cfg.call_limits = CallLimitsConfig(time_limit_s=100, silence_limit_s=0.5, warn_s=0.25)
 

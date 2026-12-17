@@ -6,7 +6,7 @@ import json
 import uuid
 from unittest.mock import patch
 
-from domains.session import router as session_router
+from call import router as session_router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -27,7 +27,7 @@ class FakeRelay:
 
 def _session_ready(url: str) -> dict:
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
         patch.object(session_router, "_read_prompt", return_value="p"),
@@ -57,7 +57,7 @@ def test_post_api_sessions_is_gone():
 
 def test_second_connection_during_a_call_gets_busy():
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
         patch.object(session_router, "_read_prompt", return_value="p"),

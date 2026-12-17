@@ -7,13 +7,13 @@ from datetime import datetime
 from unittest.mock import patch
 
 import numpy as np
-from core.transcript import (
+from call import router as session_router
+from call.transcript import (
     MAX_UTTERANCE_SAMPLES,
     QUIET_SAMPLES,
     LearnerTranscript,
     UtteranceDetector,
 )
-from domains.session import router as session_router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -84,7 +84,7 @@ def test_one_runs_one_waits_older_dropped_and_clock_keeps_running():
             await gate.wait()
             return fn(*a)
 
-        with patch("core.transcript.asyncio.to_thread", gated):
+        with patch("call.transcript.asyncio.to_thread", gated):
             for _ in range(4):  # 4 utterances while the first is stuck
                 t._submit(np.zeros(10, dtype="f4"), datetime.now())
                 await asyncio.sleep(0)
@@ -114,7 +114,7 @@ class FakeRelay:
 
 def test_transcript_reaches_browser():
     app = FastAPI()
-    app.include_router(session_router.ws_router)
+    app.include_router(session_router.router)
     def fake_transcribe(audio):
         return "I goed home", 0.9
 
