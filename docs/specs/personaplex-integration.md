@@ -46,7 +46,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - Weights are never redistributed.
 - Both scripts fail early with a clear message when `nvcc`, `cmake` or a 6 GB NVIDIA GPU is missing.
 - `backend/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
-- `backend/setup.sh` installs FastAPI, SQLAlchemy, `faster-whisper`, NumPy and the rest.
+- `backend/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
 
 ## 4. Model server (#17)
 
@@ -72,7 +72,7 @@ Wire format: 1 byte type, 4 bytes length, payload.
 - `/health` reports model server status, without importing PyTorch **(assembly)**.
 - A second call gets `error` "busy".
 - Disconnect ends the conversation. There is no resume pool. Reconnect starts fresh.
-- Cookie auth and `POST /sessions` do not change.
+- The backend keeps no data. `POST /sessions` is removed (ADR 0002).
 - `session_ready` is sent only when the model is ready (about 5 to 6 s).
 
 Persona and voice:

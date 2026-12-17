@@ -95,11 +95,9 @@ dundie/
 │   ├── app/
 │   │   ├── main.py         FastAPI app, WS endpoint, lifespan
 │   │   ├── config.py        Frozen dataclass config tree
-│   │   ├── models.py        9 Pydantic WebSocket message models
-│   │   ├── errors.py        ErrorCode enum
-│   │   ├── domains/         auth, users, session (router, service, handler, manager, repository)
-│   │   ├── core/            duplex, transcript, call_limits, llm, grammar, conversation
-│   │   └── prompts/         teachers/emma.txt (persona), grammar/analyze.txt (grammar analysis)
+│   │   ├── health/          GET /health
+│   │   ├── call/            router, relay, transcript, limits, messages
+│   │   └── prompts/         teachers/emma-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   ├── docs/                Module reference
 │   ├── duplex/              patched moshi.cpp server and patches
@@ -261,7 +259,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 ### Faster-Whisper (MIT)
 
-[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/core/transcript.py` for the learner transcript.
+[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/call/transcript.py` for the learner transcript.
 
 ### shadcn/ui, Radix UI, Tailwind CSS v4 (MIT)
 

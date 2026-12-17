@@ -3,8 +3,8 @@
 import asyncio
 import sys
 
+from call.relay import BUSY, _frame, probe_model_server
 from config import DuplexConfig
-from core.duplex import BUSY, _frame, probe_model_server
 
 
 def run(coro):
@@ -61,7 +61,7 @@ def test_health_route_does_not_import_torch():
 
 
 def test_call_waits_while_a_probe_holds_the_slot():
-    from core import duplex
+    from call import relay as duplex
 
     async def go():
         duplex._probing = True
@@ -77,3 +77,13 @@ def test_call_waits_while_a_probe_holds_the_slot():
         return waited
 
     assert run(go()) is True
+
+
+def test_api_version_is_gone_and_health_stays():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    assert client.get("/api/version").status_code == 404
+    body = client.get("/health").json()
+    assert {"status", "model_server"} <= body.keys()

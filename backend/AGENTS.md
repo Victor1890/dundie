@@ -12,7 +12,7 @@ Design: `docs/specs/personaplex-integration.md` and `docs/adr/0001-personaplex-t
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
-**Target design:** `docs/adr/0002-stateless-feature-module-backend.md`. The backend is moving to a stateless layout with one module per feature. The layout below is the current state until that work lands. Do not add a database, an ORM or a layer folder.
+**Design:** `docs/adr/0002-stateless-feature-module-backend.md`. The backend is stateless, with one module per feature. Do not add a database, an ORM or a layer folder.
 
 ## Setup & commands
 
@@ -30,24 +30,16 @@ mypy app
 
 ```
 backend/app/
-├── main.py                  FastAPI app, lifespan, /health, /api/version
+├── main.py                  FastAPI app, lifespan, CORS, router wiring
 ├── config.py                frozen dataclass config tree (AppConfig root)
-├── models.py                Pydantic WebSocket message models + ErrorCode
-├── common/                  exception handlers, OpenAPI, swagger responses, base schemas
-├── db/                      async SQLAlchemy engine and models (Session, Message)
-├── domains/session/
-│   ├── router.py            POST /sessions + WS /ws/transcriptions (the relay)
-│   ├── service.py           create_session, get_session_manager() lazy singleton
-│   ├── manager.py           SessionManager: metadata between POST and WS connect
-│   └── repository.py        create_db_session, save_message, close_db_session
-├── core/
-│   ├── duplex.py            DuplexRelay, UtteranceTracker, probe_model_server
+├── health/router.py         GET /health
+├── call/
+│   ├── router.py            WS /ws/transcriptions, one-call lock
+│   ├── relay.py             DuplexRelay, UtteranceTracker, probe_model_server
 │   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
-│   ├── call_limits.py       time and silence limits with warnings
-│   ├── llm.py               OpenAI-compatible streaming client (Grammar Lab)
-│   ├── grammar.py           GrammarAnalyzer (Grammar Lab)
-│   └── conversation.py      turn history used by llm.py
-└── prompts/                 teachers/emma-duplex.txt, grammar/analyze.txt
+│   ├── limits.py            time and silence limits with warnings
+│   └── messages.py          Pydantic WebSocket message models + ErrorCode
+└── prompts/                 teachers/emma-duplex.txt
 backend/duplex/              patches and C++ model server source
 backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 ```
@@ -56,18 +48,16 @@ backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
-- `SessionManager` only holds the metadata that `POST /sessions` stores until the WebSocket pops it. It builds nothing.
-- The learner transcript is a separate CPU path (`core/transcript.py`). It never blocks the audio relay.
-- Grammar Lab is off by default (`GRAMMAR_ENABLED`). `core/llm.py` and `core/grammar.py` stay for it.
+- The backend is stateless: no database, no `POST /sessions`. The WebSocket generates the `session_id`.
+- The learner transcript is a separate CPU path (`call/transcript.py`). It never blocks the audio relay.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 
 ## Conventions
 
 - Type hints everywhere. `logging`, never `print()`.
 - Frozen dataclasses for config; do not make config mutable.
-- Every WebSocket message goes through a Pydantic model in `models.py`, never a raw dict. A new message type gets a model in the same change.
-- Every REST endpoint has `responses=`, `summary=`, `description=` (see `common/swagger/responses.py`).
-- Errors follow `{"error": {"code", "message", "details"}}` through the global handlers in `common/exceptions/handlers.py`.
+- Every WebSocket message goes through a Pydantic model in `call/messages.py`, never a raw dict. A new message type gets a model in the same change.
+- REST errors use FastAPI defaults (`{"detail": ...}`). There is no custom error envelope.
 - `pyproject.toml` inline tables use `=`, not `:` (`package-dir = {"" = "app"}`).
 - Grep the whole repo, including `tests/`, for every call site before finishing a signature change.
 - Unrelated cleanup goes in its own commit.

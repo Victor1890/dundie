@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = {"" = "app"}
-packages = ["core", "prompts"]
+packages = ["call", "health", "prompts"]
 
 [tool.setuptools.package-data]
 prompts = ["**/*.txt"]
@@ -18,16 +18,12 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26,<2.0",
     "fastapi[standard]",
+    "pydantic>=2.0,<3.0",
     "uvicorn>=0.47,<1.0",
     "httpx>=0.28,<1.0",
     "faster-whisper>=1.2,<2.0",
     "soundfile>=0.14,<1.0",
-    "pydantic[email]>=2.0,<3.0",
     "python-dotenv>=1.0,<2.0",
-    "sqlalchemy[asyncio]>=2.0,<3.0",
-    "aiosqlite>=0.20,<1.0",
-    "pyjwt>=2.0,<3.0",
-    "bcrypt>=4.0,<5.0",
 ]
 
 [project.optional-dependencies]
