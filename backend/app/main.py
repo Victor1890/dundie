@@ -6,8 +6,6 @@ import logging
 from contextlib import asynccontextmanager
 
 from common.exceptions import register_exception_handlers
-from common.openapi import custom_openapi
-from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
 from core.duplex import probe_model_server
 from fastapi import FastAPI
@@ -41,11 +39,9 @@ app = FastAPI(
     docs_url="/docs",
     openapi_url="/openapi.json",
     lifespan=lifespan,
-    responses={**COMMON_GET_ERROR_RESPONSES},
 )
 
 register_exception_handlers(app)
-app.openapi = lambda: custom_openapi(app)  # type: ignore[method-assign]
 
 app.add_middleware(
     CORSMiddleware,
@@ -67,33 +63,9 @@ def redirect_to_docs() -> RedirectResponse:
     return RedirectResponse(url="/docs", status_code=301)
 
 
-@app.get(
-    "/health",
-    tags=["Health"],
-    responses={
-        200: {
-            "description": "Service is healthy",
-            "content": {"application/json": {"example": {"status": "ok", "model_server": "up"}}},
-        }
-    },
-)
+@app.get("/health", tags=["Health"])
 async def health():
     """Health check: the model server is `up`, `busy` or `down`. Never imports PyTorch."""
     # A call in this process already holds the model server; do not probe it.
     model_server = "busy" if call_active() else await probe_model_server(_config.duplex)
     return {"status": "ok" if model_server != "down" else "degraded", "model_server": model_server}
-
-
-@app.get(
-    "/api/version",
-    tags=["Version"],
-    responses={
-        200: {
-            "description": "API version",
-            "content": {"application/json": {"example": {"version": "0.1.0"}}},
-        }
-    },
-)
-async def version() -> dict[str, str]:
-    """Return API version."""
-    return {"version": app.version}

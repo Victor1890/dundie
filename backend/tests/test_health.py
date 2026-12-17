@@ -77,3 +77,13 @@ def test_call_waits_while_a_probe_holds_the_slot():
         return waited
 
     assert run(go()) is True
+
+
+def test_api_version_is_gone_and_health_stays():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    assert client.get("/api/version").status_code == 404
+    body = client.get("/health").json()
+    assert {"status", "model_server"} <= body.keys()

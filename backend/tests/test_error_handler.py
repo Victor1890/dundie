@@ -2,43 +2,10 @@
 
 from __future__ import annotations
 
-from common.schemas.base import ErrorDetail, ErrorResponse, create_error_response
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
-
-# ---------------------------------------------------------------------------
-# Schema unit tests
-# ---------------------------------------------------------------------------
-
-
-def test_error_detail_fields():
-    """ErrorDetail holds code, message, details."""
-    d = ErrorDetail(code="UNAUTHENTICATED", message="Not authenticated.", details=None)
-    assert d.code == "UNAUTHENTICATED"
-    assert d.details is None
-
-
-def test_error_response_shape():
-    """ErrorResponse wraps ErrorDetail under `error` key."""
-    resp = ErrorResponse(error=ErrorDetail(code="BAD_REQUEST", message="Bad request."))
-    dumped = resp.model_dump()
-    assert dumped == {
-        "error": {
-            "code": "BAD_REQUEST",
-            "message": "Bad request.",
-            "details": None,
-        }
-    }
-
-
-def test_create_error_response():
-    """create_error_response convenience function."""
-    resp = create_error_response("CONFLICT", "Duplicate.", details="email taken")
-    assert resp.error.code == "CONFLICT"
-    assert resp.error.details == "email taken"
-
 
 # ---------------------------------------------------------------------------
 # HTTP handler tests — via TestClient against a minimal FastAPI app

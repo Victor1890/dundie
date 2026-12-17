@@ -1,17 +1,22 @@
-"""Global exception handlers — translates all errors to psm ErrorResponse shape."""
+"""Global exception handlers: every error becomes {"error": {"code", "message", "details"}}."""
 
 from __future__ import annotations
 
 import logging
 import os
+from typing import Any
 
-from common.schemas.base import ErrorDetail, ErrorResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
+
+
+def _error_body(code: str, message: str, details: Any = None) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message, "details": details}}
+
 
 # Status code → (code, message) mapping — matches psm pattern
 _ERROR_SWITCH: dict[int, tuple[str, str]] = {
@@ -43,9 +48,7 @@ async def http_exception_handler(
 
     return JSONResponse(
         status_code=exc.status_code,
-        content=ErrorResponse(
-            error=ErrorDetail(code=code, message=message, details=details)
-        ).model_dump(),
+        content=_error_body(code, message, details),
     )
 
 
@@ -63,13 +66,7 @@ async def validation_error_handler(
 
     return JSONResponse(
         status_code=400,
-        content=ErrorResponse(
-            error=ErrorDetail(
-                code="VALIDATION_ERROR",
-                message="Some fields are invalid.",
-                details=field_errors,
-            )
-        ).model_dump(),
+        content=_error_body("VALIDATION_ERROR", "Some fields are invalid.", field_errors),
     )
 
 
@@ -86,11 +83,5 @@ async def generic_exception_handler(
 
     return JSONResponse(
         status_code=500,
-        content=ErrorResponse(
-            error=ErrorDetail(
-                code="INTERNAL_SERVER_ERROR",
-                message="Unexpected error occurred.",
-                details=details,
-            )
-        ).model_dump(),
+        content=_error_body("INTERNAL_SERVER_ERROR", "Unexpected error occurred.", details),
     )
