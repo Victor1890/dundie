@@ -52,7 +52,6 @@ class AppConfig:
     host: str = "0.0.0.0"
     port: int = 4000
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
-    db_path: str = "dundie.db"
 
 
 def _parse_origins(raw: str) -> list[str]:
@@ -72,7 +71,6 @@ def get_config() -> AppConfig:
         host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "4000")),
         cors_origins=_parse_origins(os.environ.get("CORS_ORIGINS", "*")),
-        db_path=os.environ.get("DB_PATH", "dundie.db"),
         duplex=DuplexConfig(
             host=os.environ.get("DUPLEX_HOST", "127.0.0.1"),
             port=int(os.environ.get("DUPLEX_PORT", "4100")),

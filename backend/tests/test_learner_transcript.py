@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import numpy as np
 from core.transcript import (
@@ -112,20 +112,14 @@ class FakeRelay:
         pass
 
 
-def test_transcript_reaches_browser_and_is_saved_with_start_time():
+def test_transcript_reaches_browser():
     app = FastAPI()
     app.include_router(session_router.ws_router)
-    mgr = MagicMock()
-    mgr.pop_meta.return_value = MagicMock(session_db_id=7)
-    save = AsyncMock()
-
     def fake_transcribe(audio):
         return "I goed home", 0.9
 
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "get_session_manager", return_value=mgr),
-        patch.object(session_router, "save_message", save),
         patch.object(session_router, "_read_prompt", return_value="p"),
         patch.object(session_router, "_transcribe", fake_transcribe),
     ):
@@ -138,6 +132,3 @@ def test_transcript_reaches_browser_and_is_saved_with_start_time():
 
     assert msg["type"] == "full_transcription"
     assert msg["text"] == "I goed home"
-    args, kwargs = save.await_args
-    assert args[:3] == (7, "user", "I goed home")
-    assert isinstance(kwargs["created_at"], datetime)

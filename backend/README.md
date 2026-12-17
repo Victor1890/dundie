@@ -35,11 +35,10 @@ python -m app                 # backend on http://0.0.0.0:4000 (another terminal
 
 ## Call flow
 
-1. `POST /api/sessions` creates a session and returns `session_id`.
-2. The client opens `ws://localhost:4000/ws/transcriptions?session_id=<id>`.
-3. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
-4. The backend sends `session_ready` once the model is ready (about 5 to 6 s).
-5. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Emma's audio as binary frames and everything else as JSON.
+1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
+2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
+3. The backend sends `session_ready` with the `session_id` once the model is ready (about 5 to 6 s).
+4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Emma's audio as binary frames and everything else as JSON.
 
 ### Server to client messages
 
@@ -64,8 +63,7 @@ The models live in [`app/models.py`](app/models.py). The relay only sends the `i
 | ------ | -------------------- | -------------------------------------------------------------- |
 | `GET`  | `/health`            | `{"status": "ok", "model_server": "up"}`; `busy` during a call |
 | `GET`  | `/api/version`       | `{"version": "0.1.0"}`                                         |
-| `POST` | `/api/sessions`      | Create a session                                               |
-| `WS`   | `/ws/transcriptions` | The call (`?session_id=`)                                      |
+| `WS`   | `/ws/transcriptions` | The call (optional `?session_id=`)                             |
 
 ## Configuration
 
@@ -73,7 +71,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`, `DB_PATH`                 |
+| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`                            |
 | `DuplexConfig`     | `DUPLEX_HOST` (`127.0.0.1`), `DUPLEX_PORT` (`4100`), `DUPLEX_VOICE`, `DUPLEX_PROMPT_FILE` |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
 
@@ -89,8 +87,7 @@ backend/
 │   ├── config.py             frozen config tree
 │   ├── models.py             WebSocket message models
 │   ├── common/               error handlers, OpenAPI, responses
-│   ├── db/                   SQLAlchemy engine and models
-│   ├── domains/session/      router (REST + WS relay), service, manager, repository
+│   ├── domains/session/      router (the WS relay)
 │   ├── core/
 │   │   ├── duplex.py         relay to the model server, utterance tracker
 │   │   ├── transcript.py     learner transcript (faster-whisper, CPU)

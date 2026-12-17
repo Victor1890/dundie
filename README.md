@@ -97,7 +97,7 @@ dundie/
 │   │   ├── config.py        Frozen dataclass config tree
 │   │   ├── models.py        9 Pydantic WebSocket message models
 │   │   ├── errors.py        ErrorCode enum
-│   │   ├── domains/         auth, users, session (router, service, handler, manager, repository)
+│   │   ├── domains/         session (router)
 │   │   ├── core/            duplex, transcript, call_limits, llm, grammar, conversation
 │   │   └── prompts/         teachers/emma.txt (persona), grammar/analyze.txt (grammar analysis)
 │   ├── tests/               Unit tests (mocked, no GPU)

@@ -1,9 +1,9 @@
-"""Emma's words reach the browser and the history (issue #32), with a fake relay."""
+"""Emma's words reach the browser (issue #32), with a fake relay."""
 
 from __future__ import annotations
 
 import struct
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from domains.session import router as session_router
 from fastapi import FastAPI
@@ -26,17 +26,11 @@ class FakeRelay:
         pass
 
 
-def test_words_speaking_and_full_response_reach_browser_and_history():
+def test_words_speaking_and_full_response_reach_browser():
     app = FastAPI()
     app.include_router(session_router.ws_router)
-    mgr = MagicMock()
-    mgr.pop_meta.return_value = MagicMock(session_db_id=7)
-    save = AsyncMock()
-
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "get_session_manager", return_value=mgr),
-        patch.object(session_router, "save_message", save),
         patch.object(session_router, "_read_prompt", return_value="p"),
     ):
         with TestClient(app).websocket_connect("/ws/transcriptions?session_id=s1") as ws:
@@ -49,7 +43,6 @@ def test_words_speaking_and_full_response_reach_browser_and_history():
     texts = [s for s in seen if isinstance(s, str)]
     assert any('"assistant_text"' in t and "Hello" in t for t in texts)
     assert any('"speaking"' in t and "true" in t for t in texts)
-    save.assert_awaited_once_with(7, "assistant", "Hello there")
 
 
 def test_time_limit_sends_warning_then_call_ended_and_frees_the_slot():
@@ -57,14 +50,11 @@ def test_time_limit_sends_warning_then_call_ended_and_frees_the_slot():
 
     app = FastAPI()
     app.include_router(session_router.ws_router)
-    mgr = MagicMock()
-    mgr.pop_meta.return_value = MagicMock(session_db_id=None)
     cfg = MagicMock()
     cfg.call_limits = CallLimitsConfig(time_limit_s=0.5, silence_limit_s=100, warn_s=0.25)
 
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "get_session_manager", return_value=mgr),
         patch.object(session_router, "get_config", return_value=cfg),
         patch.object(session_router, "_read_prompt", return_value="p"),
     ):
@@ -103,14 +93,11 @@ def test_silence_ends_call_even_while_emma_talks():
 
     app = FastAPI()
     app.include_router(session_router.ws_router)
-    mgr = MagicMock()
-    mgr.pop_meta.return_value = MagicMock(session_db_id=None)
     cfg = MagicMock()
     cfg.call_limits = CallLimitsConfig(time_limit_s=100, silence_limit_s=0.5, warn_s=0.25)
 
     with (
         patch.object(session_router, "DuplexRelay", TalkingRelay),
-        patch.object(session_router, "get_session_manager", return_value=mgr),
         patch.object(session_router, "get_config", return_value=cfg),
         patch.object(session_router, "_read_prompt", return_value="p"),
     ):
