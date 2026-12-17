@@ -63,5 +63,5 @@
     "chat_id": null,
     "bot_identity": "Victor1890"
   },
-  "worker_backend": "claude-p"
+  "worker_backend": "workflow"
 }
