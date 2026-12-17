@@ -43,11 +43,8 @@ backend/app/
 ├── core/
 │   ├── duplex.py            DuplexRelay, UtteranceTracker, probe_model_server
 │   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
-│   ├── call_limits.py       time and silence limits with warnings
-│   ├── llm.py               OpenAI-compatible streaming client (Grammar Lab)
-│   ├── grammar.py           GrammarAnalyzer (Grammar Lab)
-│   └── conversation.py      turn history used by llm.py
-└── prompts/                 teachers/emma-duplex.txt, grammar/analyze.txt
+│   └── call_limits.py       time and silence limits with warnings
+└── prompts/                 teachers/emma-duplex.txt
 backend/duplex/              patches and C++ model server source
 backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 ```
@@ -58,7 +55,6 @@ backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
 - `SessionManager` only holds the metadata that `POST /sessions` stores until the WebSocket pops it. It builds nothing.
 - The learner transcript is a separate CPU path (`core/transcript.py`). It never blocks the audio relay.
-- Grammar Lab is off by default (`GRAMMAR_ENABLED`). `core/llm.py` and `core/grammar.py` stay for it.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 
 ## Conventions

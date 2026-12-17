@@ -17,7 +17,6 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 - **Learner transcript.** faster-whisper `small.en` on CPU cuts the learner's audio into utterances and saves them.
 - **Call limits.** A time limit and a silence limit warn one minute early and end the call with a reason.
 - **Microphone warnings.** Clipping and a muted microphone are reported to the client.
-- **Grammar Lab.** Off by default. Set `GRAMMAR_ENABLED=true` and an OpenAI-compatible LLM to turn it on.
 - **Health.** `GET /health` reports the model server as `up`, `busy` or `down`.
 
 ## Quick start
@@ -51,7 +50,6 @@ python -m app                 # backend on http://0.0.0.0:4000 (another terminal
 | `assistant_text`       | `text`                                               | A piece of Emma's words             |
 | `full_response`        | `text`, `latency_ms`                                 | Emma finished an utterance          |
 | `full_transcription`   | `text`, `confidence`, `latency_ms`                   | A learner utterance was transcribed |
-| `grammar_insight`      | `original`, `corrected`, `suggestions`, `latency_ms` | Grammar Lab result (when enabled)   |
 | `call_warning`         | `reason`, `seconds_left`                             | A limit is one minute away          |
 | `call_warning_cleared` |                                                      | The learner spoke again             |
 | `call_ended`           | `reason`                                             | A limit ended the call              |
@@ -78,8 +76,6 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 | `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`, `DB_PATH`                 |
 | `DuplexConfig`     | `DUPLEX_HOST` (`127.0.0.1`), `DUPLEX_PORT` (`4100`), `DUPLEX_VOICE`, `DUPLEX_PROMPT_FILE` |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
-| `LLMConfig`        | `LLM_BASE_URL`, `LLM_MODEL_ID`, `LLM_API_KEY` (Grammar Lab only)               |
-| `GrammarConfig`    | `GRAMMAR_ENABLED` (`false`), `GRAMMAR_MODEL_ID`                                |
 
 ## Layout
 
@@ -98,9 +94,8 @@ backend/
 │   ├── core/
 │   │   ├── duplex.py         relay to the model server, utterance tracker
 │   │   ├── transcript.py     learner transcript (faster-whisper, CPU)
-│   │   ├── call_limits.py    time and silence limits
-│   │   └── llm.py, grammar.py, conversation.py    Grammar Lab
-│   └── prompts/              emma-duplex.txt, grammar/analyze.txt
+│   │   └── call_limits.py    time and silence limits
+│   └── prompts/              emma-duplex.txt
 └── tests/                    unit tests, mocked, no GPU
 ```
 
