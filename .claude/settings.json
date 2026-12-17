@@ -108,7 +108,13 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git rebase:*)"
+      "Bash(git rebase:*)",
+      "Bash(git -C:*)",
+      "Bash(ruff:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(mypy:*)",
+      "Bash(uv run mypy:*)",
+      "Edit(/tmp/**)"
     ]
   }
 }
