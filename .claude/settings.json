@@ -63,7 +63,10 @@
     ]
   },
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
+      "Edit(.claude/worktrees/**)",
+      "Write(.claude/worktrees/**)",
       "Bash(gh issue view:*)",
       "Bash(gh issue edit:*)",
       "Bash(gh issue comment:*)",
@@ -99,7 +102,13 @@
       "Bash(bash .claude/bin/super-board-env-check.sh:*)",
       "Bash(pnpm test:*)",
       "Bash(uv run pytest:*)",
-      "Bash(rm -rf:*)"
+      "Bash(rm -rf:*)",
+      "Bash(rm:*)",
+      "Bash(git rm:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git rebase:*)"
     ]
   }
 }
