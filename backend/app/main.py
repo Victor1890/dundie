@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from common.exceptions import register_exception_handlers
 from config import get_config
 from core.duplex import probe_model_server
 from fastapi import FastAPI
@@ -40,8 +39,6 @@ app = FastAPI(
     openapi_url="/openapi.json",
     lifespan=lifespan,
 )
-
-register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
