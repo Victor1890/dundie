@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from common.exceptions import register_exception_handlers
 from common.openapi import custom_openapi
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
-from config import get_config, validate_config
+from config import get_config
 from core.duplex import probe_model_server
 from db.database import Database, create_engine, init_db
 from fastapi import APIRouter, FastAPI
@@ -25,10 +25,6 @@ _db: Database | None = None
 async def lifespan(_app: FastAPI):
     """Application lifespan handler."""
     global _db
-
-    warnings = validate_config(_config)
-    for w in warnings:
-        logger.warning(w)
 
     logger.info("Starting voice assistant")
     logger.info(f"Config: host={_config.host}, port={_config.port}")
