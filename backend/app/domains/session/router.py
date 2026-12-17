@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from datetime import datetime
 
 from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
@@ -77,10 +78,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     global _call_active
     await websocket.accept()
 
-    session_id = websocket.query_params.get("session_id")
-    if not session_id:
-        await websocket.close(code=4400, reason="missing session_id query param")
-        return
+    session_id = websocket.query_params.get("session_id") or str(uuid.uuid4())
 
     t0 = time.perf_counter()
 
