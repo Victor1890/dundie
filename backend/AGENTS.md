@@ -34,12 +34,8 @@ backend/app/
 ├── config.py                frozen dataclass config tree (AppConfig root)
 ├── models.py                Pydantic WebSocket message models + ErrorCode
 ├── common/                  exception handlers, OpenAPI, swagger responses, base schemas
-├── db/                      async SQLAlchemy engine and models (Session, Message)
 ├── domains/session/
-│   ├── router.py            POST /sessions + WS /ws/transcriptions (the relay)
-│   ├── service.py           create_session, get_session_manager() lazy singleton
-│   ├── manager.py           SessionManager: metadata between POST and WS connect
-│   └── repository.py        create_db_session, save_message, close_db_session
+│   ├── router.py            WS /ws/transcriptions (the relay)
 ├── core/
 │   ├── duplex.py            DuplexRelay, UtteranceTracker, probe_model_server
 │   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
@@ -53,7 +49,7 @@ backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
-- `SessionManager` only holds the metadata that `POST /sessions` stores until the WebSocket pops it. It builds nothing.
+- The backend is stateless: no database, no `POST /sessions`. The WebSocket generates the `session_id`.
 - The learner transcript is a separate CPU path (`core/transcript.py`). It never blocks the audio relay.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 

@@ -6,7 +6,7 @@ Real-time voice assistant for learning English. The learner speaks to Emma, an A
 
 | App | Stack | Port |
 |---|---|---|
-| `backend/` | Python 3.10+, FastAPI, SQLAlchemy async (SQLite), cookie JWT auth | 4000 |
+| `backend/` | Python 3.10+, FastAPI, stateless (no database) | 4000 |
 | `frontend/` | TanStack Start, React 19, Vite, Tailwind v4, Zustand, Biome | 3000 |
 
 ## Pipeline

@@ -1,4 +1,4 @@
-"""Session domain router — REST POST /sessions + WS /ws/transcriptions."""
+"""Session domain router — WS /ws/transcriptions."""
 
 from __future__ import annotations
 
@@ -7,15 +7,11 @@ import time
 import uuid
 from datetime import datetime
 
-from common.swagger.responses import COMMON_GET_ERROR_RESPONSES
 from config import get_config
 from core.call_limits import CallLimits
 from core.duplex import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
 from core.transcript import LearnerTranscript
 from core.transcript import transcribe_cpu as _transcribe
-from domains.session.repository import save_message
-from domains.session.service import SessionResponse, get_session_manager
-from domains.session.service import create_session as create_session_service
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from models import (
     AssistantText,
@@ -33,30 +29,8 @@ from models import (
 
 logger = logging.getLogger(__name__)
 
-# REST routes — included in api_router (api/routes.py)
-route = APIRouter(prefix="/sessions", tags=["session"])
-
 # WS routes — mounted directly in main.py
 ws_router = APIRouter()
-
-
-@route.post(
-    "",
-    response_model=SessionResponse,
-    summary="Create a new session",
-    description=(
-        "Create a new session. Returns session_id to use when connecting to /ws/transcriptions."
-    ),
-    responses={
-        **COMMON_GET_ERROR_RESPONSES,
-    },
-)
-async def create_session() -> SessionResponse:
-    """Create a new session.
-
-    Returns the session_id to use when connecting to /ws/transcriptions.
-    """
-    return await create_session_service()
 
 
 _call_active = False  # one call at a time, like the model server
@@ -103,34 +77,27 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     tracker: UtteranceTracker | None = None
     transcript: LearnerTranscript | None = None
     limits: CallLimits | None = None
-    session_db_id = get_session_manager().pop_meta(session_id).session_db_id
     try:
 
         async def on_speaking(speaking: bool) -> None:
             await websocket.send_json(Speaking(speaking=speaking).model_dump())
 
         async def on_utterance(text: str) -> None:
-            if session_db_id is not None:
-                await save_message(session_db_id, "assistant", text)
             try:
                 await websocket.send_json(FullResponse(text=text, latency_ms=ms()).model_dump())
-            except Exception:  # call already over; the message is saved
+            except Exception:  # call already over
                 pass
 
         tracker = UtteranceTracker(on_speaking, on_utterance)
 
         async def on_learner_text(text: str, confidence: float, started: datetime) -> None:
-            if session_db_id is not None:
-                await save_message(
-                    session_db_id, "user", text, confidence=confidence, created_at=started
-                )
             try:
                 await websocket.send_json(
                     FullTranscription(
                         text=text, confidence=confidence, latency_ms=ms()
                     ).model_dump()
                 )
-            except Exception:  # call already over; the message is saved
+            except Exception:  # call already over
                 pass
 
         async def on_warning(reason: str, seconds_left: int) -> None:
