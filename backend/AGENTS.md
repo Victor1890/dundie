@@ -12,6 +12,8 @@ Design: `docs/specs/personaplex-integration.md` and `docs/adr/0001-personaplex-t
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
+**Target design:** `docs/adr/0002-stateless-feature-module-backend.md`. The backend is moving to a stateless layout with one module per feature. The layout below is the current state until that work lands. Do not add a database, an ORM or a layer folder.
+
 ## Setup & commands
 
 ```bash
