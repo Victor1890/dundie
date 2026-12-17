@@ -81,18 +81,14 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 	const isMutedRef = useRef(false);
 	const micMonitorRef = useRef<MicMonitor>(new MicMonitor(setMicWarning));
 
-	const { isMuted, isCallActive, isListening, setIsListening, sessionId } = useVoiceChatStore();
+	const { isMuted, isCallActive, isListening, setIsListening, setSessionId } = useVoiceChatStore();
 
 	const ensureWebSocketManager = (): WebSocketConnectionManager => {
 		if (websocketManagerRef.current) {
 			return websocketManagerRef.current;
 		}
 
-		if (!sessionId) {
-			throw new Error("No session ID available for WebSocket connection");
-		}
-
-		const wsUrl = `${appConfig.wsUrl}/transcriptions?session_id=${sessionId}`;
+		const wsUrl = `${appConfig.wsUrl}/transcriptions`;
 
 		const manager = new WebSocketConnectionManager({
 			onError: ({ key, error }) => {
@@ -139,6 +135,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 					return playAudioChuck?.(data.audio);
 				}
 				if (data.type === "session_ready") {
+					setSessionId(data.session_id);
 					micMonitorRef.current.start(performance.now());
 				}
 				onTextReceived?.(data);
@@ -252,7 +249,7 @@ export function useWebSocketStream(options: WebSocketStreamOptions = {}): {
 			}
 			stopWebSocket("Component unmount / call cleanup");
 		};
-	}, [isCallActive, sessionId]);
+	}, [isCallActive]);
 
 	useEffect(() => {
 		if (isCallActive) {

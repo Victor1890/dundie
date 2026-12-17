@@ -7,7 +7,7 @@ import { CallControls } from "../components/Controls";
 import { GrammarLabPanel } from "../components/GrammarLabPanel";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { TranscriptTab } from "../components/TranscriptTab";
-import { useAudioAnalyser, useCreateSession, useWebSocketStream } from "../hooks";
+import { useAudioAnalyser, useWebSocketStream } from "../hooks";
 import { useConversationActivity } from "../hooks/useConversationActivity";
 import { AudioPlaybackService } from "../libs/audio-playback";
 import { errorText, OVERLOADED_TEXT } from "../libs/call-errors";
@@ -30,7 +30,6 @@ export function VoiceAvatarPage() {
 		toggleMute,
 		setIsCallActive,
 		setIsSpeaking,
-		setSessionId,
 		setLatency,
 		incrementDuration,
 	} = useVoiceChatStore();
@@ -65,7 +64,6 @@ export function VoiceAvatarPage() {
 
 	const { volume } = useAudioAnalyser(isCallActive);
 	const [activeTab, setActiveTab] = useState<"transcript" | "insights">("transcript");
-	const createSession = useCreateSession();
 
 	const { micWarning } = useWebSocketStream({
 		playAudioChuck: (rawAudio) => {
@@ -151,15 +149,10 @@ export function VoiceAvatarPage() {
 
 	const handleStartCall = async () => {
 		setEndedNotice(null);
-		createSession.mutate(undefined, {
-			onSuccess: (response) => {
-				setSessionId(response.session_id);
-				audioPlayerRef.current = new AudioPlaybackService();
-				startedRef.current = false;
-				setIsConnecting(true);
-				setIsCallActive(true);
-			},
-		});
+		audioPlayerRef.current = new AudioPlaybackService();
+		startedRef.current = false;
+		setIsConnecting(true);
+		setIsCallActive(true);
 	};
 
 	const handleEndCall = () => {
@@ -205,7 +198,7 @@ export function VoiceAvatarPage() {
 						{endedNotice}
 					</p>
 				)}
-				<StartCallScreen onStartCall={() => handleStartCall()} isStarting={createSession.isPending} />
+				<StartCallScreen onStartCall={() => handleStartCall()} />
 			</div>
 		);
 	}
