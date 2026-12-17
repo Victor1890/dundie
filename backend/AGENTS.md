@@ -30,10 +30,10 @@ mypy app
 
 ```
 backend/app/
-├── main.py                  FastAPI app, lifespan, /health, /api/version
+├── main.py                  FastAPI app, lifespan, /health
 ├── config.py                frozen dataclass config tree (AppConfig root)
 ├── models.py                Pydantic WebSocket message models + ErrorCode
-├── common/                  exception handlers, OpenAPI, swagger responses, base schemas
+├── common/                  exception handlers
 ├── domains/session/
 │   ├── router.py            WS /ws/transcriptions (the relay)
 ├── core/
@@ -58,7 +58,6 @@ backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 - Type hints everywhere. `logging`, never `print()`.
 - Frozen dataclasses for config; do not make config mutable.
 - Every WebSocket message goes through a Pydantic model in `models.py`, never a raw dict. A new message type gets a model in the same change.
-- Every REST endpoint has `responses=`, `summary=`, `description=` (see `common/swagger/responses.py`).
 - Errors follow `{"error": {"code", "message", "details"}}` through the global handlers in `common/exceptions/handlers.py`.
 - `pyproject.toml` inline tables use `=`, not `:` (`package-dir = {"" = "app"}`).
 - Grep the whole repo, including `tests/`, for every call site before finishing a signature change.

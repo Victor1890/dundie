@@ -62,7 +62,6 @@ The models live in [`app/models.py`](app/models.py). The relay only sends the `i
 | Method | Path                 | Description                                                    |
 | ------ | -------------------- | -------------------------------------------------------------- |
 | `GET`  | `/health`            | `{"status": "ok", "model_server": "up"}`; `busy` during a call |
-| `GET`  | `/api/version`       | `{"version": "0.1.0"}`                                         |
 | `WS`   | `/ws/transcriptions` | The call (optional `?session_id=`)                             |
 
 ## Configuration
