@@ -1,4 +1,4 @@
-"""Session domain router — WS /ws/transcriptions."""
+"""WS /ws/transcriptions: one call at a time."""
 
 from __future__ import annotations
 
@@ -7,13 +7,8 @@ import time
 import uuid
 from datetime import datetime
 
-from config import get_config
-from core.call_limits import CallLimits
-from core.duplex import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
-from core.transcript import LearnerTranscript
-from core.transcript import transcribe_cpu as _transcribe
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from models import (
+from call.limits import CallLimits
+from call.messages import (
     AssistantText,
     CallEnded,
     CallWarning,
@@ -26,11 +21,15 @@ from models import (
     SessionReady,
     Speaking,
 )
+from call.relay import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
+from call.transcript import LearnerTranscript
+from call.transcript import transcribe_cpu as _transcribe
+from config import get_config
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger(__name__)
 
-# WS routes — mounted directly in main.py
-ws_router = APIRouter()
+router = APIRouter()
 
 
 _call_active = False  # one call at a time, like the model server
@@ -46,7 +45,7 @@ def _read_prompt(path: str) -> str:
         return f.read().strip()
 
 
-@ws_router.websocket("/ws/transcriptions")
+@router.websocket("/ws/transcriptions")
 async def ws_endpoint_transcription(websocket: WebSocket):
     """Relay browser audio to the model server and Emma's audio back."""
     global _call_active

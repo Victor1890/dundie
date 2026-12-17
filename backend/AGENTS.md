@@ -12,7 +12,7 @@ Design: `docs/specs/personaplex-integration.md` and `docs/adr/0001-personaplex-t
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
-**Target design:** `docs/adr/0002-stateless-feature-module-backend.md`. The backend is moving to a stateless layout with one module per feature. The layout below is the current state until that work lands. Do not add a database, an ORM or a layer folder.
+**Design:** `docs/adr/0002-stateless-feature-module-backend.md`. The backend is stateless, with one module per feature. Do not add a database, an ORM or a layer folder.
 
 ## Setup & commands
 
@@ -30,15 +30,15 @@ mypy app
 
 ```
 backend/app/
-├── main.py                  FastAPI app, lifespan, /health
+├── main.py                  FastAPI app, lifespan, CORS, router wiring
 ├── config.py                frozen dataclass config tree (AppConfig root)
-├── models.py                Pydantic WebSocket message models + ErrorCode
-├── domains/session/
-│   ├── router.py            WS /ws/transcriptions (the relay)
-├── core/
-│   ├── duplex.py            DuplexRelay, UtteranceTracker, probe_model_server
+├── health/router.py         GET /health
+├── call/
+│   ├── router.py            WS /ws/transcriptions, one-call lock
+│   ├── relay.py             DuplexRelay, UtteranceTracker, probe_model_server
 │   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
-│   └── call_limits.py       time and silence limits with warnings
+│   ├── limits.py            time and silence limits with warnings
+│   └── messages.py          Pydantic WebSocket message models + ErrorCode
 └── prompts/                 teachers/emma-duplex.txt
 backend/duplex/              patches and C++ model server source
 backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
@@ -49,14 +49,14 @@ backend/scripts/             setup-duplex.sh, run-duplex.sh, release.py
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
 - The backend is stateless: no database, no `POST /sessions`. The WebSocket generates the `session_id`.
-- The learner transcript is a separate CPU path (`core/transcript.py`). It never blocks the audio relay.
+- The learner transcript is a separate CPU path (`call/transcript.py`). It never blocks the audio relay.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 
 ## Conventions
 
 - Type hints everywhere. `logging`, never `print()`.
 - Frozen dataclasses for config; do not make config mutable.
-- Every WebSocket message goes through a Pydantic model in `models.py`, never a raw dict. A new message type gets a model in the same change.
+- Every WebSocket message goes through a Pydantic model in `call/messages.py`, never a raw dict. A new message type gets a model in the same change.
 - REST errors use FastAPI defaults (`{"detail": ...}`). There is no custom error envelope.
 - `pyproject.toml` inline tables use `=`, not `:` (`package-dir = {"" = "app"}`).
 - Grep the whole repo, including `tests/`, for every call site before finishing a signature change.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from core.call_limits import CallLimits
+from call.limits import CallLimits
 
 
 def make(time_limit, silence_limit, warn):

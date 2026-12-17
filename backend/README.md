@@ -55,7 +55,7 @@ python -m app                 # backend on http://0.0.0.0:4000 (another terminal
 | `overloaded`           | `latency_ms`                                         | The relay dropped audio under load  |
 | `error`                | `code`, `message`, `retryable`, `latency_ms`         | `busy`, model server error          |
 
-The models live in [`app/models.py`](app/models.py). The relay only sends the `internal_error` code.
+The models live in [`app/call/messages.py`](app/call/messages.py). The relay only sends the `internal_error` code.
 
 ## REST endpoints
 
@@ -82,14 +82,15 @@ backend/
 ├── scripts/                  setup-duplex.sh, run-duplex.sh, release.py
 ├── duplex/                   patches and the model server source (C++)
 ├── app/
-│   ├── main.py               FastAPI app, lifespan, /health
+│   ├── main.py               FastAPI app, lifespan, router wiring
 │   ├── config.py             frozen config tree
-│   ├── models.py             WebSocket message models
-│   ├── domains/session/      router (the WS relay)
-│   ├── core/
-│   │   ├── duplex.py         relay to the model server, utterance tracker
+│   ├── health/               GET /health
+│   ├── call/
+│   │   ├── router.py         WS /ws/transcriptions, one-call lock
+│   │   ├── relay.py          relay to the model server, utterance tracker
 │   │   ├── transcript.py     learner transcript (faster-whisper, CPU)
-│   │   └── call_limits.py    time and silence limits
+│   │   ├── limits.py         time and silence limits
+│   │   └── messages.py       WebSocket message models
 │   └── prompts/              emma-duplex.txt
 └── tests/                    unit tests, mocked, no GPU
 ```

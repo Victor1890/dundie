@@ -5,8 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
-from config import DuplexConfig
-from core.duplex import (
+from call.relay import (
     AUDIO,
     BUSY,
     END,
@@ -20,6 +19,7 @@ from core.duplex import (
     _frame,
     _read_frame,
 )
+from config import DuplexConfig
 
 
 def run(coro):
@@ -183,7 +183,7 @@ def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monke
 
 import struct
 
-from core.duplex import UtteranceTracker, output_level
+from call.relay import UtteranceTracker, output_level
 
 
 def _frame_of(value: float) -> bytes:
@@ -256,7 +256,7 @@ def test_flush_ends_an_open_utterance_and_empty_flush_does_nothing():
 
 
 def test_feed_drops_input_older_than_400ms_and_reports_overload():
-    from core.duplex import MAX_BUFFER_BYTES
+    from call.relay import MAX_BUFFER_BYTES
 
     relay = DuplexRelay(
         DuplexConfig(), "prompt B",

@@ -3,8 +3,8 @@
 import asyncio
 import sys
 
+from call.relay import BUSY, _frame, probe_model_server
 from config import DuplexConfig
-from core.duplex import BUSY, _frame, probe_model_server
 
 
 def run(coro):
@@ -61,7 +61,7 @@ def test_health_route_does_not_import_torch():
 
 
 def test_call_waits_while_a_probe_holds_the_slot():
-    from core import duplex
+    from call import relay as duplex
 
     async def go():
         duplex._probing = True
