@@ -85,7 +85,6 @@ backend/
 │   ├── main.py               FastAPI app, lifespan, /health
 │   ├── config.py             frozen config tree
 │   ├── models.py             WebSocket message models
-│   ├── common/               error handlers, OpenAPI, responses
 │   ├── domains/session/      router (the WS relay)
 │   ├── core/
 │   │   ├── duplex.py         relay to the model server, utterance tracker
