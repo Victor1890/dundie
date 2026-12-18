@@ -43,13 +43,10 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts` `envPrefix`). C
 
 | Variable             | Default                        | Description                                                                 |
 | -------------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| `DD_PROXY`           | `false`                        | `"true"` routes API calls through the frontend URL (Vite dev proxy); otherwise hits the backend directly |
-| `DD_FRONTEND_URL`    | `http://localhost:3000`        | Frontend origin, used as the API base when `DD_PROXY=true`                  |
-| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin, used as the API base when `DD_PROXY=false`, and for the WebSocket |
-| `DD_API_BASE_URL`    | `/api`                         | REST API path prefix appended to the service URL                           |
+| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin; the WebSocket base derives from it |
 | `DD_WS_BASE_URL`     | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                                            |
 
-All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build must set `DD_BACKEND_URL`, `DD_FRONTEND_URL` and `DD_API_BASE_URL`, or it throws at startup.
+All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build must set `DD_BACKEND_URL`, or it throws at startup.
 
 ### Building for production
 
@@ -70,7 +67,6 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
         └─ VoiceAvatarPage       src/modules/voice-avatar/pages/index.tsx
            ├─ useCreateSession   POST /api/v1/sessions to get session_id
            ├─ useWebSocketStream  mic capture, WS send/receive, message routing
-           ├─ useAudioAnalyser    RMS volume for visualizer
            ├─ AudioPlaybackService TTS chunk queue + gapless playback
            ├─ AuroraCanvas        Canvas2D orb visualization
            ├─ CallStatusHud       active-call status pill
@@ -114,9 +110,7 @@ routes/__root.tsx                 RootDocument (html shell + TanStack devtools)
 
 - **Capture.** `public/worklets/audio-processor.js` accumulates 4096 float32 samples per message, posted as a transferable `ArrayBuffer`. Runs off the main thread.
 - **Playback.** `AudioPlaybackService` (`src/modules/voice-avatar/libs/audio-playback.ts`) wraps a 24 kHz `AudioContext`, decodes incoming `ArrayBuffer` chunks to `Float32Array`, and schedules them via `AudioBufferSourceNode` with monotonic `nextPlayTime` to avoid gaps. `stop()` cancels all scheduled nodes; `destroy()` closes the context.
-- **Visualization.** `useAudioAnalyser` opens a *separate* `getUserMedia` stream + `AnalyserNode` (fftSize 256, smoothing 0.8) and pushes RMS volume on `requestAnimationFrame`. `AuroraCanvas` reads the smoothed volume and scales the orb.
 
-> Two mic captures happen in parallel (`useWebSocketStream` for transport, `useAudioAnalyser` for visualization). Both request `echoCancellation`/`noiseSuppression`. Works, but double-allocates audio tracks.
 
 ### State
 
@@ -163,7 +157,7 @@ Handled in `useWebSocketStream`'s `WsMessage` discriminated union:
 ```
 frontend/
 ├── .cta.json                          TanStack Start scaffold manifest
-├── .env.example                       env vars (DD_PROXY, DD_FRONTEND_URL, DD_BACKEND_URL, DD_API_BASE_URL, DD_WS_BASE_URL)
+├── .env.example                       env vars (DD_BACKEND_URL, DD_WS_BASE_URL)
 ├── .npmrc                             pnpm: save-exact, engine-strict, ignore-scripts, min-release-age
 ├── .nvmrc                             Node v22.21.1
 ├── biome.json                         Biome config: tabs, 120 cols, double quotes, semicolons
@@ -192,7 +186,7 @@ frontend/
     │   ├── styles/globals.css         Tailwind v4 entry + semantic tokens (oklch)
     │   └── utils/
     │       ├── constants/error-message.ts  Spanish-language error message map (legacy)
-    │       └── functions/             cn.ts, fetch.ts (BaseFetchProvider), url.ts, websocket.ts, time.ts
+    │       └── functions/             cn.ts, url.ts, websocket.ts
     └── modules/
         └── voice-avatar/
             ├── constant.ts            ASSISTANT_NAME = "Emma"
@@ -213,7 +207,6 @@ frontend/
             │   └── SyncIndicator.tsx     ⚠ unused
             ├── hooks/
             │   ├── useWebSocketStream.ts mic capture + WS send/receive + message routing
-            │   ├── useAudioAnalyser.ts   separate mic stream → RMS volume for visualizer
             │   └── useSpeechRecognition.ts ⚠ dead — refs a store field that doesn't exist (see limitations)
             ├── libs/
             │   ├── audio-playback.ts     AudioPlaybackService (24k PCM queue + gapless schedule)
@@ -225,7 +218,6 @@ frontend/
             │   ├── voiceChat.store.ts   call state machine
             │   ├── lyric.store.ts        ILyric[] for transcript
             │   ├── grammar.store.ts      GrammarInsight[] for grammar insights
-            │   ├── user.store.ts         ⚠ unused
             │   └── index.ts
             └── utils/format.ts
 ```
@@ -285,7 +277,6 @@ This is a working prototype with several stubs and landmines. Verified against `
 ### Dead code (never imported by the page)
 
 - **`useSpeechRecognition`** — exported from `hooks/index.ts` but imported nowhere. Worse, it calls `setCurrentTranscript` and reads `currentTranscript` from `useVoiceChatStore`, but **`voiceChat.store.ts` has no `currentTranscript` field**. It will crash on first render. Don't wire it in without fixing the store.
-- **`useUserStore`** (`user.store.ts`) — exported, never imported outside `store/index.ts`.
 - **`sessionProvider` / `createNewSession`** (`services/api.ts`) — exported, never imported. The REST API path is unused; the app only talks to the WS endpoint.
 - **`PreCallModal`** — only appears in commented-out imports in `pages/index.tsx`.
 - **`ChatDisplay`**, **`SupportRecognition`**, **`SyncIndicator`** — components that exist but aren't rendered.
@@ -298,9 +289,6 @@ This is a working prototype with several stubs and landmines. Verified against `
 
 ### Configuration holes
 
-- **Double mic capture.** `useWebSocketStream` and `useAudioAnalyser` each call `getUserMedia` independently — two audio tracks, two `AudioContext`s. Consolidate into one stream if you see permission prompts or echo.
-- **No CORS/proxy for WS.** WebSocket doesn't enforce CORS, but the REST path (`BaseFetchProvider`) will hit the backend directly when `DD_PROXY=false`. Set `DD_PROXY=true` and wire a Vite proxy in `vite.config.ts` to avoid browser same-origin issues with the REST API (currently unused, but the infra is there).
-- **Error message map is in Spanish** (`error-message.ts`). Inconsistent with the rest of the English UI.
 
 ## Contributing
 
