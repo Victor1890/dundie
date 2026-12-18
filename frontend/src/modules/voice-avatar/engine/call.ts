@@ -1,3 +1,4 @@
+import { errorText } from "../libs/call-errors";
 import { useCallStore } from "../store/call.store";
 import { applyMessage } from "./messages";
 import { browserPorts } from "./runtime";
@@ -10,7 +11,10 @@ export const call = createCallSession(browserPorts, {
 			wasLive: () => call.getSnapshot().status === "live",
 			endCall: (notice) => endCall(notice),
 		}),
-	onError: (message) => console.error("[call]", message),
+	onError: (message) => {
+		console.error("[call]", message);
+		endCall(errorText(message, call.getSnapshot().status === "live"));
+	},
 });
 
 export function startCall() {
