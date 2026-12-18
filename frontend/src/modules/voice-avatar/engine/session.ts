@@ -1,0 +1,111 @@
+import { micLevel } from "../libs/mic-level";
+import { MicMonitor } from "../libs/mic-monitor";
+import type { CallEvents, CallPorts, CallSnapshot, MicPort, PlayerPort, SocketPort } from "./types";
+
+/**
+ * One voice call: socket, microphone and reply player. Plain TypeScript, so it runs without React.
+ * Every `start` and `stop` bumps `epoch`; a slow step that finishes late sees a new
+ * epoch and discards its result instead of reviving a cancelled call.
+ */
+export function createCallSession(ports: CallPorts, events: CallEvents) {
+	let snapshot: CallSnapshot = { status: "idle", micWarning: null, muted: false };
+	let epoch = 0;
+	let socketOpen = false;
+	let socket: SocketPort | null = null;
+	let mic: MicPort | null = null;
+	let player: PlayerPort | null = null;
+	const listeners = new Set<() => void>();
+	/** Mic loudness (0..1). Written per chunk, read per frame; never in the snapshot. */
+	const level = { current: 0 };
+
+	const monitor = new MicMonitor((micWarning) => set({ micWarning }));
+
+	function set(patch: Partial<CallSnapshot>) {
+		snapshot = { ...snapshot, ...patch };
+		for (const listener of listeners) listener();
+	}
+
+	function onChunk(samples: Float32Array) {
+		monitor.push(samples, ports.now());
+		level.current = snapshot.muted ? 0 : micLevel(samples);
+		if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
+	}
+
+	function start() {
+		if (snapshot.status !== "idle") return;
+		const mine = ++epoch;
+		set({ status: "connecting" });
+		player = ports.openPlayer();
+
+		socket = ports.openSocket({
+			onOpen: () => {
+				if (mine === epoch) socketOpen = true;
+			},
+			onClose: () => {
+				if (mine === epoch) socketOpen = false;
+			},
+			onMessage: (message) => {
+				if (mine !== epoch) return;
+				if (message.type === "audio") return player?.enqueue(message.audio);
+				if (message.type === "session_ready") {
+					monitor.start(ports.now());
+					set({ status: "live" });
+				}
+				events.onMessage(message);
+			},
+			onError: (message) => {
+				if (mine === epoch) events.onError(message);
+			},
+		});
+
+		ports.openMic(onChunk).then(
+			(opened) => {
+				if (mine !== epoch) {
+					opened.close();
+					return;
+				}
+				mic = opened;
+				opened.setEnabled(!snapshot.muted);
+			},
+			(err: unknown) => {
+				if (mine === epoch) events.onError(err instanceof Error ? err.message : "unknown");
+			},
+		);
+	}
+
+	function stop(reason = "Call stopped") {
+		epoch++;
+		socketOpen = false;
+		level.current = 0;
+		monitor.reset();
+		mic?.close();
+		mic = null;
+		player?.close();
+		player = null;
+		socket?.close(reason);
+		socket = null;
+		if (snapshot.status !== "idle") set({ status: "idle", micWarning: null });
+	}
+
+	function toggleMute() {
+		const muted = !snapshot.muted;
+		if (muted) level.current = 0;
+		monitor.setMuted(muted, ports.now());
+		mic?.setEnabled(!muted);
+		set({ muted });
+	}
+
+	return {
+		start,
+		stop,
+		toggleMute,
+		level: level as { readonly current: number },
+		getSnapshot: () => snapshot,
+		subscribe(listener: () => void) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+}
