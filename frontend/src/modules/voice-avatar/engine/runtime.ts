@@ -20,13 +20,14 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 		},
 		onStateChange: ({ state }) => {
 			if (state === "open") handlers.onOpen();
-			else if (state === "closed") handlers.onClose();
+			else if (state === "closed" || state === "failed") handlers.onClose();
 		},
 	});
 	manager.registerEndpoint<ServerMessage, ArrayBuffer>({
 		key: KEY,
 		url: `${appConfig.wsUrl}/transcriptions`,
 		serializeMessage: (data) => data as unknown as string,
+		reconnect: { enabled: false },
 		parseMessage,
 		onMessage: handlers.onMessage,
 	});

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { errorText } from "../libs/call-errors";
 import { createCallSession } from "./session";
 import type { CallEvents, CallPorts, MicPort, PlayerPort, ServerMessage, SocketHandlers, SocketPort } from "./types";
 
@@ -59,6 +60,35 @@ describe("call session: lifecycle", () => {
 		expect(s.getSnapshot().status).toBe("idle");
 		expect(socket.close).toHaveBeenCalledTimes(1);
 		expect(player.close).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports a socket close before session_ready as a failed start", () => {
+		const s = make();
+		s.start();
+		handlers.onClose();
+		expect(events.onError).toHaveBeenCalledTimes(1);
+		expect(errorText(events.onError.mock.calls[0][0], false)).toBe("The call could not start. Try again in a moment.");
+	});
+
+	it("reports a socket close mid-call as an unexpected end", () => {
+		const s = make();
+		s.start();
+		handlers.onOpen();
+		handlers.onMessage(ready);
+		handlers.onClose();
+		expect(events.onError).toHaveBeenCalledTimes(1);
+		expect(errorText(events.onError.mock.calls[0][0], s.getSnapshot().status === "live")).toBe(
+			"The call ended unexpectedly.",
+		);
+	});
+
+	it("ignores a socket close after stop", () => {
+		const s = make();
+		s.start();
+		handlers.onOpen();
+		s.stop();
+		handlers.onClose();
+		expect(events.onError).not.toHaveBeenCalled();
 	});
 
 	it("opens one mic and one socket when start is called twice", () => {
