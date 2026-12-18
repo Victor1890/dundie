@@ -6,14 +6,27 @@ export function useCallSnapshot() {
 	return useSyncExternalStore(call.subscribe, call.getSnapshot, call.getSnapshot);
 }
 
-/** Whole seconds since `startedAt`. Only the component that shows it re-renders each second. */
-export function useElapsedSeconds(startedAt: number | null): number {
-	const [now, setNow] = useState(() => Date.now());
+/** Whole seconds of call time since `startedAt`. The clock stops while `paused`. */
+export function useActiveSeconds(startedAt: number | null, paused: boolean): number {
+	const [ms, setMs] = useState(0);
+
+	useEffect(() => setMs(0), [startedAt]);
+
 	useEffect(() => {
-		if (startedAt === null) return;
-		setNow(Date.now());
-		const id = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(id);
-	}, [startedAt]);
-	return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
+		if (startedAt === null || paused) return;
+		let last = Date.now();
+		const add = () => {
+			const now = Date.now();
+			const delta = now - last;
+			last = now;
+			setMs((total) => total + delta);
+		};
+		const id = setInterval(add, 1000);
+		return () => {
+			clearInterval(id);
+			add();
+		};
+	}, [startedAt, paused]);
+
+	return Math.floor(ms / 1000);
 }

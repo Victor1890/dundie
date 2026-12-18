@@ -35,7 +35,7 @@ export function CallScreen() {
 	return (
 		<div className="h-full bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden min-h-0">
 			<div className="flex-1 flex flex-col items-center justify-between p-6 md:p-8 relative border-b lg:border-b-0 lg:border-r border-hairline bg-background min-h-0">
-				<CallStatusHud activity={activity} startedAt={startedAt} latency={latency} />
+				<CallStatusHud activity={activity} startedAt={startedAt} latency={latency} paused={muted} />
 
 				{micWarning && (
 					<p role="status" className={cn(NOTICE, "top-16")}>
