@@ -14,6 +14,7 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 | Frontend run (:3000) | `cd frontend && pnpm dev` |
 | Frontend test | `cd frontend && pnpm test` |
 | Frontend check, build | `cd frontend && pnpm check && pnpm build` |
+| Frontend e2e (local only, not in CI) | `cd frontend && pnpm e2e` |
 
 ## Where things live
 
