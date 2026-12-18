@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 import type { ProfileName } from "./support/profiles";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const learnerWav = path.resolve(here, "fixtures/learner.wav");
+const learnerWav = path.resolve(here, "fixtures/learner-speech.wav");
 
 export default defineConfig<{ profile: ProfileName }>({
 	testDir: here,

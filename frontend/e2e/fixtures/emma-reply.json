@@ -1,0 +1,6 @@
+{
+	"words": [" Hello", " I", " am", " Emma"],
+	"startDelayFrames": 3,
+	"wordSpacingFrames": 6,
+	"toneAmplitude": 0.3
+}
