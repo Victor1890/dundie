@@ -1,6 +1,4 @@
 import { connect, type Socket } from "node:net";
-import { expect, test } from "@playwright/test";
-import { type FakeModelServer, startFakeModelServer } from "./support/fake-model-server";
 import {
 	AUDIO,
 	AUDIO_BYTES,
@@ -14,14 +12,11 @@ import {
 	START,
 	TEXT,
 } from "./support/frames";
+import { expect, test } from "./support/test";
 
 const CONTROL = "http://127.0.0.1:4101";
-let server: FakeModelServer;
 
-test.beforeAll(async () => {
-	server = await startFakeModelServer();
-});
-test.afterAll(() => server.close());
+// The supervisor (global setup) hosts the fake server.
 test.beforeEach(() => fetch(`${CONTROL}/reset`, { method: "POST" }));
 
 const scenario = (body: object) => fetch(`${CONTROL}/scenario`, { method: "POST", body: JSON.stringify(body) });

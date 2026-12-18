@@ -1,4 +1,4 @@
-import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
 import {
 	AUDIO,
@@ -48,7 +48,12 @@ function emmaFrame(n: number): { audio: Buffer; word?: string } {
 export type FakeModelServer = { close(): Promise<void> };
 
 export async function startFakeModelServer(
-	opts: { port?: number; controlPort?: number } = {},
+	opts: {
+		port?: number;
+		controlPort?: number;
+		/** Extra control routes. Return true when the request is handled. */
+		onRequest?: (req: IncomingMessage, res: ServerResponse) => boolean;
+	} = {},
 ): Promise<FakeModelServer> {
 	const port = opts.port ?? 4100;
 	const controlPort = opts.controlPort ?? 4101;
@@ -140,6 +145,7 @@ export async function startFakeModelServer(
 				await listen(model);
 			}
 		};
+		if (opts.onRequest?.(req, res)) return;
 		if (req.method === "GET" && req.url === "/stats") return send(200, stats);
 		if (req.method === "POST" && req.url === "/reset") return void reset().then(() => send(200, scenario));
 		if (req.method === "POST" && req.url === "/scenario") {
