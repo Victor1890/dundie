@@ -9,6 +9,7 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"src/**/*",
+			"e2e/**/*",
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
@@ -39,6 +40,26 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": ["e2e/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@/**", "@/*", "../src/**", "../../src/**"],
+										"message": "e2e is standalone: no app imports."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
 		{
 			"includes": ["src/shared/**"],
 			"linter": {

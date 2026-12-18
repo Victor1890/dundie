@@ -20,7 +20,8 @@
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "generate:routerTree": "pnpx @tanstack/router-cli generate"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.15",
+    "@playwright/test": "1.66.0",
     "@rolldown/plugin-babel": "0.2.3",
     "@tanstack/devtools-vite": "0.7.0",
     "@types/node": "25.9.1",

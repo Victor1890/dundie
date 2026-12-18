@@ -12,3 +12,4 @@ dist-ssr
 __unconfig*
 /src/routeTree.gen.ts
 .stage2-screenshots/
+test-results
