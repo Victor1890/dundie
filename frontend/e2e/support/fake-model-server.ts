@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	AUDIO,
 	AUDIO_BYTES,
@@ -23,25 +26,25 @@ const NAMES: ScenarioName[] = ["normal", "busy", "error", "drop", "ready-delay",
 const DEFAULT_AFTER_FRAMES = 5;
 const DEFAULT_READY_DELAY_MS = 3000;
 
-// Emma script, counted in input frames after READY. Inline until the JSON fixture lands.
-const SILENT_LEAD_FRAMES = 3;
+// Emma script, counted in input frames after READY. Edit fixtures/emma-reply.json.
+const REPLY: { words: string[]; startDelayFrames: number; wordSpacingFrames: number; toneAmplitude: number } =
+	JSON.parse(
+		readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/emma-reply.json"), "utf8"),
+	);
 const TONE_FRAMES = 25; // 2 s of tone
-const WORDS = [" Hello", " I", " am", " Emma"];
-const WORD_EVERY = 6;
 const TONE_HZ = 440;
-const TONE_AMPLITUDE = 0.3; // RMS ~0.21, above the 0.01 speaking threshold
 const SAMPLE_RATE = 24_000;
 
 function emmaFrame(n: number): { audio: Buffer; word?: string } {
 	const samples = new Float32Array(AUDIO_SAMPLES);
-	const k = n - SILENT_LEAD_FRAMES;
+	const k = n - REPLY.startDelayFrames;
 	const speaking = k >= 0 && k < TONE_FRAMES;
 	if (speaking) {
 		for (let i = 0; i < AUDIO_SAMPLES; i++) {
-			samples[i] = TONE_AMPLITUDE * Math.sin((2 * Math.PI * TONE_HZ * (k * AUDIO_SAMPLES + i)) / SAMPLE_RATE);
+			samples[i] = REPLY.toneAmplitude * Math.sin((2 * Math.PI * TONE_HZ * (k * AUDIO_SAMPLES + i)) / SAMPLE_RATE);
 		}
 	}
-	const word = speaking && k % WORD_EVERY === 0 ? WORDS[k / WORD_EVERY] : undefined;
+	const word = speaking && k % REPLY.wordSpacingFrames === 0 ? REPLY.words[k / REPLY.wordSpacingFrames] : undefined;
 	return { audio: floatsToBuffer(samples), word };
 }
 
