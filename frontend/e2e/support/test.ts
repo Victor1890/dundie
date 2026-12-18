@@ -11,7 +11,7 @@ export const test = base.extend<object, { profile: ProfileName; useProfile: unde
 	useProfile: [
 		async ({ profile }, use) => {
 			await backend.use(profile);
-			await use();
+			await use(undefined);
 		},
 		{ auto: true, scope: "worker" },
 	],
