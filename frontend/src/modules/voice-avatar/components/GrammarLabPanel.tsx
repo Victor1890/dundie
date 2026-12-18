@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, Lightbulb, Pencil } from "lucide-react";
-import type { GrammarInsight } from "../store/grammar.store";
+import type { GrammarInsight } from "../store/call.store";
 
 const suggestionIcon = {
 	correction: Pencil,
@@ -55,7 +55,7 @@ export function GrammarLabPanel({ insights }: GrammarLabPanelProps) {
 							</div>
 						)}
 
-						{insight.suggestions.length && (
+						{insight.suggestions.length > 0 && (
 							<div className="space-y-1.5 pt-1">
 								{insight.suggestions.map((sug) => {
 									const Icon = suggestionIcon[sug.type];

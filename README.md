@@ -224,10 +224,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | Variable          | Default                    | Description                                                  |
 | ----------------- | -------------------------- | ------------------------------------------------------------ |
 | `NODE_ENV`        | `development`             | `development` or `production`                                |
-| `DD_PROXY`        | `false`                    | `"true"` routes API through frontend URL (dev proxy)        |
-| `DD_FRONTEND_URL` | `http://localhost:3000`    | Frontend origin, used as API base when `DD_PROXY=true`       |
-| `DD_BACKEND_URL`  | `http://localhost:4000`    | Backend origin, used as API base when `DD_PROXY=false`      |
-| `DD_API_BASE_URL` | `/api`                     | REST API path prefix                                         |
+| `DD_BACKEND_URL`  | `http://localhost:4000`    | Backend origin; WebSocket base derives from it            |
 
 </details>
 

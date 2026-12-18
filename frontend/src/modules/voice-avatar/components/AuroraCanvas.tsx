@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 
 interface AuroraCanvasProps {
-	volume: number;
+	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
+	volumeRef: { readonly current: number };
 	color?: string;
 	className?: string;
 	label?: string;
@@ -27,19 +28,14 @@ function resolveColor(variable: string): RGB {
 	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : [160, 156, 146];
 }
 
-export function AuroraCanvas({ volume, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
+export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
 	const animationFrameRef = useRef<number | null>(null);
 
-	const volumeRef = useRef(0);
-	const targetVolumeRef = useRef(volume);
+	const smoothedRef = useRef(0);
 
 	const colorRef = useRef<RGB>(resolveColor(color));
-
-	useEffect(() => {
-		targetVolumeRef.current = volume;
-	}, [volume]);
 
 	useEffect(() => {
 		colorRef.current = resolveColor(color);
@@ -100,9 +96,9 @@ export function AuroraCanvas({ volume, color = "--avatar-accent", className, lab
 			/*
 			 * Smooth volume.
 			 */
-			volumeRef.current += (targetVolumeRef.current - volumeRef.current) * 0.15;
+			smoothedRef.current += (volumeRef.current - smoothedRef.current) * 0.15;
 
-			const volume = volumeRef.current;
+			const volume = smoothedRef.current;
 
 			const [r, g, b] = colorRef.current;
 
