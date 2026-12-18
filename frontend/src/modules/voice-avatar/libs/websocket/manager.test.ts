@@ -96,4 +96,19 @@ describe("WebSocketConnectionManager", () => {
 		expect(m.getConnectionState("t")).toBe("closed");
 		expect(FakeSocket.instances).toHaveLength(1);
 	});
+
+	it("with reconnect disabled, an unexpected close fails the endpoint and never reopens", () => {
+		vi.useFakeTimers();
+		const onStateChange = vi.fn();
+		const m = new WebSocketConnectionManager({ baseUrl: "ws://h/ws", onStateChange });
+		m.registerEndpoint({ key: "t", path: "a", reconnect: { enabled: false }, ...passthrough });
+		m.connectAll();
+		FakeSocket.instances[0].open();
+		FakeSocket.instances[0].onclose?.({ code: 1006, reason: "" });
+		vi.advanceTimersByTime(60_000);
+		vi.useRealTimers();
+		expect(m.getConnectionState("t")).toBe("failed");
+		expect(onStateChange).toHaveBeenCalledWith({ key: "t", state: "failed" });
+		expect(FakeSocket.instances).toHaveLength(1);
+	});
 });

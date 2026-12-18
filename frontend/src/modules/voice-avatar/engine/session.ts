@@ -42,7 +42,9 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 				if (mine === epoch) socketOpen = true;
 			},
 			onClose: () => {
-				if (mine === epoch) socketOpen = false;
+				if (mine !== epoch) return;
+				socketOpen = false;
+				events.onError("closed");
 			},
 			onMessage: (message) => {
 				if (mine !== epoch) return;

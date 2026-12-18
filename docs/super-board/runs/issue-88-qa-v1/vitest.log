@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v4.1.7 /home/victor1890/Work/hobbies/dundie/.claude/worktrees/issue-88-qa/frontend
+
+
+ Test Files  11 passed (11)
+      Tests  62 passed (62)
+   Start at  19:46:45
+   Duration  651ms (transform 1.73s, setup 0ms, import 2.35s, tests 153ms, environment 5ms)
+
