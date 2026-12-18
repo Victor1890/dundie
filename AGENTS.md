@@ -29,6 +29,7 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 
 - No monorepo tooling. Run each app from its own directory.
 - Python tools via `uv`. JS via `pnpm`.
+- Frontend: a `className` that depends on a condition goes through `cn()` from `@/shared/utils`. NEVER a bare ternary, template literal or string concat: `className={cn(paused ? "text-muted-foreground" : "text-foreground")}`.
 
 <!-- super-board:begin v3.1.2 (managed; edits inside are overwritten on upgrade) -->
 ## Super Board

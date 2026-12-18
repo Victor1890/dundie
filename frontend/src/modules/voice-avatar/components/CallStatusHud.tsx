@@ -1,3 +1,4 @@
+import { cn } from "@/shared/utils";
 import { useActiveSeconds } from "../hooks/useCall";
 import { ACTIVITY_STYLE, type Activity } from "../libs/activity";
 import { formatDuration, formatLatency } from "../utils/format";
@@ -21,7 +22,7 @@ export function CallStatusHud({ activity, startedAt, latency, paused }: CallStat
 
 			<div className="flex items-center gap-4 text-xs font-mono text-muted-foreground">
 				<span
-					className={paused ? "text-muted-foreground" : "text-foreground"}
+					className={cn(paused ? "text-muted-foreground" : "text-foreground")}
 					title={paused ? "Paused while muted" : undefined}
 				>
 					{formatDuration(seconds)}
