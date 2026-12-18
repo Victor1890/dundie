@@ -1,6 +1,6 @@
 import { MessageSquare, Sparkles } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/shared/components/button";
+import { Button, type ButtonProps } from "@/shared/components/button";
 import { useCallStore } from "../store/call.store";
 import { GrammarLabPanel } from "./GrammarLabPanel";
 import { Transcript } from "./Transcript";
@@ -14,14 +14,16 @@ export function CallSidebar() {
 	const insights = useCallStore((s) => s.insights);
 
 	const shown = liveText ? [...turns, { id: "live", speaker: "emma" as const, text: liveText }] : turns;
-	const tabProps = (id: Tab) => ({
-		role: "tab",
-		"aria-selected": tab === id,
-		"aria-controls": `panel-${id}`,
-		variant: tab === id ? ("secondary" as const) : ("ghost" as const),
-		onClick: () => setTab(id),
-		className: "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold",
-	});
+	const tabProps = (id: Tab) =>
+		({
+			role: "tab",
+			disabled: id === "insights",
+			"aria-selected": tab === id,
+			"aria-controls": `panel-${id}`,
+			variant: tab === id ? ("secondary" as const) : ("ghost" as const),
+			onClick: () => setTab(id),
+			className: "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold",
+		}) satisfies ButtonProps;
 
 	return (
 		<div className="w-full lg:w-96 xl:w-105 shrink-0 bg-card flex flex-col h-[50vh] lg:h-full min-h-0">
