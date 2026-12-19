@@ -11,3 +11,4 @@ datetime
 .claude/super-board/github-halt-*.json
 .planning
 skills-lock.json
+*.pyc
