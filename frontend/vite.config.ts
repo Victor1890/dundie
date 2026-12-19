@@ -3,11 +3,12 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import Unfonts from "unplugin-fonts/vite";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 const config = defineConfig({
 	envPrefix: ["VITE_", "DD_"],
 	resolve: { tsconfigPaths: true },
+	test: { include: ["src/**/*.test.{ts,tsx}"] },
 	plugins: [
 		tailwindcss(),
 		Unfonts({

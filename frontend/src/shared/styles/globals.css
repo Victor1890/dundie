@@ -1,0 +1,307 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* DESIGN.md brand & semantic */
+  --background: #f7f7f4; /* canvas */
+  --foreground: #26251e; /* ink */
+  --body: #5a5852;
+  --card: #ffffff; /* surface-card */
+  --card-foreground: #26251e;
+  --popover: #ffffff;
+  --popover-foreground: #26251e;
+  --primary: #f54e00; /* Cursor Orange */
+  --primary-active: #d04200;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e5e0; /* surface-strong */
+  --secondary-foreground: #26251e;
+  --muted: #fafaf7; /* canvas-soft */
+  --muted-foreground: #807d72; /* muted */
+  --accent: #fafaf7; /* transitional alias to canvas-soft */
+  --accent-foreground: #26251e;
+  --destructive: #cf2d56; /* semantic-error */
+  --destructive-foreground: #ffffff;
+  --success: #1f8a65; /* semantic-success */
+  --success-foreground: #ffffff;
+  --border: #e6e5e0; /* hairline */
+  --input: #e6e5e0;
+  --ring: #f54e00;
+
+  /* DESIGN.md surface & hairline */
+  --canvas: #f7f7f4;
+  --canvas-soft: #fafaf7;
+  --surface-card: #ffffff;
+  --surface-strong: #e6e5e0;
+  --hairline: #e6e5e0;
+  --hairline-soft: #efeee8;
+  --hairline-strong: #cfcdc4;
+  --ink: #26251e;
+  --on-primary: #ffffff;
+  --muted-soft: #a09c92;
+
+  /* DESIGN.md timeline palette */
+  --timeline-thinking: #dfa88f;
+  --timeline-grep: #9fc9a2;
+  --timeline-read: #9fbbe0;
+  --timeline-edit: #c0a8dd;
+  --timeline-done: #c08532;
+
+  /* Avatar base color — kept intentionally neutral so conversation state can
+     drive accent colors (primary, timeline-grep, timeline-thinking). */
+  --avatar-accent: var(--muted-soft);
+
+  /* Deprecated avatar tokens are intentionally left undefined in Stage 1.
+     --color-avatar-color still references them as before.
+     Stage 5 will migrate components to --avatar-accent. */
+
+  /* Lyrics backfill — previously undefined in the root */
+  --lyrics-bg: var(--card);
+  --lyrics-text: var(--muted-foreground);
+  --lyrics-highlight: var(--foreground);
+
+  /* Transitional / deprecated aliases kept for backward compatibility */
+  --primary-glow: rgba(245, 78, 0, 0.15);
+  --info: #807d72;
+  --info-foreground: #26251e;
+
+  /* Chart / sidebar */
+  --chart-1: #f54e00;
+  --chart-2: #26251e;
+  --chart-3: #cf2d56;
+  --chart-4: #1f8a65;
+  --chart-5: #807d72;
+  --sidebar: #f7f7f4;
+  --sidebar-foreground: #26251e;
+  --sidebar-primary: #f54e00;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6e5e0;
+  --sidebar-accent-foreground: #26251e;
+  --sidebar-border: #e6e5e0;
+  --sidebar-ring: #f54e00;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  /* Radius */
+  --radius: 12px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* Shadows — deprecated, kept for backward compatibility until Stage 2 removes classes */
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+  --header-height: 64px;
+}
+
+.dark {
+  /* Inferred dark inversion for future theme support. Not defined in DESIGN.md. */
+  --background: #26251e;
+  --foreground: #f7f7f4;
+  --body: #a09c92;
+  --card: #1c1a18;
+  --card-foreground: #f7f7f4;
+  --popover: #1c1a18;
+  --popover-foreground: #f7f7f4;
+  --primary: #f54e00;
+  --primary-active: #d04200;
+  --primary-foreground: #ffffff;
+  --secondary: #3f3e39;
+  --secondary-foreground: #f7f7f4;
+  --muted: #1c1a18;
+  --muted-foreground: #807d72;
+  --accent: #1c1a18;
+  --accent-foreground: #f7f7f4;
+  --destructive: #cf2d56;
+  --destructive-foreground: #ffffff;
+  --success: #1f8a65;
+  --success-foreground: #ffffff;
+  --border: #3f3e39;
+  --input: #3f3e39;
+  --ring: #f54e00;
+
+  --canvas: #26251e;
+  --canvas-soft: #1c1a18;
+  --surface-card: #1c1a18;
+  --surface-strong: #3f3e39;
+  --hairline: #3f3e39;
+  --hairline-soft: #3f3e39;
+  --hairline-strong: #5a5852;
+  --ink: #f7f7f4;
+  --on-primary: #ffffff;
+  --muted-soft: #807d72;
+
+  --primary-glow: rgba(245, 78, 0, 0.15);
+  --info: #807d72;
+  --info-foreground: #f7f7f4;
+
+  --chart-1: #f54e00;
+  --chart-2: #f7f7f4;
+  --chart-3: #cf2d56;
+  --chart-4: #1f8a65;
+  --chart-5: #807d72;
+
+  --sidebar: #26251e;
+  --sidebar-foreground: #f7f7f4;
+  --sidebar-primary: #f54e00;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #3f3e39;
+  --sidebar-accent-foreground: #f7f7f4;
+  --sidebar-border: #3f3e39;
+  --sidebar-ring: #f54e00;
+
+  --lyrics-bg: var(--card);
+  --lyrics-text: var(--muted-foreground);
+  --lyrics-highlight: var(--foreground);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-active: var(--primary-active);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-glow: var(--primary-glow);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-canvas: var(--canvas);
+  --color-canvas-soft: var(--canvas-soft);
+  --color-surface-card: var(--surface-card);
+  --color-surface-strong: var(--surface-strong);
+  --color-hairline: var(--hairline);
+  --color-hairline-soft: var(--hairline-soft);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-ink: var(--ink);
+  --color-on-primary: var(--on-primary);
+  --color-muted-soft: var(--muted-soft);
+
+  --color-timeline-thinking: var(--timeline-thinking);
+  --color-timeline-grep: var(--timeline-grep);
+  --color-timeline-read: var(--timeline-read);
+  --color-timeline-edit: var(--timeline-edit);
+  --color-timeline-done: var(--timeline-done);
+
+  --color-avatar-accent: var(--avatar-accent);
+  --color-avatar-color: var(--avatar-green);
+  --color-avatar-color-foreground: var(--avatar-green-foreground);
+  --color-lyrics-bg: var(--lyrics-bg);
+  --color-lyrics-text: var(--lyrics-text);
+  --color-lyrics-highlight: var(--lyrics-highlight);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+}
+
+@layer base {
+  * {
+    @apply border-hairline outline-ring/50;
+  }
+  body {
+    @apply bg-background text-body font-sans text-base leading-normal antialiased;
+  }
+}
+
+.layout-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .layout-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout-container {
+    padding-inline: 2rem;
+  }
+}
+
+.transcript-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

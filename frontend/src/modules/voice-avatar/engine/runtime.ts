@@ -1,0 +1,87 @@
+import { appConfig } from "@/shared/config";
+import { AudioPlaybackService } from "../libs/audio-playback";
+import { WebSocketConnectionManager } from "../libs/websocket";
+import type { CallPorts, MicPort, PlayerPort, ServerMessage, SocketHandlers, SocketPort } from "./types";
+
+const KEY = "transcriptions";
+const SAMPLE_RATE = 24000;
+
+async function parseMessage(raw: unknown): Promise<ServerMessage> {
+	if (raw instanceof ArrayBuffer) return { type: "audio", audio: raw };
+	if (raw instanceof Blob) return JSON.parse(await raw.text());
+	return JSON.parse(typeof raw === "string" ? raw : String(raw));
+}
+
+function openSocket(handlers: SocketHandlers): SocketPort {
+	const manager = new WebSocketConnectionManager({
+		onError: ({ key, error }) => {
+			console.error(`[WS:${key}]`, error);
+			handlers.onError(error.message);
+		},
+		onStateChange: ({ state }) => {
+			if (state === "open") handlers.onOpen();
+			else if (state === "closed" || state === "failed") handlers.onClose();
+		},
+	});
+	manager.registerEndpoint<ServerMessage, ArrayBuffer>({
+		key: KEY,
+		url: `${appConfig.wsUrl}/transcriptions`,
+		serializeMessage: (data) => data as unknown as string,
+		reconnect: { enabled: false },
+		parseMessage,
+		onMessage: handlers.onMessage,
+	});
+	manager.connectAll();
+
+	return {
+		send: (data) => {
+			if (manager.getConnectionState(KEY) === "open") manager.send(KEY, data);
+		},
+		close: (reason) => {
+			manager.disconnectAll(reason);
+			manager.destroy();
+		},
+	};
+}
+
+async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPort> {
+	const stream = await navigator.mediaDevices.getUserMedia({
+		audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+		video: false,
+	});
+	const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+	const release = () => {
+		for (const track of stream.getTracks()) track.stop();
+		context.close().catch(console.error);
+	};
+
+	try {
+		await context.audioWorklet.addModule("/worklets/audio-processor.js");
+		const node = new AudioWorkletNode(context, "audio-processor");
+		node.port.onmessage = (event) => onChunk(new Float32Array(event.data));
+		context.createMediaStreamSource(stream).connect(node);
+		node.connect(context.destination);
+
+		return {
+			setEnabled: (enabled) => {
+				const track = stream.getAudioTracks()[0];
+				if (track) track.enabled = enabled;
+			},
+			close: () => {
+				node.port.onmessage = null;
+				node.disconnect();
+				release();
+			},
+		};
+	} catch (err) {
+		release();
+		throw err;
+	}
+}
+
+function openPlayer(): PlayerPort {
+	const player = new AudioPlaybackService();
+	return { enqueue: (audio) => player.enqueueChunk(audio), close: () => void player.destroy() };
+}
+
+export const browserPorts: CallPorts = { openSocket, openMic, openPlayer, now: () => performance.now() };

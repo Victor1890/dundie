@@ -5,17 +5,17 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "@/modules/ui/styles/globals.css",
+    "css": "@/shared/styles/globals.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@/modules/ui/components",
-    "utils": "@/modules/ui/utils",
-    "ui": "@/modules/ui/components",
-    "lib": "@/modules/ui/lib",
-    "hooks": "@/modules/ui/hooks"
+    "components": "@/shared/components",
+    "utils": "@/shared/utils",
+    "ui": "@/shared/components",
+    "lib": "@/shared/lib",
+    "hooks": "@/shared/hooks"
   }
 }

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "description": "Dundie staging board",
+  "project": {
+    "owner": "Victor1890",
+    "title": "Dundie board",
+    "number": 6
+  },
+  "target": {
+    "type": "repo",
+    "url": null
+  },
+  "repo": {
+    "path": ".",
+    "remote": "https://github.com/Victor1890/dundie"
+  },
+  "base_branch": "staging",
+  "timezone": "America/Santo_Domingo",
+  "columns": [
+    "Backlog",
+    "Ready",
+    "Building",
+    "QA",
+    "Review",
+    "Blocked",
+    "Done"
+  ],
+  "labels": [
+    "qa",
+    "bug",
+    "feature"
+  ],
+  "paths": {
+    "project_md": "docs/super-board/PROJECT.md",
+    "pre_flight_md": "docs/super-board/pre-flight.md",
+    "runs_dir": "docs/super-board/runs"
+  },
+  "human_approves_merge": false,
+  "merge_policy": {
+    "default": "auto",
+    "auto_max_lines": 400,
+    "allow_auto_on_production": false
+  },
+  "migrations": {
+    "allowed_envs": [
+      "test",
+      "staging"
+    ],
+    "target_env": "staging",
+    "commands": {},
+    "human_steps": []
+  },
+  "collect": {
+    "sources": [
+      "github",
+      "prs",
+      "architecture"
+    ],
+    "window_days": 14
+  },
+  "notifications": {
+    "channel": "session",
+    "chat_id": null,
+    "bot_identity": "Victor1890"
+  },
+  "worker_backend": "workflow"
+}

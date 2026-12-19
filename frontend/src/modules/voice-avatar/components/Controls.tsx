@@ -1,21 +1,19 @@
 import { Mic, MicOff, PhoneOff } from "lucide-react";
-import { Button } from "@/modules/ui/components/button";
-import { Divider } from "@/modules/ui/components/divider";
-import { cn } from "@/modules/ui/utils";
+import { Button } from "@/shared/components/button";
+import { Divider } from "@/shared/components/divider";
 
 interface CallControlsProps {
 	isMuted: boolean;
-	isListening: boolean;
 	onMute: () => void;
 	onEndCall: () => void;
 }
 
-export function CallControls({ isMuted, isListening, onMute, onEndCall }: CallControlsProps) {
+export function CallControls({ isMuted, onMute, onEndCall }: CallControlsProps) {
 	return (
 		<div className="flex items-center justify-center gap-2 px-6 py-3 max-w-full w-full">
 			<div className="flex items-center justify-center gap-2 bg-card border border-hairline px-6 py-3 rounded-lg">
 				<Button onClick={onMute} aria-pressed={isMuted} variant={isMuted ? "secondary" : "ghost"}>
-					{isMuted ? <MicOff className="size-5" /> : <Mic className={cn("size-5", isListening && "text-primary")} />}
+					{isMuted ? <MicOff className="size-5" /> : <Mic className={"size-5 text-primary"} />}
 					<span className="text-sm font-medium">{isMuted ? "Unmute" : "Mute"}</span>
 				</Button>
 

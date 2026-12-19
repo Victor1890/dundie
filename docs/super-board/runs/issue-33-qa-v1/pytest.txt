@@ -1,0 +1,28 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.6.0 -- /home/victor1890/Work/hobbies/dundie/.claude/worktrees/issue-33-qa/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/victor1890/Work/hobbies/dundie/.claude/worktrees/issue-33-qa/backend
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.14.2
+collecting ... collected 18 items
+
+tests/test_learner_transcript.py::test_utterance_ends_after_700ms_of_quiet PASSED [  5%]
+tests/test_learner_transcript.py::test_utterance_ends_at_20_seconds_and_next_one_starts PASSED [ 11%]
+tests/test_learner_transcript.py::test_silence_alone_makes_no_utterance PASSED [ 16%]
+tests/test_learner_transcript.py::test_one_runs_one_waits_older_dropped_and_clock_keeps_running PASSED [ 22%]
+tests/test_learner_transcript.py::test_transcript_reaches_browser_and_is_saved_with_start_time PASSED [ 27%]
+tests/test_call_words.py::test_words_speaking_and_full_response_reach_browser_and_history PASSED [ 33%]
+tests/test_duplex_relay.py::test_start_carries_voice_and_prompt_and_reslices_to_80ms_frames PASSED [ 38%]
+tests/test_duplex_relay.py::test_silence_clock_sends_zero_frames_every_80ms PASSED [ 44%]
+tests/test_duplex_relay.py::test_ready_waits_for_model_and_output_passes_through PASSED [ 50%]
+tests/test_duplex_relay.py::test_overflow_drops_oldest_beyond_400ms PASSED [ 55%]
+tests/test_duplex_relay.py::test_busy_raises_duplex_error PASSED         [ 61%]
+tests/test_duplex_relay.py::test_close_sends_end_and_server_disconnect_is_reported PASSED [ 66%]
+tests/test_duplex_relay.py::test_unreachable_server_gives_clear_error PASSED [ 72%]
+tests/test_duplex_relay.py::test_default_prompt_file_is_found_from_any_working_directory PASSED [ 77%]
+tests/test_duplex_relay.py::test_output_level_is_rms_of_float32_samples PASSED [ 83%]
+tests/test_duplex_relay.py::test_speaking_follows_loudness_with_a_short_hang PASSED [ 88%]
+tests/test_duplex_relay.py::test_utterance_ends_after_quiet_and_joins_words_once PASSED [ 94%]
+tests/test_duplex_relay.py::test_flush_ends_an_open_utterance_and_empty_flush_does_nothing PASSED [100%]
+
+============================== 18 passed in 2.36s ==============================

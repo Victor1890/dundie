@@ -1,272 +1,279 @@
 import { useEffect, useRef } from "react";
 
 interface AuroraCanvasProps {
-  volume: number;
-  color?: string;
-  className?: string;
-  label?: string;
+	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
+	volumeRef: { readonly current: number };
+	/** Emma is speaking: the core pulses. */
+	speaking?: boolean;
+	color?: string;
+	className?: string;
+	label?: string;
 }
 
 type RGB = [number, number, number];
 
+const FALLBACK_COLOR: RGB = [160, 156, 146];
+
 function resolveColor(variable: string): RGB {
-  const el = document.createElement("span");
+	if (typeof document === "undefined") return FALLBACK_COLOR;
 
-  el.style.color = `var(${variable})`;
-  el.style.position = "absolute";
-  el.style.visibility = "hidden";
+	const el = document.createElement("span");
 
-  document.body.appendChild(el);
+	el.style.color = `var(${variable})`;
+	el.style.position = "absolute";
+	el.style.visibility = "hidden";
 
-  const raw = getComputedStyle(el).color;
+	document.body.appendChild(el);
 
-  el.remove();
+	const raw = getComputedStyle(el).color;
 
-  const values = raw.match(/\d+/g);
+	el.remove();
 
-  return values
-    ? [Number(values[0]), Number(values[1]), Number(values[2])]
-    : [160, 156, 146];
+	const values = raw.match(/\d+/g);
+
+	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : FALLBACK_COLOR;
 }
 
 export function AuroraCanvas({
-  volume,
-  color = "--avatar-accent",
-  className,
-  label,
+	volumeRef,
+	speaking = false,
+	color = "--avatar-accent",
+	className,
+	label,
 }: AuroraCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const animationFrameRef = useRef<number | null>(null);
+	const animationFrameRef = useRef<number | null>(null);
 
-  const volumeRef = useRef(0);
-  const targetVolumeRef = useRef(volume);
+	const smoothedRef = useRef(0);
 
-  const colorRef = useRef<RGB>(resolveColor(color));
+	const speakingRef = useRef(speaking);
 
-  useEffect(() => {
-    targetVolumeRef.current = volume;
-  }, [volume]);
+	/* Eased 0..1 so the core fades in and out of its pulse. */
+	const pulseRef = useRef(0);
 
-  useEffect(() => {
-    colorRef.current = resolveColor(color);
-  }, [color]);
+	useEffect(() => {
+		speakingRef.current = speaking;
+	}, [speaking]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
+	const colorRef = useRef<RGB>(resolveColor(color));
 
-    if (!canvas) {
-      return;
-    }
+	useEffect(() => {
+		colorRef.current = resolveColor(color);
+	}, [color]);
 
-    const context = canvas.getContext("2d", {
-      alpha: true,
-      desynchronized: true,
-    });
+	useEffect(() => {
+		const canvas = canvasRef.current;
 
-    if (!context) {
-      return;
-    }
+		if (!canvas) {
+			return;
+		}
 
-    const resizeCanvas = () => {
-      const rect = canvas.getBoundingClientRect();
+		const context = canvas.getContext("2d", {
+			alpha: true,
+			desynchronized: true,
+		});
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		if (!context) {
+			return;
+		}
 
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
+		const resizeCanvas = () => {
+			const rect = canvas.getBoundingClientRect();
 
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      /*
-       * Work in CSS pixels instead of physical pixels.
-       *
-       * This means:
-       *
-       * canvas CSS size = 256x256
-       * canvas drawing buffer = 512x512 on Retina
-       */
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
+			const width = Math.max(1, Math.round(rect.width));
+			const height = Math.max(1, Math.round(rect.height));
 
-    resizeCanvas();
+			canvas.width = Math.round(width * dpr);
+			canvas.height = Math.round(height * dpr);
 
-    const resizeObserver = new ResizeObserver(() => {
-      resizeCanvas();
-    });
+			/*
+			 * Work in CSS pixels instead of physical pixels.
+			 *
+			 * This means:
+			 *
+			 * canvas CSS size = 256x256
+			 * canvas drawing buffer = 512x512 on Retina
+			 */
+			context.setTransform(dpr, 0, 0, dpr, 0, 0);
+		};
 
-    resizeObserver.observe(canvas);
+		resizeCanvas();
 
-    const draw = () => {
-      const rect = canvas.getBoundingClientRect();
+		const resizeObserver = new ResizeObserver(() => {
+			resizeCanvas();
+		});
 
-      const width = rect.width;
-      const height = rect.height;
+		resizeObserver.observe(canvas);
 
-      /*
-       * Smooth volume.
-       */
-      volumeRef.current += (targetVolumeRef.current - volumeRef.current) * 0.15;
+		const draw = () => {
+			const rect = canvas.getBoundingClientRect();
 
-      const volume = volumeRef.current;
+			const width = rect.width;
+			const height = rect.height;
 
-      const [r, g, b] = colorRef.current;
+			/*
+			 * Smooth volume.
+			 */
+			smoothedRef.current += (volumeRef.current - smoothedRef.current) * 0.15;
 
-      /*
-       * IMPORTANT:
-       *
-       * Everything is calculated from the CSS size of
-       * the actual canvas.
-       */
-      const baseRadius = Math.min(width, height) * 0.25;
+			const volume = smoothedRef.current;
 
-      const audioScale = 1 + volume * 0.25;
+			const [r, g, b] = colorRef.current;
 
-      const orbRadius = baseRadius * audioScale;
+			/*
+			 * IMPORTANT:
+			 *
+			 * Everything is calculated from the CSS size of
+			 * the actual canvas.
+			 */
+			const baseRadius = Math.min(width, height) * 0.25;
 
-      const centerX = width / 2;
-      const centerY = height / 2;
+			/*
+			 * Outer layers follow the learner's mic.
+			 */
+			const orbRadius = baseRadius * (1 + volume * 0.25);
 
-      context.clearRect(0, 0, width, height);
+			/*
+			 * Core follows Emma: synthetic pulse while she speaks, still otherwise.
+			 */
+			pulseRef.current += ((speakingRef.current ? 1 : 0) - pulseRef.current) * 0.1;
 
-      /*
-       * =========================
-       * OUTER RINGS
-       * =========================
-       */
+			const t = performance.now() / 1000;
 
-      const outerRingRadius = orbRadius * 1.4;
+			const wobble = 0.5 + 0.3 * Math.sin(t * 6) + 0.2 * Math.sin(t * 9.3);
 
-      context.beginPath();
+			const coreRadius = baseRadius * (1 + pulseRef.current * wobble * 0.18);
 
-      context.arc(centerX, centerY, outerRingRadius, 0, Math.PI * 2);
+			const centerX = width / 2;
+			const centerY = height / 2;
 
-      context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.5)`;
+			context.clearRect(0, 0, width, height);
 
-      context.lineWidth = 1.5;
+			/*
+			 * =========================
+			 * OUTER RINGS
+			 * =========================
+			 */
 
-      context.stroke();
+			const outerRingRadius = orbRadius * 1.4;
 
-      context.beginPath();
+			context.beginPath();
 
-      context.arc(centerX, centerY, outerRingRadius * 1.15, 0, Math.PI * 2);
+			context.arc(centerX, centerY, outerRingRadius, 0, Math.PI * 2);
 
-      context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.25)`;
+			context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.5)`;
 
-      context.lineWidth = 1;
+			context.lineWidth = 1.5;
 
-      context.stroke();
+			context.stroke();
 
-      /*
-       * =========================
-       * HALO
-       * =========================
-       */
+			context.beginPath();
 
-      const haloRadius = orbRadius * 1.2;
+			context.arc(centerX, centerY, outerRingRadius * 1.15, 0, Math.PI * 2);
 
-      context.beginPath();
+			context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.25)`;
 
-      context.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
+			context.lineWidth = 1;
 
-      context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.12)`;
+			context.stroke();
 
-      context.fill();
+			/*
+			 * =========================
+			 * HALO
+			 * =========================
+			 */
 
-      /*
-       * =========================
-       * GLOW
-       * =========================
-       */
+			const haloRadius = orbRadius * 1.2;
 
-      for (let i = 5; i >= 1; i--) {
-        const radius = orbRadius + i * 6;
+			context.beginPath();
 
-        const alpha = Math.max(0.02, (15 - i * 2) / 100);
+			context.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
 
-        context.beginPath();
+			context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.12)`;
 
-        context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+			context.fill();
 
-        context.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+			/*
+			 * =========================
+			 * GLOW
+			 * =========================
+			 */
 
-        context.fill();
-      }
+			for (let i = 5; i >= 1; i--) {
+				const radius = orbRadius + i * 6;
 
-      /*
-       * =========================
-       * MAIN ORB
-       * =========================
-       */
+				const alpha = Math.max(0.02, (15 - i * 2) / 100);
 
-      context.beginPath();
+				context.beginPath();
 
-      context.arc(centerX, centerY, orbRadius, 0, Math.PI * 2);
+				context.arc(centerX, centerY, radius, 0, Math.PI * 2);
 
-      context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.78)`;
+				context.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
 
-      context.fill();
+				context.fill();
+			}
 
-      /*
-       * =========================
-       * INNER HIGHLIGHT
-       * =========================
-       */
+			/*
+			 * =========================
+			 * MAIN ORB
+			 * =========================
+			 */
 
-      context.beginPath();
+			context.beginPath();
 
-      context.arc(centerX, centerY, orbRadius * 0.7, 0, Math.PI * 2);
+			context.arc(centerX, centerY, coreRadius, 0, Math.PI * 2);
 
-      context.fillStyle = `rgba(
-					${Math.min(r + 20, 255)},
-					${Math.min(g + 20, 255)},
-					${Math.min(b + 20, 255)},
-					0.58
-				)`;
+			context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.78)`;
 
-      context.fill();
+			context.fill();
 
-      /*
-       * Smaller center highlight.
-       */
-      context.beginPath();
+			/*
+			 * =========================
+			 * INNER HIGHLIGHT
+			 * =========================
+			 */
 
-      context.arc(centerX, centerY, orbRadius * 0.4, 0, Math.PI * 2);
+			context.beginPath();
 
-      context.fillStyle = `rgba(
-					${Math.min(r + 40, 255)},
-					${Math.min(g + 40, 255)},
-					${Math.min(b + 40, 255)},
-					0.38
-				)`;
+			context.arc(centerX, centerY, coreRadius * 0.7, 0, Math.PI * 2);
 
-      context.fill();
+			context.fillStyle = `rgba(${Math.min(r + 20, 255)}, ${Math.min(g + 20, 255)}, ${Math.min(b + 20, 255)}, 0.58)`;
 
-      animationFrameRef.current = requestAnimationFrame(draw);
-    };
+			context.fill();
 
-    animationFrameRef.current = requestAnimationFrame(draw);
+			/*
+			 * Smaller center highlight.
+			 */
+			context.beginPath();
 
-    return () => {
-      resizeObserver.disconnect();
+			context.arc(centerX, centerY, coreRadius * 0.4, 0, Math.PI * 2);
 
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
+			context.fillStyle = `rgba(${Math.min(r + 40, 255)}, ${Math.min(g + 40, 255)}, ${Math.min(b + 40, 255)}, 0.38)`;
 
-        animationFrameRef.current = null;
-      }
-    };
-  }, []);
+			context.fill();
 
-  return (
-    <div className={className}>
-      <canvas
-        ref={canvasRef}
-        className="block w-full h-full"
-        role="img"
-        aria-label={label}
-      />
-    </div>
-  );
+			animationFrameRef.current = requestAnimationFrame(draw);
+		};
+
+		animationFrameRef.current = requestAnimationFrame(draw);
+
+		return () => {
+			resizeObserver.disconnect();
+
+			if (animationFrameRef.current !== null) {
+				cancelAnimationFrame(animationFrameRef.current);
+
+				animationFrameRef.current = null;
+			}
+		};
+	}, []);
+
+	return (
+		<div className={className}>
+			<canvas ref={canvasRef} className="block w-full h-full" role="img" aria-label={label} />
+		</div>
+	);
 }
