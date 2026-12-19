@@ -13,7 +13,7 @@ export function useActiveSeconds(startedAt: number | null, paused: boolean): num
 	useEffect(() => setMs(0), [startedAt]);
 
 	useEffect(() => {
-		if (startedAt === null || paused) return;
+		if (!startedAt || paused) return;
 		let last = Date.now();
 		const add = () => {
 			const now = Date.now();
