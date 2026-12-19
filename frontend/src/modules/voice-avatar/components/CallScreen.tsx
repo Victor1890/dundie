@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { cn } from "@/shared/utils";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { ACTIVITY_STYLE, activityOf } from "../libs/activity";
+import { activityOf } from "../libs/activity";
 import { useCallStore } from "../store/call.store";
 import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
@@ -54,22 +54,14 @@ export function CallScreen() {
 				)}
 
 				<div className="flex flex-col items-center justify-center my-auto gap-6">
-					<div
-						className={cn(
-							"relative rounded-full transition-all duration-500",
-							activity !== "ready" && "outline-[3px] outline-offset-2",
-						)}
-						style={{ outlineColor: `var(${ACTIVITY_STYLE[activity].cssVar})` }}
-					>
-						<Suspense>
-							<AuroraCanvas
-								volumeRef={call.level}
-								color={ACTIVITY_STYLE[activity].cssVar}
-								className="relative w-44 h-44 md:w-56 md:h-56"
-								label={`Dundie avatar — ${activity}`}
-							/>
-						</Suspense>
-					</div>
+					<Suspense>
+						<AuroraCanvas
+							volumeRef={call.level}
+							speaking={activity === "speaking"}
+							className="w-44 h-44 md:w-56 md:h-56"
+							label={`Dundie avatar — ${activity}`}
+						/>
+					</Suspense>
 					<p className="text-center text-xs font-medium text-muted-foreground">{STATUS_TEXT[activity]}</p>
 				</div>
 

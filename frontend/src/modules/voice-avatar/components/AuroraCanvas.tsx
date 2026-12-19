@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react";
 interface AuroraCanvasProps {
 	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
 	volumeRef: { readonly current: number };
+	/** Emma is speaking: the core pulses. */
+	speaking?: boolean;
 	color?: string;
 	className?: string;
 	label?: string;
@@ -13,7 +15,6 @@ type RGB = [number, number, number];
 const FALLBACK_COLOR: RGB = [160, 156, 146];
 
 function resolveColor(variable: string): RGB {
-
 	if (typeof document === "undefined") return FALLBACK_COLOR;
 
 	const el = document.createElement("span");
@@ -33,12 +34,27 @@ function resolveColor(variable: string): RGB {
 	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : FALLBACK_COLOR;
 }
 
-export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
+export function AuroraCanvas({
+	volumeRef,
+	speaking = false,
+	color = "--avatar-accent",
+	className,
+	label,
+}: AuroraCanvasProps) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
 	const animationFrameRef = useRef<number | null>(null);
 
 	const smoothedRef = useRef(0);
+
+	const speakingRef = useRef(speaking);
+
+	/* Eased 0..1 so the core fades in and out of its pulse. */
+	const pulseRef = useRef(0);
+
+	useEffect(() => {
+		speakingRef.current = speaking;
+	}, [speaking]);
 
 	const colorRef = useRef<RGB>(resolveColor(color));
 
@@ -115,9 +131,21 @@ export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, 
 			 */
 			const baseRadius = Math.min(width, height) * 0.25;
 
-			const audioScale = 1 + volume * 0.25;
+			/*
+			 * Outer layers follow the learner's mic.
+			 */
+			const orbRadius = baseRadius * (1 + volume * 0.25);
 
-			const orbRadius = baseRadius * audioScale;
+			/*
+			 * Core follows Emma: synthetic pulse while she speaks, still otherwise.
+			 */
+			pulseRef.current += ((speakingRef.current ? 1 : 0) - pulseRef.current) * 0.1;
+
+			const t = performance.now() / 1000;
+
+			const wobble = 0.5 + 0.3 * Math.sin(t * 6) + 0.2 * Math.sin(t * 9.3);
+
+			const coreRadius = baseRadius * (1 + pulseRef.current * wobble * 0.18);
 
 			const centerX = width / 2;
 			const centerY = height / 2;
@@ -196,7 +224,7 @@ export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, 
 
 			context.beginPath();
 
-			context.arc(centerX, centerY, orbRadius, 0, Math.PI * 2);
+			context.arc(centerX, centerY, coreRadius, 0, Math.PI * 2);
 
 			context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.78)`;
 
@@ -210,14 +238,9 @@ export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, 
 
 			context.beginPath();
 
-			context.arc(centerX, centerY, orbRadius * 0.7, 0, Math.PI * 2);
+			context.arc(centerX, centerY, coreRadius * 0.7, 0, Math.PI * 2);
 
-			context.fillStyle = `rgba(
-					${Math.min(r + 20, 255)},
-					${Math.min(g + 20, 255)},
-					${Math.min(b + 20, 255)},
-					0.58
-				)`;
+			context.fillStyle = `rgba(${Math.min(r + 20, 255)}, ${Math.min(g + 20, 255)}, ${Math.min(b + 20, 255)}, 0.58)`;
 
 			context.fill();
 
@@ -226,14 +249,9 @@ export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, 
 			 */
 			context.beginPath();
 
-			context.arc(centerX, centerY, orbRadius * 0.4, 0, Math.PI * 2);
+			context.arc(centerX, centerY, coreRadius * 0.4, 0, Math.PI * 2);
 
-			context.fillStyle = `rgba(
-					${Math.min(r + 40, 255)},
-					${Math.min(g + 40, 255)},
-					${Math.min(b + 40, 255)},
-					0.38
-				)`;
+			context.fillStyle = `rgba(${Math.min(r + 40, 255)}, ${Math.min(g + 40, 255)}, ${Math.min(b + 40, 255)}, 0.38)`;
 
 			context.fill();
 
