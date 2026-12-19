@@ -6,5 +6,8 @@
 .claude/super-board/migrations/
 .claude/super-board/upgrade.json
 .claude/bin/__pycache__
+.claude/worktrees/
 datetime
 .claude/super-board/github-halt-*.json
+.planning
+skills-lock.json
