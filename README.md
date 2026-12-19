@@ -255,33 +255,6 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 ---
 
-## Third-Party Components & Licenses
-
-<details>
-<summary>Full list</summary>
-
-### Faster-Whisper (MIT)
-
-[Systran/faster-whisper](https://github.com/SYSTRAN/faster-whisper). Used in `backend/app/call/transcript.py` for the learner transcript.
-
-### shadcn/ui, Radix UI, Tailwind CSS v4 (MIT)
-
-UI primitives follow the shadcn/ui "new-york" style with `neutral` baseColor. Tailwind v4 via `@tailwindcss/vite` (CSS-first config). See [`frontend/components.json`](frontend/components.json).
-
-### TanStack Start, React 19, Vite 8 (MIT)
-
-Framework stack for the browser client.
-
-### Lucide Icons (ISC)
-
-[lucide-react](https://lucide.dev/) — icons throughout the call UI.
-
-### Emma Persona Prompt (original work)
-
-The system prompt at [`backend/app/prompts/teachers/emma.txt`](backend/app/prompts/teachers/emma.txt) — Emma, an English teacher for adults A2→B2 — is original to this project.
-
-</details>
-
 ## License
 
 MIT License — see [LICENSE](LICENSE).
