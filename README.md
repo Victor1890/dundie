@@ -255,16 +255,6 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 ---
 
-## License
-
-MIT License — see [LICENSE](LICENSE).
-
-This project bundles third-party code under MIT, ISC, BSD-3-Clause, Apache-2.0, and LGPL-2.1 licenses. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full list with copyright holders.
-
-Model weights (PersonaPlex, faster-whisper) are downloaded from upstream at install time and licensed under their respective model-card terms — this project does not redistribute weights.
-
----
-
 ## Known Limitations
 
 A working prototype with several stubs and landmines:
