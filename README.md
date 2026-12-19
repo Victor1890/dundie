@@ -207,15 +207,18 @@ pnpm preview      # Preview built bundle
 <details>
 <summary>Development commands</summary>
 
-| Script     | Command           | Description                    |
-| ---------- | ----------------- | ------------------------------ |
-| `dev`      | `vite dev`        | Dev server with HMR, :3000     |
-| `build`    | `vite build`      | Production build → `dist/`     |
-| `preview`  | `vite preview`    | Serve built bundle             |
-| `test`     | `vitest run`      | Run tests (no test files yet)  |
-| `lint`     | `biome lint`      | Lint with Biome                |
-| `format`   | `biome format`    | Format with Biome              |
-| `check`    | `biome check`     | Lint + format + import organize |
+| Script                | Command                                   | Description                                   |
+| --------------------- | ----------------------------------------- | --------------------------------------------- |
+| `dev`                 | `vite dev --port 3000`                    | Dev server with HMR, :3000                    |
+| `build`               | `vite build`                              | Production build → `dist/`                    |
+| `preview`             | `vite preview`                            | Serve built bundle                            |
+| `test`                | `vitest run`                              | Run unit tests once                           |
+| `e2e`                 | `playwright test -c e2e/playwright.config.ts` | Browser journeys; local only, not in CI   |
+| `typecheck`           | `tsc --noEmit && tsc --noEmit -p e2e`     | Type check the app and the e2e suite          |
+| `lint`                | `biome lint`                              | Lint with Biome                               |
+| `format`              | `biome format`                            | Format with Biome                             |
+| `check`               | `biome check`                             | Lint + format + import organize               |
+| `generate:routerTree` | `pnpx @tanstack/router-cli generate`      | Regenerate the TanStack route tree            |
 
 </details>
 

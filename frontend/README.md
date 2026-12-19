@@ -233,15 +233,18 @@ pnpm dev          # vite dev on :3000, HMR
 
 ### Scripts
 
-| Script         | Command         | What it does                          |
-| -------------- | --------------- | ------------------------------------- |
-| `dev`          | `vite dev --port 3000` | Start dev server with HMR       |
-| `build`        | `vite build`    | Production build → `dist/`            |
-| `preview`      | `vite preview`  | Serve the built bundle locally        |
-| `test`         | `vitest run`    | Run tests once                        |
-| `lint`         | `biome lint`    | Lint with Biome                       |
-| `format`       | `biome format`  | Format with Biome                     |
-| `check`        | `biome check`   | Lint + format + import organize       |
+| Script                | Command                                       | What it does                              |
+| --------------------- | --------------------------------------------- | ----------------------------------------- |
+| `dev`                 | `vite dev --port 3000`                        | Start dev server with HMR                 |
+| `build`               | `vite build`                                  | Production build → `dist/`                |
+| `preview`             | `vite preview`                                | Serve the built bundle locally            |
+| `test`                | `vitest run`                                  | Run unit tests once                       |
+| `e2e`                 | `playwright test -c e2e/playwright.config.ts` | Browser journeys; local only, not in CI   |
+| `typecheck`           | `tsc --noEmit && tsc --noEmit -p e2e`         | Type check the app and the e2e suite      |
+| `lint`                | `biome lint`                                  | Lint with Biome                           |
+| `format`              | `biome format`                                | Format with Biome                         |
+| `check`               | `biome check`                                 | Lint + format + import organize           |
+| `generate:routerTree` | `pnpx @tanstack/router-cli generate`          | Regenerate the TanStack route tree        |
 
 ### Code style
 
@@ -253,10 +256,9 @@ pnpm dev          # vite dev on :3000, HMR
 ### Testing
 
 ```bash
-pnpm test         # vitest run
+pnpm test         # vitest run, unit tests co-located as *.test.ts
+pnpm e2e          # Playwright journeys in e2e/, local only
 ```
-
-`vitest` is installed and `jsdom` + `@testing-library/react` are in devDeps, but there are **no test files in `src/`** today. `pnpm test` currently runs nothing. Add `*.test.tsx` files co-located with components to start.
 
 ## Design System
 
