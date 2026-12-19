@@ -289,16 +289,3 @@ For the full maintenance context — intentional lazy imports, removed old pipel
 
 - **Backend**: [`backend/AGENTS.md`](backend/AGENTS.md) (read before editing) · [`backend/README.md`](backend/README.md)
 - **Frontend**: [`frontend/README.md`](frontend/README.md)
-
----
-
-## Contributing
-
-1. Review [`backend/AGENTS.md`](backend/AGENTS.md) before touching the backend — it covers lazy-import rationale, session isolation guarantees, and known landmines
-2. Create a feature branch from `main`
-3. Backend: run `ruff check . && ruff format . && mypy app` before pushing
-4. Frontend: run `pnpm check` (Biome) before pushing
-5. Keep PRs focused — one logical change per PR
-6. Open a pull request
-
-Backend conventions: Conventional Commits (`feat:`, `fix:`, `refactor:`, …), Google-style docstrings, `logging` (never `print()`). See [`backend/CONTRIBUTING.md`](backend/CONTRIBUTING.md).
