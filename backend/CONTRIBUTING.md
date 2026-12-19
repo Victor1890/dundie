@@ -6,7 +6,7 @@
 # Clone and install
 git clone https://github.com/Victor1890/dundie-v1.git
 cd dundie-v1/backend
-./setup.sh              # Linux/macOS
+scripts/setup.sh      # Linux/macOS
 
 # Install dev dependencies
 uv sync --extra dev

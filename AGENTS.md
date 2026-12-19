@@ -6,7 +6,7 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 
 | Task | Command |
 |---|---|
-| Backend setup | `cd backend && ./setup.sh` |
+| Backend setup | `cd backend && scripts/setup.sh` |
 | Backend run (:4000) | `cd backend && python -m app` |
 | Backend test | `cd backend && uv run pytest` |
 | Backend lint, types | `cd backend && ruff check . && mypy app` |

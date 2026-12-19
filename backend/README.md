@@ -25,7 +25,7 @@ Needs an NVIDIA GPU, `nvcc` and `cmake` for the model server.
 
 ```bash
 # from the backend/ directory
-./setup.sh                    # venv and Python dependencies (no PyTorch)
+scripts/setup.sh              # venv and Python dependencies (no PyTorch)
 source .venv/bin/activate
 scripts/setup-duplex.sh       # builds the patched model server, downloads models
 scripts/run-duplex.sh         # model server on 127.0.0.1:4100
@@ -78,8 +78,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 ```
 backend/
-├── setup.sh                  venv and Python dependencies
-├── scripts/                  setup-duplex.sh, run-duplex.sh, release.py
+├── scripts/                  setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ├── duplex/                   patches and the model server source (C++)
 ├── app/
 │   ├── main.py               FastAPI app, lifespan, router wiring

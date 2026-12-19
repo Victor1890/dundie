@@ -30,7 +30,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 ## 3. Build and setup (#19)
 
-- `setup-duplex.sh` clones into `~/.cache/dundie-duplex/` (`$XDG_CACHE_HOME` respected), so every worktree shares one copy. `DUPLEX_HOME` moves it.
+- `setup-duplex.sh` clones into `backend/duplex/.cache/dundie-duplex/` (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
 - Pins: moshi.cpp `f1fabbd`, ggml `8cf09e9c` (branch `for_moshi`), SentencePiece `v0.2.0`.
 - It applies both patches, then builds moshi.cpp with CUDA, then builds the model server.
 - Patch 1 keeps the voice and persona prompt when the context wraps (#18, resolution comment).
@@ -45,8 +45,8 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - It prints the NVIDIA Open Model License notice and link before downloading.
 - Weights are never redistributed.
 - Both scripts fail early with a clear message when `nvcc`, `cmake` or a 6 GB NVIDIA GPU is missing.
-- `backend/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
-- `backend/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
+- `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
+- `backend/scripts/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
 
 ## 4. Model server (#17)
 

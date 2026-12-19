@@ -1,9 +1,9 @@
 #!/bin/bash
 # Backend setup: a venv with uv and the Python dependencies.
-# The call itself runs on the PersonaPlex model server: see scripts/setup-duplex.sh.
+# The call itself runs on the PersonaPlex model server: see setup-duplex.sh.
 set -e
 
-DIR="$(cd "$(dirname "$0")" && pwd)"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
 
 echo "=== Dundie Backend Setup ==="

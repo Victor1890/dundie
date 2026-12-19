@@ -54,7 +54,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, build the model server
-cd backend && ./setup.sh && source .venv/bin/activate && scripts/setup-duplex.sh
+cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-duplex.sh
 
 # Frontend — install deps, copy env
 cd ../frontend && pnpm install && cp .env.example .env.local
@@ -101,8 +101,7 @@ dundie/
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   ├── docs/                Module reference
 │   ├── duplex/              patched moshi.cpp server and patches
-│   ├── scripts/             setup-duplex.sh, run-duplex.sh, release.py
-│   └── setup.sh             Venv and Python dependencies
+│   └── scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
     │   ├── routes/          File-based router ("/" redirects to "/session")
