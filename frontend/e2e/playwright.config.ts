@@ -11,7 +11,6 @@ export default defineConfig<{ profile: ProfileName }>({
 	globalSetup: path.resolve(here, "global-setup.ts"),
 	workers: 1,
 	fullyParallel: false,
-	retries: process.env.CI ? 1 : 0,
 	timeout: 30_000,
 	expect: { timeout: 5_000 },
 	reporter: [["list"], ["html", { open: "never" }]],
