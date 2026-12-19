@@ -10,7 +10,12 @@ interface AuroraCanvasProps {
 
 type RGB = [number, number, number];
 
+const FALLBACK_COLOR: RGB = [160, 156, 146];
+
 function resolveColor(variable: string): RGB {
+
+	if (typeof document === "undefined") return FALLBACK_COLOR;
+
 	const el = document.createElement("span");
 
 	el.style.color = `var(${variable})`;
@@ -25,7 +30,7 @@ function resolveColor(variable: string): RGB {
 
 	const values = raw.match(/\d+/g);
 
-	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : [160, 156, 146];
+	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : FALLBACK_COLOR;
 }
 
 export function AuroraCanvas({ volumeRef, color = "--avatar-accent", className, label }: AuroraCanvasProps) {
