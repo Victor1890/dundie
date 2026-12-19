@@ -14,7 +14,7 @@
     "path": ".",
     "remote": "https://github.com/Victor1890/dundie"
   },
-  "base_branch": "staging",
+  "base_branch": "main",
   "timezone": "America/Santo_Domingo",
   "columns": [
     "Backlog",
