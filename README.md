@@ -156,18 +156,22 @@ mypy app                                         # Type check
 <details>
 <summary>WebSocket message types</summary>
 
-All server→client messages are Pydantic models, identified by `type`:
+The browser sends binary frames: `float32` PCM, 24 kHz, mono. The server sends Emma's audio as binary frames and everything else as JSON. Every JSON message is a Pydantic model in [`call/messages.py`](backend/app/call/messages.py), identified by `type`:
 
-| `type`                  | Fields                                    | When                            |
-| ----------------------- | ----------------------------------------- | ------------------------------- |
-| `full_transcription`    | `text`, `confidence`, `latency_ms`        | Learner utterance transcribed |
-| `full_response`         | `text`, `latency_ms`, `done`              | Emma finished an utterance             |
-| `grammar_insight`       | `original`, `corrected`, `suggestions`, `latency_ms` | Grammar analysis result |
-| `error`                 | `code`, `message`, `retryable`, `latency_ms` | Call error (`busy`, model server) |
-| `overloaded`            | `latency_ms`                              | Server dropping audio frames    |
-| `session_ready`         | `session_id`, `latency_ms`                | WS joined existing session      |
+| `type`                 | Fields                                       | When                                |
+| ---------------------- | -------------------------------------------- | ----------------------------------- |
+| `session_ready`        | `session_id`, `latency_ms`                   | The model is ready                  |
+| `speaking`             | `speaking`                                   | Emma starts or stops talking        |
+| `assistant_text`       | `text`                                       | A piece of Emma's words             |
+| `full_response`        | `text`, `latency_ms`, `done`                 | Emma finished an utterance          |
+| `full_transcription`   | `text`, `confidence`, `latency_ms`           | A learner utterance was transcribed |
+| `call_warning`         | `reason`, `seconds_left`                     | A limit is one minute away          |
+| `call_warning_cleared` |                                              | The learner spoke again             |
+| `call_ended`           | `reason`                                     | A limit ended the call              |
+| `overloaded`           | `latency_ms`                                 | The relay dropped audio under load  |
+| `error`                | `code`, `message`, `retryable`, `latency_ms` | `busy`, model server error          |
 
-Error codes: `llm_timeout`, `llm_error`, `stt_error`, `tts_error`, `internal_error` (the relay only sends `internal_error`)
+`reason` is `time_limit` or `silence`. The relay only sends the `internal_error` code.
 
 </details>
 
