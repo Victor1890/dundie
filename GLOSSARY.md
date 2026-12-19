@@ -32,6 +32,10 @@ _Avoid_: backend, engine
 The part of Dundie's backend that carries audio and events between the browser and the model server.
 _Avoid_: proxy, bridge
 
+**Orb**:
+Emma's animated avatar on the call screen. Its core moves when Emma speaks. Its outer rings move when the learner speaks. Its color never changes.
+_Avoid_: aurora, blob, avatar circle
+
 **Grammar Lab**:
 The panel that shows corrections and vocabulary suggestions for what the learner said.
 _Avoid_: insights, feedback panel
