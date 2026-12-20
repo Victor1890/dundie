@@ -26,16 +26,16 @@ const NAMES: ScenarioName[] = ["normal", "busy", "error", "drop", "ready-delay",
 const DEFAULT_AFTER_FRAMES = 5;
 const DEFAULT_READY_DELAY_MS = 3000;
 
-// Emma script, counted in input frames after READY. Edit fixtures/emma-reply.json.
+// Eimy script, counted in input frames after READY. Edit fixtures/eimy-reply.json.
 const REPLY: { words: string[]; startDelayFrames: number; wordSpacingFrames: number; toneAmplitude: number } =
 	JSON.parse(
-		readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/emma-reply.json"), "utf8"),
+		readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/eimy-reply.json"), "utf8"),
 	);
 const TONE_FRAMES = 25; // 2 s of tone
 const TONE_HZ = 440;
 const SAMPLE_RATE = 24_000;
 
-function emmaFrame(n: number): { audio: Buffer; word?: string } {
+function eimyFrame(n: number): { audio: Buffer; word?: string } {
 	const samples = new Float32Array(AUDIO_SAMPLES);
 	const k = n - REPLY.startDelayFrames;
 	const speaking = k >= 0 && k < TONE_FRAMES;
@@ -106,7 +106,7 @@ export async function startFakeModelServer(
 					stats.maxRms = Math.max(stats.maxRms, rms(f.payload));
 					if (scenario.name === "drop" && stats.audioFrames >= frameLimit) return sock.destroy();
 					if (scenario.name === "error" && stats.audioFrames >= frameLimit) return fail("fake model error");
-					const out = emmaFrame(step++);
+					const out = eimyFrame(step++);
 					sock.write(encodeFrame(AUDIO, out.audio));
 					if (out.word) sock.write(encodeFrame(TEXT, out.word));
 				}

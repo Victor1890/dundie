@@ -25,7 +25,7 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
 	ready: { label: "Ready", cssVar: "--avatar-accent", bgColor: "var(--surface-strong)" },
 };
 
-/** What Emma is doing, from the call status and the two server flags. */
+/** What Eimy is doing, from the call status and the two server flags. */
 export function activityOf(status: CallStatus, speaking: boolean, thinking: boolean): Activity {
 	if (status === "idle") return "ready";
 	if (status === "connecting") return "connecting";

@@ -3,7 +3,7 @@ import type { Suggestion } from "../engine/types";
 
 export interface Turn {
 	id: string;
-	speaker: "you" | "emma";
+	speaker: "you" | "eimy";
 	text: string;
 }
 
@@ -21,12 +21,12 @@ let overloadTimer: ReturnType<typeof setTimeout> | undefined;
 interface CallState {
 	startedAt: number | null;
 	turns: Turn[];
-	/** Emma's words for the reply in progress. */
+	/** Eimy's words for the reply in progress. */
 	liveText: string;
 	insights: GrammarInsight[];
 	latency: number;
 	speaking: boolean;
-	/** The user finished a sentence and Emma has not started to answer yet. */
+	/** The user finished a sentence and Eimy has not started to answer yet. */
 	thinking: boolean;
 	/** Heads-up before a call limit. */
 	warning: string | null;

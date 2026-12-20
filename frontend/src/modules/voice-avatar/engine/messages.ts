@@ -27,7 +27,7 @@ export function applyMessage(message: TextMessage, ctx: MessageContext, store = 
 			break;
 		case "full_response":
 			store.clearLive();
-			store.addTurn("emma", message.text);
+			store.addTurn("eimy", message.text);
 			store.setLatency(message.latency_ms);
 			break;
 		case "grammar_insight":

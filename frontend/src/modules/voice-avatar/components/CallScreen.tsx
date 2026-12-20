@@ -14,7 +14,7 @@ const NOTICE =
 	"absolute inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground";
 
 const STATUS_TEXT = {
-	connecting: "Connecting to Emma...",
+	connecting: "Connecting to Eimy...",
 	listening: "Listening intently...",
 	thinking: "Thinking...",
 	speaking: "Speaking gracefully...",

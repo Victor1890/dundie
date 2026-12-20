@@ -203,7 +203,7 @@ class DuplexRelay:
             self._writer = None
 
 
-SPEAKING_LEVEL = 0.01  # RMS of a float32 output frame that counts as Emma talking
+SPEAKING_LEVEL = 0.01  # RMS of a float32 output frame that counts as Eimy talking
 SPEAKING_HANG_FRAMES = 3  # quiet frames (240 ms) before `speaking` turns false
 UTTERANCE_QUIET_S = 1.0  # no text for this long ends an utterance
 
@@ -218,7 +218,7 @@ def output_level(frame: bytes) -> float:
 
 
 class UtteranceTracker:
-    """Turns Emma's output into `speaking` flips and whole utterances.
+    """Turns Eimy's output into `speaking` flips and whole utterances.
 
     `audio()` takes each output frame; `text()` takes each streamed word. An utterance
     ends after `quiet_s` without text, or when `flush()` is called.

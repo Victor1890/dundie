@@ -7,15 +7,15 @@ Fake microphone input for Chromium (`--use-file-for-fake-audio-capture`).
 Regenerate (needs `espeak-ng` and `ffmpeg`), from `frontend/e2e`:
 
 ```sh
-espeak-ng -v en-us -s 150 --stdout "Hello Emma. I want to practice my English today." \
+espeak-ng -v en-us -s 150 --stdout "Hello Eimy. I want to practice my English today." \
   | ffmpeg -y -i - -ar 24000 -ac 1 -c:a pcm_s16le -af "apad=pad_dur=2" fixtures/learner-speech.wav
 ```
 
-## emma-reply.json
+## eimy-reply.json
 
-Script of Emma's `normal` reply, loaded by the fake model server.
+Script of Eimy's `normal` reply, loaded by the fake model server.
 
 - `words`: TEXT frames, one per word.
-- `startDelayFrames`: input frames after READY before Emma speaks.
+- `startDelayFrames`: input frames after READY before Eimy speaks.
 - `wordSpacingFrames`: input frames between words.
 - `toneAmplitude`: peak amplitude of the 440 Hz tone (RMS is about 0.7 of it).

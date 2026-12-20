@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 interface AuroraCanvasProps {
 	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
 	volumeRef: { readonly current: number };
-	/** Emma is speaking: the core pulses. */
+	/** Eimy is speaking: the core pulses. */
 	speaking?: boolean;
 	color?: string;
 	className?: string;
@@ -137,7 +137,7 @@ export function AuroraCanvas({
 			const orbRadius = baseRadius * (1 + volume * 0.25);
 
 			/*
-			 * Core follows Emma: synthetic pulse while she speaks, still otherwise.
+			 * Core follows Eimy: synthetic pulse while she speaks, still otherwise.
 			 */
 			pulseRef.current += ((speakingRef.current ? 1 : 0) - pulseRef.current) * 0.1;
 

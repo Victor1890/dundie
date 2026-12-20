@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Turn } from "../store/call.store";
 
-const SPEAKER_LABEL = { you: "You", emma: "Emma" } as const;
+const SPEAKER_LABEL = { you: "You", eimy: "Eimy" } as const;
 
 interface TranscriptProps {
 	turns: Turn[];

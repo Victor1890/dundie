@@ -55,14 +55,14 @@ class FullResponse(BaseModel):
 
 
 class AssistantText(BaseModel):
-    """One word of Emma's speech, as she says it."""
+    """One word of Eimy's speech, as she says it."""
 
     type: Literal["assistant_text"] = "assistant_text"
     text: str
 
 
 class Speaking(BaseModel):
-    """Emma is (true) or is not (false) producing sound."""
+    """Eimy is (true) or is not (false) producing sound."""
 
     type: Literal["speaking"] = "speaking"
     speaking: bool

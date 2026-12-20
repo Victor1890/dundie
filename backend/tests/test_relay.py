@@ -179,7 +179,7 @@ def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monke
     assert prompt.read_text(encoding="utf-8").strip()
 
 
-# --- Emma's words: speaking flag and utterances (issue #32) ---
+# --- Eimy's words: speaking flag and utterances (issue #32) ---
 
 import struct
 

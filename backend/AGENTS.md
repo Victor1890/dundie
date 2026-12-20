@@ -6,7 +6,7 @@ Context for AI coding agents working in `backend/`. Verify against the code: thi
 
 `dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (patched moshi.cpp, full duplex, local GPU). The backend is a relay:
 
-browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Emma's audio and words back to the browser.
+browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Eimy's audio and words back to the browser.
 
 Design: `docs/specs/personaplex-integration.md` and `docs/adr/0001-personaplex-through-patched-moshi-cpp.md`.
 
@@ -39,7 +39,7 @@ backend/app/
 │   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
 │   ├── limits.py            time and silence limits with warnings
 │   └── messages.py          Pydantic WebSocket message models + ErrorCode
-└── prompts/                 teachers/emma-duplex.txt
+└── prompts/                 teachers/eimy-duplex.txt
 backend/duplex/              patches and C++ model server source
 backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ```

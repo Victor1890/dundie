@@ -2,7 +2,7 @@
 
 | AC | Result | Evidence |
 |---|---|---|
-| 1 grep grammar/core.llm/conversation in backend/app | ✅ | Only `duplex.py:186` docstring and teacher prompt text (`emma.txt`, `emma-duplex.txt`). No code, config, import or env var. |
+| 1 grep grammar/core.llm/conversation in backend/app | ✅ | Only `duplex.py:186` docstring and teacher prompt text (`eimy.txt`, `eimy-duplex.txt`). No code, config, import or env var. |
 | 2 pytest, ruff, mypy | ✅ no regression | pytest 54 passed. ruff 2 E402 in `tests/test_duplex_relay.py`, same on staging. mypy 35 errors vs 41 on staging. |
 | 3 call works over /ws/transcriptions | ✅ | `test_duplex_relay.py` 13 passed; `test_call_words.py`, `test_learner_transcript.py` open `/ws/transcriptions`. |
 

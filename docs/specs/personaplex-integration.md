@@ -13,7 +13,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 | In | Out |
 |---|---|
 | Linux with NVIDIA, 6 GB GPU | Mac and Windows |
-| Full-duplex call with Emma | Grammar Lab engine |
+| Full-duplex call with Eimy | Grammar Lab engine |
 | Learner transcript and saved history | Cloud GPU |
 | Call limits and microphone warnings | Mic test screen, temperature guard |
 
@@ -77,11 +77,11 @@ Wire format: 1 byte type, 4 bytes length, payload.
 
 Persona and voice:
 
-- Prompt file `prompts/teachers/emma-duplex.txt`, chosen by environment variable. Voice `VARF0`.
+- Prompt file `prompts/teachers/eimy-duplex.txt`, chosen by environment variable. Voice `VARF0`.
 - Prompt text (#15):
 
 ```
-You are Emma, an English teacher for adult learners. Chat about the student's day. When the student makes a grammar mistake, repeat the sentence correctly, then ask a follow-up question. Keep answers short.
+You are Eimy, an English teacher for adult learners. Chat about the student's day. When the student makes a grammar mistake, repeat the sentence correctly, then ask a follow-up question. Keep answers short.
 ```
 
 ### Browser messages
@@ -91,7 +91,7 @@ You are Emma, an English teacher for adult learners. Chat about the student's da
 | `session_ready` | model ready | #17 |
 | `assistant_text` | each streamed word | #17 |
 | `speaking` (true or false) | from output loudness | #17 |
-| `full_response` | Emma's utterance ends (1 s without text) | #17 |
+| `full_response` | Eimy's utterance ends (1 s without text) | #17 |
 | `full_transcription` | learner transcript ready | #16 |
 | `overloaded`, `error` | as today | #17 |
 | `grammar_insight` | kept, never sent while Grammar Lab is off | #16, #17 |
@@ -104,7 +104,7 @@ You are Emma, an English teacher for adult learners. Chat about the student's da
 
 ### History
 
-- On Emma's utterance end, save one `assistant` message with empty `latency_ms`.
+- On Eimy's utterance end, save one `assistant` message with empty `latency_ms`.
 - On each transcript, save one `user` message.
 - Stamp the `user` message with the time the learner's utterance started **(assembly)**.
 
@@ -122,7 +122,7 @@ You are Emma, an English teacher for adult learners. Chat about the student's da
 - A call ends after 15 minutes by default, set by environment variable.
 - A call ends after 3 minutes without learner speech.
 - The silence timer starts at `session_ready` **(assembly)**.
-- Emma's speech does not reset the silence timer.
+- Eimy's speech does not reset the silence timer.
 - Learner speech is detected as in section 6.
 - A new call is allowed immediately.
 
@@ -159,7 +159,7 @@ Update `README.md`, `backend/README.md` and `backend/AGENTS.md` to match **(asse
 1. Setup script, patches and model server.
 2. Relay audio path, with tests against a fake model server.
 3. Connecting state, busy, overload and health.
-4. Emma's words, then the learner transcript and history.
+4. Eimy's words, then the learner transcript and history.
 5. Call limits and microphone warnings.
 6. Removal of the old pipeline, then the live acceptance run.
 
@@ -170,12 +170,12 @@ A card over 400 changed lines goes to human merge.
 - [ ] On a clean Linux NVIDIA machine, `setup-duplex.sh` builds and `run-duplex.sh` starts the server.
 - [ ] A missing GPU, `nvcc` or `cmake` gives a clear message and a non-zero exit.
 - [ ] Relay tests pass against a fake model server: framing, busy, overload, disconnect.
-- [ ] A live call: Emma hears the learner, answers, and stops when interrupted, through the browser.
+- [ ] A live call: Eimy hears the learner, answers, and stops when interrupted, through the browser.
 - [ ] A 15-minute call stays coherent; record frames per second and peak GPU temperature.
 - [ ] Time and silence limits each warn 1 minute early and end the call with a reason.
 - [ ] With microphone boost turned up, the saturation warning appears.
 - [ ] A muted microphone shows the "cannot hear you" warning after 20 s.
-- [ ] Learner and Emma messages appear in saved history.
+- [ ] Learner and Eimy messages appear in saved history.
 - [ ] Backend and frontend checks in `AGENTS.md` pass.
 
 ## 12. Known limits and risks

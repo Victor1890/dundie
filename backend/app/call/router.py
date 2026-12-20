@@ -47,7 +47,7 @@ def _read_prompt(path: str) -> str:
 
 @router.websocket("/ws/transcriptions")
 async def ws_endpoint_transcription(websocket: WebSocket):
-    """Relay browser audio to the model server and Emma's audio back."""
+    """Relay browser audio to the model server and Eimy's audio back."""
     global _call_active
     await websocket.accept()
 

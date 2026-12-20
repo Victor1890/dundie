@@ -81,7 +81,7 @@ test("normal: READY, AUDIO reply with tone, TEXT words, then silence", async () 
 		" Hello",
 		" I",
 		" am",
-		" Emma",
+		" Eimy",
 	]);
 	expect(rms(audio.at(-1)?.payload ?? Buffer.alloc(0))).toBe(0);
 	c.close();

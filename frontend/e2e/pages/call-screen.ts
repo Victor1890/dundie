@@ -41,8 +41,8 @@ export class CallScreen {
 		}).toPass({ timeout: 20_000 });
 	}
 
-	/** Transcript turn spoken by `speaker`, e.g. "Emma". */
-	turn(speaker: "You" | "Emma"): Locator {
+	/** Transcript turn spoken by `speaker`, e.g. "Eimy". */
+	turn(speaker: "You" | "Eimy"): Locator {
 		return this.page.getByRole("listitem").filter({ hasText: speaker });
 	}
 

@@ -68,9 +68,9 @@ int main() {
     std::thread server([&] { serve(engine, lfd, stop); });
 
     // start, audio, end -> ready, audio, text
-    int c1 = begin_conversation(port, R"({"voice": "VARF0", "prompt": "You are \"Emma\".\nBe kind."})");
+    int c1 = begin_conversation(port, R"({"voice": "VARF0", "prompt": "You are \"Eimy\".\nBe kind."})");
     CHECK(engine.voice == "VARF0");
-    CHECK(engine.prompt == "You are \"Emma\".\nBe kind.");
+    CHECK(engine.prompt == "You are \"Eimy\".\nBe kind.");
     std::vector<float> in(FRAME_SAMPLES, 0.25f);
     CHECK(write_frame(c1, AUDIO, in.data(), FRAME_BYTES));
     std::string audio, text;
