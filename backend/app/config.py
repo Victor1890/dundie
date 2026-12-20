@@ -17,7 +17,7 @@ class AudioConfig:
 
 
 # Next to this file, not relative to the working directory.
-_DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/emma-duplex.txt")
+_DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/eimy-duplex.txt")
 
 
 @dataclass(frozen=True)

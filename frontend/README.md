@@ -1,6 +1,6 @@
 # Dundie Frontend
 
-Browser client for the Dundie voice assistant. Talk to Emma, your AI English teacher — mic audio streams over WebSocket to the [backend](../backend/), transcribed and answered in real time, and the response streams back as TTS audio you hear inline. Single-page app built on TanStack Start + React 19.
+Browser client for the Dundie voice assistant. Talk to Eimy, your AI English teacher — mic audio streams over WebSocket to the [backend](../backend/), transcribed and answered in real time, and the response streams back as TTS audio you hear inline. Single-page app built on TanStack Start + React 19.
 
 ```
 Browser mic ──AudioWorklet──▶  WebSocket  ──▶  backend (VAD → STT → LLM → TTS)
@@ -189,7 +189,7 @@ frontend/
     │       └── functions/             cn.ts, url.ts, websocket.ts
     └── modules/
         └── voice-avatar/
-            ├── constant.ts            ASSISTANT_NAME = "Emma"
+            ├── constant.ts            ASSISTANT_NAME = "Eimy"
             ├── types.ts                ChatMessage (unused — see limitations)
             ├── pages/index.tsx         VoiceAvatarPage — the only page
             ├── components/

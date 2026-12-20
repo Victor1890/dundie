@@ -1,7 +1,7 @@
 """Call time limit and learner-silence limit (spec section 7).
 
 The silence clock starts when `start()` is called (at `session_ready`), runs on learner
-speech only (`speech()`), and is never reset by Emma. Each limit warns `warn_s` before it
+speech only (`speech()`), and is never reset by Eimy. Each limit warns `warn_s` before it
 ends the call.
 """
 

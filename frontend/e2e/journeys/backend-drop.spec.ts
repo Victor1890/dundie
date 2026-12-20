@@ -19,7 +19,7 @@ test("backend killed mid-call: the call ends with an unexpected-end notice and n
 	const call = new CallScreen(page);
 	await call.open();
 	await call.start();
-	await expect(call.turn("Emma")).toContainText("Hello I am Emma", { timeout: 20_000 });
+	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
 	const opened = sockets;
 
 	await backend.kill();

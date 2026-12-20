@@ -23,4 +23,4 @@ None. Model files are public downloads.
 
 - One GPU: run only one model server at a time across cards.
 - Plug the laptop in; tests reached 83 C.
-- #37 needs the owner to speak to Emma.
+- #37 needs the owner to speak to Eimy.

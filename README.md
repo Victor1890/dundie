@@ -21,17 +21,17 @@ https://github.com/Victor1890/dundie
 
 ---
 
-Dundie is a real-time voice assistant for learning English. You speak naturally to **Emma** — an AI teacher persona — and it transcribes, replies in conversation, corrects your English mid-flow, and talks back. A browser client over WebSocket, a Python relay server in front of the PersonaPlex model server, full duplex end to end.
+Dundie is a real-time voice assistant for learning English. You speak naturally to **Eimy** — an AI teacher persona — and it transcribes, replies in conversation, corrects your English mid-flow, and talks back. A browser client over WebSocket, a Python relay server in front of the PersonaPlex model server, full duplex end to end.
 
 ```
 Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶  PersonaPlex model server (:4100)
      ▲                                                              │
-     └──────── Emma's audio + JSON control (words, warnings) ◀──────┘
+     └──────── Eimy's audio + JSON control (words, warnings) ◀──────┘
 ```
 
 ## Features
 
-- **Full-Duplex Call** — PersonaPlex hears and speaks at the same time; the relay forwards audio both ways, so Emma can be interrupted
+- **Full-Duplex Call** — PersonaPlex hears and speaks at the same time; the relay forwards audio both ways, so Eimy can be interrupted
 - **Learner Transcript** — faster-whisper `small.en` on CPU transcribes the learner for the saved history
 - **Call Limits** — time and silence limits warn one minute early and end the call with a reason
 - **Grammar Lab** — Off by default (`GRAMMAR_ENABLED=true` turns it on): grammar analysis through an OpenAI-compatible LLM, streamed as `grammar_insight` WebSocket messages
@@ -73,7 +73,7 @@ cd backend && python -m app
 cd frontend && pnpm dev
 ```
 
-Open `http://localhost:3000`, click **Start Call**, allow microphone access, and speak to Emma.
+Open `http://localhost:3000`, click **Start Call**, allow microphone access, and speak to Eimy.
 
 ### Access Points
 
@@ -97,7 +97,7 @@ dundie/
 │   │   ├── config.py        Frozen dataclass config tree
 │   │   ├── health/          GET /health
 │   │   ├── call/            router, relay, transcript, limits, messages
-│   │   └── prompts/         teachers/emma-duplex.txt (persona)
+│   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   ├── docs/                Module reference
 │   ├── duplex/              patched moshi.cpp server and patches
@@ -156,14 +156,14 @@ mypy app                                         # Type check
 <details>
 <summary>WebSocket message types</summary>
 
-The browser sends binary frames: `float32` PCM, 24 kHz, mono. The server sends Emma's audio as binary frames and everything else as JSON. Every JSON message is a Pydantic model in [`call/messages.py`](backend/app/call/messages.py), identified by `type`:
+The browser sends binary frames: `float32` PCM, 24 kHz, mono. The server sends Eimy's audio as binary frames and everything else as JSON. Every JSON message is a Pydantic model in [`call/messages.py`](backend/app/call/messages.py), identified by `type`:
 
 | `type`                 | Fields                                       | When                                |
 | ---------------------- | -------------------------------------------- | ----------------------------------- |
 | `session_ready`        | `session_id`, `latency_ms`                   | The model is ready                  |
-| `speaking`             | `speaking`                                   | Emma starts or stops talking        |
-| `assistant_text`       | `text`                                       | A piece of Emma's words             |
-| `full_response`        | `text`, `latency_ms`, `done`                 | Emma finished an utterance          |
+| `speaking`             | `speaking`                                   | Eimy starts or stops talking        |
+| `assistant_text`       | `text`                                       | A piece of Eimy's words             |
+| `full_response`        | `text`, `latency_ms`, `done`                 | Eimy finished an utterance          |
 | `full_transcription`   | `text`, `confidence`, `latency_ms`           | A learner utterance was transcribed |
 | `call_warning`         | `reason`, `seconds_left`                     | A limit is one minute away          |
 | `call_warning_cleared` |                                              | The learner spoke again             |
@@ -246,7 +246,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
 | `useWebSocketStream` | `modules/voice-avatar/hooks/`    | Mic capture, WS send/receive, message routing |
 | `useAudioAnalyser` | `modules/voice-avatar/hooks/`    | RMS volume for visualizer                   |
-| `AudioPlaybackService` | `modules/voice-avatar/libs/`     | Emma audio chunk queue + gapless playback          |
+| `AudioPlaybackService` | `modules/voice-avatar/libs/`     | Eimy audio chunk queue + gapless playback          |
 | `WebSocketConnectionManager` | `modules/voice-avatar/libs/websocket/` | Multi-endpoint WS with backoff + queue |
 
 </details>

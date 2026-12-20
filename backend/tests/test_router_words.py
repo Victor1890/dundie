@@ -1,4 +1,4 @@
-"""Emma's words reach the browser (issue #32), with a fake relay."""
+"""Eimy's words reach the browser (issue #32), with a fake relay."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def test_limits_read_from_environment_with_defaults(monkeypatch):
     assert (c.time_limit_s, c.silence_limit_s) == (42.0, 7.0)
 
 
-def test_silence_ends_call_even_while_emma_talks():
+def test_silence_ends_call_even_while_eimy_talks():
     from config import CallLimitsConfig
 
     class TalkingRelay(FakeRelay):

@@ -3,7 +3,7 @@ import { resetFake, setScenario } from "../support/scenario";
 import { expect, test } from "../support/test";
 
 const START_FAILED = "The call could not start. Try again in a moment.";
-const BUSY = "Emma is on another call. Try again in a moment.";
+const BUSY = "Eimy is on another call. Try again in a moment.";
 const DROPPED = "The call ended unexpectedly.";
 
 test.beforeEach(resetFake);
@@ -23,7 +23,7 @@ test("mic denied: the call does not start and the learner is told to try again",
 	await context.close();
 });
 
-test("backend busy: the learner is told Emma is on another call", async ({ page }) => {
+test("backend busy: the learner is told Eimy is on another call", async ({ page }) => {
 	await setScenario({ name: "busy" });
 	const call = new CallScreen(page);
 	await call.open();
@@ -38,7 +38,7 @@ test("mute pauses the call clock and unmute resumes it", async ({ page }) => {
 	const call = new CallScreen(page);
 	await call.open();
 	await call.start();
-	await expect(call.turn("Emma")).toContainText("Hello I am Emma", { timeout: 20_000 });
+	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
 	const clock = page.getByText(/^\d\d:\d\d$/);
 
 	await page.clock.install();

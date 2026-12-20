@@ -1,18 +1,18 @@
 # Dundie Backend
 
-Real-time voice backend for Emma, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server (a patched moshi.cpp, full duplex) and relays Emma's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
+Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server (a patched moshi.cpp, full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
 
 ```
 Browser mic ──float32 PCM @24kHz──▶  WebSocket (:4000)  ──▶  relay  ──▶  model server (:4100)
    ▲                                                                            │
-   └──────────── Emma's audio (binary) + JSON control messages ◀────────────────┘
+   └──────────── Eimy's audio (binary) + JSON control messages ◀────────────────┘
 ```
 
 Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-integration.md) and [ADR 0001](../docs/adr/0001-personaplex-through-patched-moshi-cpp.md).
 
 ## Features
 
-- **Full duplex.** Emma hears and speaks at the same time and stops when interrupted.
+- **Full duplex.** Eimy hears and speaks at the same time and stops when interrupted.
 - **One call at a time.** The model server holds one call. A second connection gets an `error` with `busy`.
 - **Learner transcript.** faster-whisper `small.en` on CPU cuts the learner's audio into utterances and saves them.
 - **Call limits.** A time limit and a silence limit warn one minute early and end the call with a reason.
@@ -38,16 +38,16 @@ python -m app                 # backend on http://0.0.0.0:4000 (another terminal
 1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
 2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
 3. The backend sends `session_ready` with the `session_id` once the model is ready (about 5 to 6 s).
-4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Emma's audio as binary frames and everything else as JSON.
+4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Eimy's audio as binary frames and everything else as JSON.
 
 ### Server to client messages
 
 | `type`                 | Fields                                               | When                                |
 | ---------------------- | ---------------------------------------------------- | ----------------------------------- |
 | `session_ready`        | `session_id`, `latency_ms`                           | The model is ready                  |
-| `speaking`             | `speaking`                                           | Emma starts or stops talking        |
-| `assistant_text`       | `text`                                               | A piece of Emma's words             |
-| `full_response`        | `text`, `latency_ms`                                 | Emma finished an utterance          |
+| `speaking`             | `speaking`                                           | Eimy starts or stops talking        |
+| `assistant_text`       | `text`                                               | A piece of Eimy's words             |
+| `full_response`        | `text`, `latency_ms`                                 | Eimy finished an utterance          |
 | `full_transcription`   | `text`, `confidence`, `latency_ms`                   | A learner utterance was transcribed |
 | `call_warning`         | `reason`, `seconds_left`                             | A limit is one minute away          |
 | `call_warning_cleared` |                                                      | The learner spoke again             |
@@ -90,7 +90,7 @@ backend/
 │   │   ├── transcript.py     learner transcript (faster-whisper, CPU)
 │   │   ├── limits.py         time and silence limits
 │   │   └── messages.py       WebSocket message models
-│   └── prompts/              emma-duplex.txt
+│   └── prompts/              eimy-duplex.txt
 └── tests/                    unit tests, mocked, no GPU
 ```
 

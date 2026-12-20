@@ -7,14 +7,14 @@ const SECONDS_PER_SOURCE = 0.08; // one 1920-sample frame at 24 kHz
 
 test.beforeEach(() => fetch(`${CONTROL}/reset`, { method: "POST" }));
 
-test("learner starts a call, speaks, and hears and reads Emma's reply", async ({ page }) => {
+test("learner starts a call, speaks, and hears and reads Eimy's reply", async ({ page }) => {
 	const call = new CallScreen(page);
 	await call.open();
 
 	await call.start();
 	await expect(call.muteButton).toBeVisible();
 
-	await expect(call.turn("Emma")).toContainText("Hello I am Emma", { timeout: 20_000 });
+	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
 	await expect(call.speakingText).toBeVisible();
 
 	await expect.poll(async () => (await call.audio()).count, { timeout: 10_000 }).toBeGreaterThanOrEqual(MIN_SOURCES);

@@ -13,7 +13,7 @@ export function CallSidebar() {
 	const liveText = useCallStore((s) => s.liveText);
 	const insights = useCallStore((s) => s.insights);
 
-	const shown = liveText ? [...turns, { id: "live", speaker: "emma" as const, text: liveText }] : turns;
+	const shown = liveText ? [...turns, { id: "live", speaker: "eimy" as const, text: liveText }] : turns;
 	const tabProps = (id: Tab) =>
 		({
 			role: "tab",

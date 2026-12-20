@@ -1,6 +1,6 @@
 # Dundie
 
-Real-time voice assistant for learning English. The learner speaks to Emma, an AI teacher, who answers by voice. Status: prototype. `staging` is moving to PersonaPlex; see `docs/specs/personaplex-integration.md`.
+Real-time voice assistant for learning English. The learner speaks to Eimy, an AI teacher, who answers by voice. Status: prototype. `staging` is moving to PersonaPlex; see `docs/specs/personaplex-integration.md`.
 
 ## Apps
 
@@ -19,6 +19,6 @@ Old pipeline (still on `main`, being removed from `staging`): Silero VAD, Faster
 
 - PersonaPlex needs Linux, an NVIDIA GPU with 6 GB and CUDA. Run one model server at a time.
 - Model and build files live in `backend/duplex/.cache/dundie-duplex/`, or in `DUPLEX_HOME` when set. Live-model QA uses that copy and needs the GPU free (one model server at a time).
-- Cards that need a person to speak to Emma are labelled `qa` and stay in Backlog until the owner runs them.
+- Cards that need a person to speak to Eimy are labelled `qa` and stay in Backlog until the owner runs them.
 - Terms: `GLOSSARY.md`.
 - `backend/AGENTS.md` reports some backend tests failing. Confirm the baseline before blaming a change.
