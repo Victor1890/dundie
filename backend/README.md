@@ -21,14 +21,19 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 
 ## Quick start
 
-Needs an NVIDIA GPU, `nvcc` and `cmake` for the model server.
+The model server needs one of:
+
+- Linux with an NVIDIA GPU, `nvcc` and `cmake`.
+- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Export `HF_TOKEN` first: `nvidia/personaplex-7b-v1` is gated. Set `PERSONAPLEX_WEIGHTS_REPO` to use a mirror.
+
+No Mac or GPU? Run the model server on a Linux NVIDIA box and point `DUPLEX_HOST` at it.
 
 ```bash
 # from the backend/ directory
 scripts/setup.sh              # venv and Python dependencies (no PyTorch)
 source .venv/bin/activate
-scripts/setup-duplex.sh       # builds the patched model server, downloads models
-scripts/run-duplex.sh         # model server on 127.0.0.1:4100
+scripts/setup-duplex.sh       # Linux: builds the patched model server, downloads models; Mac: MLX venv and weights
+scripts/run-duplex.sh         # model server on 127.0.0.1:4100 (CUDA on Linux, MLX on Mac)
 
 python -m app                 # backend on http://0.0.0.0:4000 (another terminal)
 ```
@@ -80,6 +85,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 backend/
 ├── scripts/                  setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ├── duplex/                   patches and the model server source (C++)
+│   └── mlx/                  macOS model server (server.py) and patches
 ├── app/
 │   ├── main.py               FastAPI app, lifespan, router wiring
 │   ├── config.py             frozen config tree

@@ -4,11 +4,13 @@ Context for AI coding agents working in `backend/`. Verify against the code: thi
 
 ## Project overview
 
-`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (patched moshi.cpp, full duplex, local GPU). The backend is a relay:
+`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (full duplex; patched moshi.cpp with CUDA on Linux, personaplex-mlx on Apple Silicon). The backend is a relay:
 
 browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Eimy's audio and words back to the browser.
 
-Design: `docs/specs/personaplex-integration.md` and `docs/adr/0001-personaplex-through-patched-moshi-cpp.md`.
+Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and, for macOS, `docs/adr/0003-mlx-model-server-on-apple-silicon.md` (proposed).
+
+macOS setup needs `uv`, `HF_TOKEN` (the weights repo is gated) or `PERSONAPLEX_WEIGHTS_REPO` for a mirror, and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
@@ -40,7 +42,8 @@ backend/app/
 │   ├── limits.py            time and silence limits with warnings
 │   └── messages.py          Pydantic WebSocket message models + ErrorCode
 └── prompts/                 teachers/eimy-duplex.txt
-backend/duplex/              patches and C++ model server source; mlx/ (server.py, patches/) for the macOS port
+backend/duplex/              patches and C++ model server source
+backend/duplex/mlx/          macOS model server: server.py, patches/
 backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ```
 
