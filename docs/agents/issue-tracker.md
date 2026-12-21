@@ -41,3 +41,18 @@ GitHub Issues on `Victor1890/dundie`, board: https://github.com/users/Victor1890
 | Labels | `money`, `auth`, `schema` route the merge to a human (merge_policy) · `schema` = destructive only (DROP/TRUNCATE/RENAME); additive migrations need no label |
 | Human-only step | a `needs-you: <command>` line in the PR body → 🙋 Blocked until done |
 | Size | one card = one PR under 400 changed lines (`merge_policy.auto_max_lines`) · bigger → split with `/to-tickets` |
+
+## Wayfinding operations
+
+| Thing | How |
+|---|---|
+| Map | one issue labelled `wayfinder:map` |
+| Ticket | a sub-issue of the map, labelled `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` or `wayfinder:task` |
+| Create a ticket | `gh issue create --parent <map> --label wayfinder:<type>`, then wire blocking |
+| Blocking | `gh api -X POST repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by -F issue_id=<id>` · `<id>` is the issue's `id`, not its number |
+| Frontier | open sub-issues of the map, with no open blocker and no assignee |
+| Claim | assign the ticket to the dev driving the map, before any work |
+| Resolve | resolution comment, close the issue, add one line to the map's Decisions so far |
+| Research branch | `research/<name>` · pushed, no PR, never merged |
+
+- Wayfinder tickets are decisions. NEVER give them the `Problem · Fix · AC` ticket format above.
