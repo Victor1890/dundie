@@ -15,6 +15,8 @@ type RGB = [number, number, number];
 
 const FALLBACK_COLOR: RGB = [160, 156, 146];
 const COLOR_VAR = "--primary";
+/* Sage accent for the outer ring, like the reference page. */
+const ACCENT_VAR = "--timeline-grep";
 const RING_STEPS = 96;
 const MAX_ENERGY = 3.1;
 
@@ -68,6 +70,7 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 
 	const activityRef = useRef(activity);
 	const mainColorRef = useRef<RGB>(FALLBACK_COLOR);
+	const accentColorRef = useRef<RGB>(FALLBACK_COLOR);
 
 	useEffect(() => {
 		activityRef.current = activity;
@@ -75,6 +78,7 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 
 	useEffect(() => {
 		mainColorRef.current = resolveColor(COLOR_VAR);
+		accentColorRef.current = resolveColor(ACCENT_VAR);
 	}, []);
 
 	useEffect(() => {
@@ -130,14 +134,26 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 			}
 
 			const [mr, mg, mb] = mainColorRef.current;
+			const [ar, ag, ab] = accentColorRef.current;
+			const main = `${mr}, ${mg}, ${mb}`;
+			/* Slow breathing swell while nobody speaks, as if Eimy hums softly. */
+			const calm = current === "listening" || current === "ready";
+			const pulse = calm ? 1 + 0.28 * Math.sin(t * 1.8) * Math.sin(t * 0.7) : 1;
 			const cx = width / 2;
 			const cy = height / 2;
 			const listeningBoost = current === "listening" ? 1 + smoothedLevel * 1.5 : 1;
 
 			const rings = [
-				{ radius: width * 0.34, amp: 3.5, speed: 1.0, alpha: 0.24, color: `${mr}, ${mg}, ${mb}` },
-				{ radius: width * 0.4, amp: 4.5, speed: -0.75, alpha: 0.16, color: `${mr}, ${mg}, ${mb}` },
-				{ radius: width * 0.46, amp: 3.0, speed: 0.55, alpha: 0.14 * listeningBoost, color: `${mr}, ${mg}, ${mb}` },
+				{ radius: width * 0.34, amp: 3.5, freq: 3, speed: 1.0, alpha: 0.24, color: main },
+				{ radius: width * 0.4, amp: 4.5, freq: 4, speed: -0.75, alpha: 0.16, color: main },
+				{
+					radius: width * 0.46,
+					amp: 3.0,
+					freq: 5,
+					speed: 0.55,
+					alpha: 0.2 * listeningBoost,
+					color: `${ar}, ${ag}, ${ab}`,
+				},
 			];
 
 			context.clearRect(0, 0, width, height);
@@ -148,8 +164,8 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 				for (let i = 0; i <= RING_STEPS; i++) {
 					const angle = (i / RING_STEPS) * Math.PI * 2;
 					const wobble =
-						Math.sin(angle * 3 + phase * ring.speed + index) * ring.amp * energy +
-						Math.cos(angle * 5 - phase * 0.9) * ring.amp * 0.45 * energy;
+						Math.sin(angle * ring.freq + phase * ring.speed + index) * ring.amp * energy * pulse +
+						Math.cos(angle * (ring.freq + 2) - phase * 0.9) * ring.amp * 0.45 * energy;
 					const r = ring.radius + wobble;
 					const x = cx + Math.cos(angle) * r;
 					const y = cy + Math.sin(angle) * r;
@@ -181,7 +197,7 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 
 	return (
 		<div
-			className={cn("relative flex size-[260px] select-none items-center justify-center md:size-[360px]", className)}
+			className={cn("relative flex size-65 select-none items-center justify-center md:size-90", className)}
 			style={{ "--orb": `var(${COLOR_VAR})` } as React.CSSProperties}
 			role="img"
 			aria-label={label}
@@ -191,19 +207,19 @@ export function HeroWaveCanvas({ volumeRef, activity, className, label }: HeroWa
 			<div ref={orbRef} className="relative size-[62%] will-change-transform">
 				<div
 					className={cn(
-						"pointer-events-none absolute -inset-12 animate-orb-aura rounded-full blur-[34px]",
+						"pointer-events-none absolute -inset-12 animate-orb-aura rounded-full blur-[34px] motion-reduce:animate-none",
 						"bg-[radial-gradient(circle_at_50%_50%,color-mix(in_srgb,var(--orb)_36%,transparent)_0%,color-mix(in_srgb,var(--orb)_16%,transparent)_48%,color-mix(in_srgb,var(--orb)_6%,transparent)_72%,transparent_100%)]",
-						speaking && "[animation-duration:1.9s]",
+						speaking && "animation-duration-[1.9s]",
 					)}
 				/>
 				<div
 					className={cn(
-						"pointer-events-none absolute inset-0 animate-orb-breathe rounded-full",
-						"bg-[radial-gradient(circle_at_38%_35%,color-mix(in_srgb,var(--orb)_30%,white)_0%,color-mix(in_srgb,var(--orb)_70%,white)_30%,var(--orb)_62%,color-mix(in_srgb,var(--orb)_45%,transparent)_82%,transparent_100%)]",
-						speaking ? "blur-[15px] saturate-[1.12] [animation-duration:1.45s]" : "blur-[18px]",
+						"pointer-events-none absolute inset-0 animate-orb-breathe rounded-full motion-reduce:animate-none",
+						"bg-[radial-gradient(circle_at_38%_35%,color-mix(in_srgb,var(--orb)_62%,white)_0%,color-mix(in_srgb,var(--orb)_86%,white)_30%,var(--orb)_62%,color-mix(in_srgb,var(--orb)_45%,transparent)_82%,transparent_100%)]",
+						speaking ? "blur-[15px] saturate-[1.12] animation-duration-[1.45s]" : "blur-[18px]",
 					)}
 				/>
-				<div className="pointer-events-none absolute inset-8 animate-orb-drift rounded-full bg-[radial-gradient(circle_at_42%_38%,color-mix(in_srgb,white_78%,transparent)_0%,color-mix(in_srgb,var(--orb)_20%,white)_45%,transparent_75%)] blur-[12px]" />
+				<div className="pointer-events-none absolute inset-12 animate-orb-drift rounded-full motion-reduce:animate-none bg-[radial-gradient(circle_at_42%_38%,color-mix(in_srgb,white_45%,transparent)_0%,color-mix(in_srgb,var(--orb)_45%,white)_45%,transparent_75%)] blur-[12px]" />
 			</div>
 		</div>
 	);
