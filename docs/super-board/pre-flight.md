@@ -1,26 +1,29 @@
 # Pre-flight readiness
 
-Scanned: PersonaPlex tickets #29 to #37. Checked 2026-12-14 on the owner's laptop.
+Scanned: MLX model server tickets (setup script, server, run script, docs, live call). Checked 2026-12-21 on the owner's Mac.
 
 ## Credentials
 
-None. Model files are public downloads.
+- [✓] Weights source: `PERSONAPLEX_WEIGHTS_REPO=kp-forks/personaplex-7b-v1` (ungated mirror, no token needed). Chosen by the owner on 2026-12-21 because NVIDIA's gated repo has not granted access. Builders stub the download.
+- If the gated `nvidia/personaplex-7b-v1` is used later, `HF_TOKEN` goes in the environment. Never in a comment, a log or a command line.
 
 ## Tools
 
-- [✓] `gh` authenticated
-- [✓] `nvcc` 13.5, `cmake` 4.5.1, `ninja`, `g++` 16.2.1
-- [✓] `uv` 0.13.12, `pnpm` 12.6.0, Node 26
-- [✓] Playwright Chromium
+- [✓] `gh` authenticated (Victor1890)
+- [✓] `uv` 0.11.24, Python 3.12 available through `uv`
+- [✓] `git` 2.56.0, `curl`, `shasum`, `bash` 5.3
+- [✓] `cmake` 4.5.2 (only the removed moshi.cpp Metal path needed it)
+- [✓] Backend baseline: `uv run pytest` 44 passed. `ruff check .` shows 2 known E402 errors in `tests/test_relay.py`, and `mypy app` shows 16 import errors. Both existed before this work.
+- No NVIDIA tools needed on a Mac.
 
 ## Environment
 
-- [✓] RTX 3060 Laptop, 5777 of 6144 MiB free at check time
-- [✓] 260 GB free disk
-- [✓] Hugging Face model repo reachable
+- [✓] Apple M4 Pro, 24 GB unified memory
+- [✓] Free disk: 46 GB. The live-call card needs about 20 GB (17 GB weights plus venv).
+- [✓] Hugging Face and GitHub reachable (Acelogic repo and the `kp-forks` mirror return 200)
 
 ## Watch during the run
 
-- One GPU: run only one model server at a time across cards.
-- Plug the laptop in; tests reached 83 C.
-- #37 needs the owner to speak to Eimy.
+- One model server at a time: the relay and the model server each allow one call.
+- The setup branch clones and downloads real files. Builders must stub `git`, `curl` and `uv` in tests and never download weights.
+- The live-call card needs the owner to speak to Eimy for 15 minutes.
