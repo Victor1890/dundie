@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build patched moshi.cpp with CUDA and download the pinned PersonaPlex model files.
+# Linux: build patched moshi.cpp with CUDA and download the pinned PersonaPlex model files.
+# macOS (Darwin, Apple Silicon): set up the pinned personaplex-mlx in a Python 3.12 venv
+# and download the PersonaPlex weights. Runs under /bin/bash 3.2.
 # Everything goes to $DUPLEX_HOME (default: backend/duplex/.cache/dundie-duplex).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
@@ -28,6 +30,19 @@ MODEL_FILES=(
     "$PERSONA_REPO $PERSONA_REV voices/VARF0.gguf 4b0f02a478a12a2a11440d8b8314ad19b6a215f5f7676754402871030041dcc9"
     "$COMMON_REPO $COMMON_REV mimi-e351c8d8-125.gguf 7e0c9ced83cbd035f70b82f1c5602673083fcccec006ea29f48d2e32c60ec697"
     "$COMMON_REPO $COMMON_REV tokenizer_spm_32k_3.model 78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d"
+)
+
+# macOS MLX path. Patches live in duplex/mlx/patches.
+MLX_PATCH_DIR="$BACKEND_DIR/duplex/mlx/patches"
+MLX_URL=https://github.com/Acelogic/personaplex-mlx
+MLX_SHA=71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b
+# Gated; HF_TOKEN is required unless PERSONAPLEX_WEIGHTS_REPO points at a mirror.
+DEFAULT_WEIGHTS_REPO=nvidia/personaplex-7b-v1
+# Pinned weight files: "<path> <sha256>".
+MLX_FILES=(
+    "model.safetensors db1290db583cdaa6cb4de444ed279e0b586ca2a372b41434b07a7461c8c0e2f4"
+    "tokenizer-e351c8d8-checkpoint125.safetensors 09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50"
+    "tokenizer_spm_32k_3.model 78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d"
 )
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -59,7 +74,11 @@ NOTICE
 # verify_sha256 <file> <expected>; deletes the file on mismatch.
 verify_sha256() {
     local file=$1 want=$2 got
-    got="$(sha256sum "$file" | cut -d' ' -f1)"
+    if command -v sha256sum >/dev/null; then
+        got="$(sha256sum "$file" | cut -d' ' -f1)"
+    else
+        got="$(shasum -a 256 "$file" | cut -d' ' -f1)"
+    fi
     if [[ "$got" != "$want" ]]; then
         rm -f "$file"
         echo "ERROR: checksum mismatch for $file (wanted $want, got $got). File removed." >&2
@@ -138,7 +157,69 @@ build() {
     cmake --build "$DUPLEX_HOME/server" -j "$jobs"
 }
 
+check_env_darwin() {
+    [[ "$(uname -m)" == arm64 ]] || die "Apple Silicon (arm64) is required."
+    command -v git >/dev/null || die "git not found."
+    command -v curl >/dev/null || die "curl not found."
+    command -v uv >/dev/null || die "uv not found. Install uv: https://docs.astral.sh/uv/"
+    if [[ -z "${PERSONAPLEX_WEIGHTS_REPO:-}" && -z "${HF_TOKEN:-}" ]]; then
+        die "HF_TOKEN is not set. $DEFAULT_WEIGHTS_REPO is gated: accept its license on Hugging Face, then export HF_TOKEN."
+    fi
+}
+
+# hf_curl <curl args>: the token goes through stdin, so it never shows in ps.
+hf_curl() {
+    if [[ -n "${HF_TOKEN:-}" ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "$HF_TOKEN" | curl -K - "$@"
+    else
+        curl "$@"
+    fi
+}
+
+download_mlx_weights() {
+    local repo="${PERSONAPLEX_WEIGHTS_REPO:-$DEFAULT_WEIGHTS_REPO}"
+    local dir="$DUPLEX_HOME/mlx/weights" entry path sha dest url
+    mkdir -p "$dir"
+    for entry in "${MLX_FILES[@]}"; do
+        read -r path sha <<<"$entry"
+        dest="$dir/$path"
+        if [[ -f "$dest" ]] && verify_sha256 "$dest" "$sha" 2>/dev/null; then
+            echo "ok  $path (already downloaded)"
+            continue
+        fi
+        url="https://huggingface.co/$repo/resolve/main/$path"
+        echo "get $path"
+        hf_curl -fL --retry 3 -C - -o "$dest.part" "$url" || die "download failed: $url"
+        mv "$dest.part" "$dest"
+        verify_sha256 "$dest" "$sha" || exit 1
+    done
+}
+
+setup_mlx() {
+    local mlx="$DUPLEX_HOME/mlx" patch
+    echo "== python 3.12 venv"
+    uv venv --python 3.12 "$mlx/venv" || die "could not create the Python 3.12 venv."
+    echo "== personaplex-mlx $MLX_SHA + patches"
+    fetch_pinned "$mlx/src" "$MLX_URL" "$MLX_SHA"
+    for patch in "$MLX_PATCH_DIR"/*.patch; do
+        echo "patch $(basename "$patch")"
+        git -C "$mlx/src" apply "$patch" || die "patch failed: $patch"
+    done
+    echo "== install"
+    uv pip install --python "$mlx/venv/bin/python" "$mlx/src"
+    echo "== weights"
+    download_mlx_weights
+}
+
 main() {
+    if [[ "$(uname)" == Darwin ]]; then
+        check_env_darwin
+        print_license_notice
+        mkdir -p "$DUPLEX_HOME"
+        setup_mlx
+        echo "Done. personaplex-mlx and weights are in $DUPLEX_HOME/mlx"
+        return
+    fi
     check_env
     print_license_notice
     mkdir -p "$DUPLEX_HOME"
