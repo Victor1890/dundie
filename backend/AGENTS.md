@@ -64,7 +64,7 @@ backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.p
 
 ## Tests
 
-All tests are hermetic: no GPU, no model server, no live LLM. `test_duplex_relay.py` uses a fake model server. Keep them fast.
+All tests are hermetic: no GPU, no model server, no live LLM. `test_relay.py` uses a fake model server. Keep them fast.
 
 ## Known gaps
 

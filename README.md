@@ -32,14 +32,12 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 ## Features
 
 - **Full-Duplex Call** — PersonaPlex hears and speaks at the same time; the relay forwards audio both ways, so Eimy can be interrupted
-- **Learner Transcript** — faster-whisper `small.en` on CPU transcribes the learner for the saved history
+- **Learner Transcript** — faster-whisper `small.en` on CPU transcribes the learner; the text shows in the call
 - **Call Limits** — time and silence limits warn one minute early and end the call with a reason
-- **Grammar Lab** — Off by default (`GRAMMAR_ENABLED=true` turns it on): grammar analysis through an OpenAI-compatible LLM, streamed as `grammar_insight` WebSocket messages
 - **One Call at a Time** — The model server holds one call; a second connection gets `busy`
-- **Typed WebSocket Transport** — Exponential backoff + jitter reconnection, outbound queue with drop strategy, pluggable parsers per endpoint
-- **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; karaoke-style scrolling transcript
+- **Typed WebSocket Transport** — Per-endpoint config, outbound queue with drop strategy, pluggable parsers; a dropped call ends and the learner starts a new one
+- **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; live transcript
 - **Frozen Config** — Backend settings are immutable dataclasses; client state in Zustand stores
-- **Auth + Sessions** — Cookie-based JWT auth, REST session creation, per-user session lock
 
 ## Quick Start
 
@@ -48,7 +46,6 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 - **Python** 3.10+ and **[uv](https://docs.astral.sh/uv/)**
 - **Node.js** 22+ and **pnpm** 11.1.2+
 - **NVIDIA GPU, `nvcc` and `cmake`** — for the PersonaPlex model server (`backend/scripts/setup-duplex.sh`)
-- Optional: an **OpenAI-compatible LLM endpoint** for Grammar Lab (default `http://localhost:1234`, e.g. [LM Studio](https://lmstudio.ai/) or [Ollama](https://ollama.com/))
 
 ### Two-Command Setup
 
@@ -80,7 +77,7 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 | Service         | URL                                |
 | --------------- | ---------------------------------- |
 | Frontend        | http://localhost:3000              |
-| Backend WS      | ws://localhost:4000/ws/transcriptions/{session_id} |
+| Backend WS      | ws://localhost:4000/ws/transcriptions |
 | Health Check    | http://localhost:4000/health        |
 
 ---
@@ -99,7 +96,6 @@ dundie/
 │   │   ├── call/            router, relay, transcript, limits, messages
 │   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
-│   ├── docs/                Module reference
 │   ├── duplex/              patched moshi.cpp server and patches
 │   └── scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 └── frontend/               TanStack Start + React 19 browser client — :3000
@@ -107,10 +103,8 @@ dundie/
     │   ├── routes/          File-based router ("/" redirects to "/session")
     │   ├── router.tsx       TanStack Router + SSR/Query integration
     │   └── modules/
-    │       ├── voice-avatar/  pages, components, hooks, libs/websocket, store, services
-    │       ├── ui/           shadcn/ui primitives, layout, styles
-    │       ├── core/         root-document, tanstack-query integration
-    │       └── utils/        fetch, url, websocket, runtime helpers
+    │   ├── modules/voice-avatar/  pages, components, engine, hooks, libs/websocket, store
+    │   └── shared/           shadcn/ui primitives, layout, styles, config, root-document, utils
     ├── public/worklets/audio-processor.js  24kHz float32 AudioWorklet
     └── docs/design-system-guide.md         Tailwind v4 + shadcn token reference
 ```
@@ -124,7 +118,6 @@ dundie/
 | Visualization  | Canvas2D                                                    |
 | Backend        | FastAPI / Python 3.10+ / Uvicorn                          |
 | Voice Model    | PersonaPlex 7B (patched moshi.cpp) / faster-whisper (learner transcript) |
-| LLM (Grammar Lab) | OpenAI-compatible (httpx async streaming)             |
 | Transport      | WebSocket (binary audio + JSON control messages)           |
 | Tooling        | uv (Python) / pnpm (JS) / Biome (lint+format) / mypy      |
 
@@ -134,7 +127,7 @@ dundie/
 
 ### Backend — `backend/`
 
-FastAPI relay server. Each WebSocket call is relayed to the PersonaPlex model server, with a learner transcript, call limits and saved history.
+FastAPI relay server. Each WebSocket call is relayed to the PersonaPlex model server, with a learner transcript and call limits.
 
 ```bash
 cd backend
@@ -182,12 +175,10 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.p
 
 | Config Group       | Key Settings                                               |
 | ------------------ | ---------------------------------------------------------- |
-| `AppConfig`        | `host=0.0.0.0`, `port=4000`                                |
+| `AppConfig`        | `host=0.0.0.0`, `port=4000`, `cors_origins` (env: `CORS_ORIGINS`) |
 | `AudioConfig`      | `sample_rate=24000`, `channels=1`, `dtype="float32"`      |
 | `DuplexConfig`     | `host=127.0.0.1`, `port=4100`, `voice="VARF0"`            |
 | `CallLimitsConfig` | `time_limit_s=900`, `silence_limit_s=180`, `warn_s=60`     |
-| `LLMConfig`        | `base_url=http://localhost:1234` (env: `LLM_BASE_URL`)     |
-| `GrammarConfig`    | `enabled=false`, `model_id=""`, `temperature=0.3`, `timeout_s=30` |
 
 </details>
 
@@ -195,7 +186,7 @@ All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.p
 
 ### Frontend — `frontend/`
 
-TanStack Start + React 19 browser client. Captures mic audio via `AudioWorklet`, streams to the backend over WebSocket, renders a volume-reactive Canvas2D orb avatar, and displays a karaoke-style scrolling transcript.
+TanStack Start + React 19 browser client. Captures mic audio via `AudioWorklet`, streams to the backend over WebSocket, renders a volume-reactive Canvas2D orb avatar, and displays a live transcript.
 
 ```bash
 cd frontend
@@ -229,8 +220,8 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 | Variable          | Default                    | Description                                                  |
 | ----------------- | -------------------------- | ------------------------------------------------------------ |
-| `NODE_ENV`        | `development`             | `development` or `production`                                |
-| `DD_BACKEND_URL`  | `http://localhost:4000`    | Backend origin; WebSocket base derives from it            |
+| `DD_BACKEND_URL`  | `http://localhost:4000` (dev only) | Backend origin; WebSocket base derives from it. A production build must set it |
+| `DD_WS_BASE_URL`  | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                         |
 
 </details>
 
@@ -239,15 +230,15 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 | Component          | File                              | What it does                                |
 | ------------------ | --------------------------------- | ------------------------------------------- |
-| `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — call UI, message routing    |
-| `AuroraCanvas`     | `modules/voice-avatar/components/` | Canvas2D orb reactive to mic volume     |
-| `LyricsDisplay`    | `modules/voice-avatar/components/` | Karaoke-style scrolling transcript         |
+| `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — start screen or call screen |
+| `CallScreen`       | `modules/voice-avatar/components/` | Call UI: orb, transcript, Grammar Lab      |
+| `AuroraCanvas`     | `modules/voice-avatar/components/` | Canvas2D orb reactive to mic volume        |
 | `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions from live conversation |
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
-| `useWebSocketStream` | `modules/voice-avatar/hooks/`    | Mic capture, WS send/receive, message routing |
-| `useAudioAnalyser` | `modules/voice-avatar/hooks/`    | RMS volume for visualizer                   |
-| `AudioPlaybackService` | `modules/voice-avatar/libs/`     | Eimy audio chunk queue + gapless playback          |
-| `WebSocketConnectionManager` | `modules/voice-avatar/libs/websocket/` | Multi-endpoint WS with backoff + queue |
+| `call` session     | `modules/voice-avatar/engine/`    | Call lifecycle, mic, socket, playback behind ports |
+| `useCallSnapshot`  | `modules/voice-avatar/hooks/`     | React view of the call session              |
+| `AudioPlaybackService` | `modules/voice-avatar/libs/`  | Eimy audio chunk queue + gapless playback   |
+| `WebSocketConnectionManager` | `modules/voice-avatar/libs/websocket/` | Multi-endpoint WebSocket manager |
 
 </details>
 
@@ -257,33 +248,11 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 
 ## Known Limitations
 
-A working prototype with several stubs and landmines:
-
-- Hardcoded LLM API key default (`"lm-studio-api-key"`) in `backend/app/config.py`
-- Session reconnection not bound to the original client (`session_id` only)
-- Wide-open CORS (`allow_origins=["*"]` + `allow_credentials=True`)
-- Frontend WebSocket URL is hardcoded (reads Next.js env var in a Vite app)
-- `useSpeechRecognition` hook is broken (refs a store field that doesn't exist)
-- Several unused frontend components/hooks
-
-<details>
-<summary>Full limitation list</summary>
-
-**Backend:**
-- Hardcoded `api_key` default; no `.env.example`
-- Session reconnection resumes by `session_id` alone — no client binding
-- CORS `allow_origins=["*"]` with `allow_credentials=True` (spec-rejected)
-- No rate limiting on WebSocket connections
-- No max-frame-size check on incoming binary audio
-
-**Frontend:**
-- WebSocket URL hardcoded — `manager.ts` reads `NEXT_PUBLIC_WEBSOCKET_BASE_URL` (Next.js naming) which doesn't exist in Vite
-- `useSpeechRecognition` calls `setCurrentTranscript` which doesn't exist on `VoiceChatState` — will crash if wired in
-- Dead code: `PreCallModal`, `ChatDisplay`, `SupportRecognition`, `SyncIndicator`, `useUserStore`, `sessionProvider`, `ChatMessage` type
-- `runtime.ts` uses `process.env` in the browser and logs it
-- Double mic capture (`useWebSocketStream` + `useAudioAnalyser` each call `getUserMedia`)
-
-</details>
+- CORS is `allow_origins=["*"]` with `allow_credentials=True` (`backend/app/main.py`). The `CORS_ORIGINS` setting is not wired in yet. Lock it down before production.
+- No rate limiting on new WebSocket connections and no maximum size on incoming audio frames.
+- The model remembers about 60 seconds of the call.
+- One call at a time: the model server holds one call, a second connection gets `busy`.
+- Grammar Lab is off. The backend no longer has grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)), so the Grammar Lab tab in the browser stays empty.
 
 For the full maintenance context — intentional lazy imports, removed old pipeline, stale docs — see:
 
