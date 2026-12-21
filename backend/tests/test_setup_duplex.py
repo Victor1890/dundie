@@ -117,6 +117,7 @@ def test_linux_runs_the_cuda_checks_and_build(tmp_path):
     assert "uv" not in calls and "personaplex-mlx" not in calls
 
 
+VOICES_SHA = "8564e9ca7a06ca723b07c3a77c623f0faa5937d04b2647b3a727b06c5ca0b7bb"
 TOKEN = "hf_secret_token_123"
 PINNED = {
     "model.safetensors": "db1290db583cdaa6cb4de444ed279e0b586ca2a372b41434b07a7461c8c0e2f4",
@@ -127,10 +128,27 @@ PINNED = {
 }
 
 
-def _darwin(tmp_path: Path, bad_hash: bool = False, **env):
+def _voices_tgz(path: Path, names: tuple[str, ...] = ("VARF0", "NATM0")) -> None:
+    root = path.parent / "pack"
+    (root / "voices").mkdir(parents=True)
+    for n in names:
+        (root / "voices" / f"{n}.pt").write_text(n)
+    subprocess.run(["tar", "-czf", str(path), "-C", str(root), "voices"], check=True)
+
+
+def _darwin(
+    tmp_path: Path,
+    bad_hash: bool = False,
+    tgz: Path | None = None,
+    voices_bad_hash: bool = False,
+    **env,
+):
     """Run the script as on a Mac: stubs log each call; shasum reports the pinned hash."""
     log = tmp_path / "calls"
     cases = "\n".join(f"*/{f}.part|*/{f}) echo {h};;" for f, h in PINNED.items())
+    cases += f"\n*/voices.tgz.part|*/voices.tgz) echo {VOICES_SHA};;"
+    if voices_bad_hash:
+        cases = cases.replace(VOICES_SHA, "0" * 64)
     if bad_hash:
         cases = "*) echo " + "0" * 64 + ";;"
     tools = {
@@ -139,14 +157,27 @@ def _darwin(tmp_path: Path, bad_hash: bool = False, **env):
         "uv": f'echo "uv $*" >> {log}',
         "curl": (
             f'echo "curl $*" >> {log}; cat >> {log}; '
-            'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo x > "$2"; shift; done'
+            'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then case "$2" in '
+            f'*voices.tgz.part) cp "{tgz}" "$2";; *) echo x > "$2";; esac; fi; shift; done'
         ),
         "shasum": f'case "$3" in\n{cases}\nesac',
     }
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     # A Mac has no sha256sum, so the script must fall back to shasum.
-    for name in ("dirname", "basename", "head", "tr", "cat", "cut", "rm", "mv", "mkdir"):
+    for name in (
+        "dirname",
+        "basename",
+        "head",
+        "tr",
+        "cat",
+        "cut",
+        "rm",
+        "mv",
+        "mkdir",
+        "tar",
+        "cp",
+    ):
         (bin_dir / name).symlink_to(shutil.which(name))
     for name, body in tools.items():
         _stub(bin_dir, name, body)
@@ -160,7 +191,9 @@ def _darwin(tmp_path: Path, bad_hash: bool = False, **env):
 
 
 def test_darwin_runs_mlx_steps_in_order_without_cuda(tmp_path):
-    r, log = _darwin(tmp_path, HF_TOKEN=TOKEN)
+    tgz = tmp_path / "v.tgz"
+    _voices_tgz(tgz)
+    r, log = _darwin(tmp_path, tgz=tgz, HF_TOKEN=TOKEN)
     assert r.returncode == 0, r.stderr
     calls = log.read_text()
     # No nvidia-smi or nvcc is on PATH: a CUDA check would have died.
@@ -177,7 +210,9 @@ def test_darwin_runs_mlx_steps_in_order_without_cuda(tmp_path):
 
 
 def test_darwin_token_never_leaks(tmp_path):
-    r, log = _darwin(tmp_path, HF_TOKEN=TOKEN)
+    tgz = tmp_path / "v.tgz"
+    _voices_tgz(tgz)
+    r, log = _darwin(tmp_path, tgz=tgz, HF_TOKEN=TOKEN)
     assert r.returncode == 0, r.stderr
     assert TOKEN not in r.stdout + r.stderr
     lines = log.read_text().splitlines()
@@ -189,6 +224,38 @@ def test_darwin_checksum_mismatch_deletes_and_fails(tmp_path):
     r, _ = _darwin(tmp_path, bad_hash=True, HF_TOKEN=TOKEN)
     assert r.returncode != 0 and "checksum mismatch" in r.stderr
     assert not (tmp_path / "home/mlx/weights/model.safetensors").exists()
+
+
+def test_darwin_extracts_voices(tmp_path):
+    tgz = tmp_path / "v.tgz"
+    _voices_tgz(tgz, tuple(f"V{i}" for i in range(18)))
+    r, _ = _darwin(tmp_path, tgz=tgz, HF_TOKEN=TOKEN)
+    assert r.returncode == 0, r.stderr
+    got = sorted((tmp_path / "home/mlx/weights/voices_cpu").glob("*.pt"))
+    assert len(got) == 18
+
+
+def test_darwin_voices_checksum_mismatch_deletes_and_fails(tmp_path):
+    tgz = tmp_path / "v.tgz"
+    _voices_tgz(tgz)
+    r, _ = _darwin(tmp_path, tgz=tgz, voices_bad_hash=True, HF_TOKEN=TOKEN)
+    assert r.returncode != 0 and "checksum mismatch" in r.stderr
+    assert not (tmp_path / "home/mlx/weights/voices.tgz").exists()
+    assert not (tmp_path / "home/mlx/weights/voices_cpu").exists()
+
+
+@pytest.mark.parametrize("bad", ["/abs.pt", "../up.pt", "voices/../../up.pt"])
+def test_darwin_unsafe_archive_entry_extracts_nothing(tmp_path, bad):
+    tgz = tmp_path / "v.tgz"
+    py = (
+        "import tarfile,io,sys;t=tarfile.open(sys.argv[1],'w:gz');"
+        "i=tarfile.TarInfo(sys.argv[2]);i.size=1;t.addfile(i,io.BytesIO(b'x'));t.close()"
+    )
+    subprocess.run(["python3", "-c", py, str(tgz), bad], check=True)
+    r, _ = _darwin(tmp_path, tgz=tgz, HF_TOKEN=TOKEN)
+    assert r.returncode != 0 and "unsafe path" in r.stderr
+    assert not (tmp_path / "home/mlx/weights/voices_cpu").exists()
+    assert not (tmp_path / "up.pt").exists()
 
 
 def test_darwin_gated_repo_needs_token(tmp_path):

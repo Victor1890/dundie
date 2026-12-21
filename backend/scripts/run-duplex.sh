@@ -19,6 +19,8 @@ run_mlx() {
     for f in model.safetensors tokenizer-e351c8d8-checkpoint125.safetensors tokenizer_spm_32k_3.model; do
         [[ -f "$mlx/weights/$f" ]] || die "$mlx/weights/$f is missing. Run backend/scripts/setup-duplex.sh first."
     done
+    local voice="${DUPLEX_VOICE:-VARF0}"
+    [[ -f "$mlx/weights/voices_cpu/$voice.pt" ]] || die "$mlx/weights/voices_cpu/$voice.pt is missing. Run backend/scripts/setup-duplex.sh first."
     export PERSONAPLEX_WEIGHTS_DIR="$mlx/weights" PERSONAPLEX_SRC="$mlx/src"
     exec "$python" "$BACKEND_DIR/duplex/mlx/server.py" --port "$DUPLEX_PORT" "$@"
 }

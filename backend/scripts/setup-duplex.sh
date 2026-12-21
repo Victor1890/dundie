@@ -45,6 +45,10 @@ MLX_FILES=(
     "tokenizer_spm_32k_3.model 78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d"
 )
 
+# Voice prompts: one archive, "voices/<NAME>.pt" entries, extracted to weights/voices_cpu.
+VOICES_FILE=voices.tgz
+VOICES_SHA=8564e9ca7a06ca723b07c3a77c623f0faa5937d04b2647b3a727b06c5ca0b7bb
+
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 check_env() {
@@ -195,6 +199,29 @@ download_mlx_weights() {
     done
 }
 
+# download_voices: fetch voices.tgz, check it, refuse unsafe entries, then extract.
+download_voices() {
+    local repo="${PERSONAPLEX_WEIGHTS_REPO:-$DEFAULT_WEIGHTS_REPO}"
+    local dir="$DUPLEX_HOME/mlx/weights" dest entry
+    dest="$dir/$VOICES_FILE"
+    if [[ -f "$dest" ]] && verify_sha256 "$dest" "$VOICES_SHA" 2>/dev/null; then
+        echo "ok  $VOICES_FILE (already downloaded)"
+    else
+        echo "get $VOICES_FILE"
+        hf_curl -fL --retry 3 -C - -o "$dest.part" "https://huggingface.co/$repo/resolve/main/$VOICES_FILE" ||
+            die "download failed: $VOICES_FILE"
+        mv "$dest.part" "$dest"
+        verify_sha256 "$dest" "$VOICES_SHA" || exit 1
+    fi
+    while IFS= read -r entry; do
+        case "$entry" in
+        /* | .. | ../* | */.. | */../*) die "unsafe path in $VOICES_FILE: $entry" ;;
+        esac
+    done < <(tar -tzf "$dest" || echo "/unreadable")
+    mkdir -p "$dir/voices_cpu"
+    tar -xzf "$dest" -C "$dir/voices_cpu" --strip-components=1 || die "could not extract $VOICES_FILE"
+}
+
 setup_mlx() {
     local mlx="$DUPLEX_HOME/mlx" patch
     echo "== python 3.12 venv"
@@ -209,6 +236,7 @@ setup_mlx() {
     uv pip install --python "$mlx/venv/bin/python" "$mlx/src"
     echo "== weights"
     download_mlx_weights
+    download_voices
 }
 
 main() {
