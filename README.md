@@ -45,17 +45,21 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 - **Python** 3.10+ and **[uv](https://docs.astral.sh/uv/)**
 - **Node.js** 22+ and **pnpm** 11.1.2+
-- **NVIDIA GPU, `nvcc` and `cmake`** — for the PersonaPlex model server (`backend/scripts/setup-duplex.sh`)
+- **Model server host** — one of:
+  - Linux with an NVIDIA GPU (6 GB), `nvcc` and `cmake`
+  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights and needs `HF_TOKEN`
 
 ### Two-Command Setup
 
 ```bash
-# Backend — install deps, create venv, build the model server
+# Backend — install deps, create venv, set up the model server (Linux: build; Mac: MLX venv and weights)
 cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-duplex.sh
 
 # Frontend — install deps, copy env
 cd ../frontend && pnpm install && cp .env.example .env.local
 ```
+
+On a Mac, `setup-duplex.sh` downloads the weights from the gated `nvidia/personaplex-7b-v1` repo. Accept its license on Hugging Face and export `HF_TOKEN` first. To use a mirror, set `PERSONAPLEX_WEIGHTS_REPO` instead. `setup-duplex.sh` checks every file against a pinned sha256. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
 
 ### Run
 
@@ -97,6 +101,7 @@ dundie/
 │   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   ├── duplex/              patched moshi.cpp server and patches
+│   │   └── mlx/             macOS model server (server.py) and patches
 │   └── scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/

@@ -12,7 +12,8 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 | In | Out |
 |---|---|
-| Linux with NVIDIA, 6 GB GPU | Mac and Windows |
+| Linux with NVIDIA, 6 GB GPU | Windows |
+| Apple Silicon Mac, through the MLX model server (ADR 0003, proposed) | |
 | Full-duplex call with Eimy | Grammar Lab engine |
 | Learner transcript and saved history | Cloud GPU |
 | Call limits and microphone warnings | Mic test screen, temperature guard |
@@ -45,6 +46,8 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - It prints the NVIDIA Open Model License notice and link before downloading.
 - Weights are never redistributed.
 - Both scripts fail early with a clear message when `nvcc`, `cmake` or a 6 GB NVIDIA GPU is missing.
+- On macOS (Apple Silicon) `setup-duplex.sh` instead builds a Python 3.12 venv with the pinned personaplex-mlx (`backend/duplex/mlx/`, patches in `backend/duplex/mlx/patches/`) and downloads about 17 GB of weights from `nvidia/personaplex-7b-v1`. That repo is gated: export `HF_TOKEN`, or set `PERSONAPLEX_WEIGHTS_REPO` to a mirror. Every file is checked against a pinned sha256. `run-duplex.sh` starts `backend/duplex/mlx/server.py` on the same TCP protocol.
+- Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
 - `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
 - `backend/scripts/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
 
