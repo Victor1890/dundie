@@ -1,0 +1,20 @@
+platform darwin -- Python 3.10.0, pytest-9.1.1, pluggy-1.6.0 -- /Users/victorrosario/.pyenv/versions/3.10.0/bin/python3.10
+cachedir: .pytest_cache
+rootdir: /Users/victorrosario/workspaces/hoobies/dundie/.claude/worktrees/issue-139-qa/backend
+configfile: pyproject.toml
+plugins: anyio-4.14.0, cov-7.1.0
+collecting ... collected 11 items
+
+tests/test_duplex_mlx_server.py::test_start_replays_prompt_once_then_ready PASSED [  9%]
+tests/test_duplex_mlx_server.py::test_each_audio_frame_yields_one_audio_frame PASSED [ 18%]
+tests/test_duplex_mlx_server.py::test_words_become_text_frames_pad_and_special_do_not PASSED [ 27%]
+tests/test_duplex_mlx_server.py::test_second_connection_gets_busy_and_probe_gets_busy PASSED [ 36%]
+tests/test_duplex_mlx_server.py::test_idle_probe_sees_neither_busy_nor_error_and_frees_the_slot PASSED [ 45%]
+tests/test_duplex_mlx_server.py::test_end_resets_engine_and_next_call_works PASSED [ 54%]
+tests/test_duplex_mlx_server.py::test_closed_socket_resets_engine PASSED [ 63%]
+tests/test_duplex_mlx_server.py::test_engine_failure_on_start_sends_error_and_frees_slot PASSED [ 72%]
+tests/test_duplex_mlx_server.py::test_relay_probe_reads_up_when_free_and_busy_when_in_use PASSED [ 81%]
+tests/test_duplex_mlx_server.py::test_start_without_prompt_sends_error_and_resets_nothing PASSED [ 90%]
+tests/test_duplex_mlx_server.py::test_wrong_size_audio_frame_is_skipped_not_stepped PASSED [100%]
+
+============================== 11 passed in 1.75s ==============================

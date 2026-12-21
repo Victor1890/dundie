@@ -210,3 +210,45 @@ async def test_engine_failure_on_start_sends_error_and_frees_slot(run):
     w.write(START_FRAME)
     assert (await read_frame(r))[0] == ERROR  # slot is free again, not BUSY
     w.close()
+
+
+@case
+async def test_relay_probe_reads_up_when_free_and_busy_when_in_use(run):
+    from call.relay import probe_model_server
+    from config import DuplexConfig
+
+    port = await run(FakeEngine())
+    cfg = DuplexConfig(port=port)
+    assert await probe_model_server(cfg) == "up"
+    await asyncio.sleep(0.05)  # the probe's slot frees on disconnect
+    r, w = await connect(port)
+    w.write(START_FRAME)
+    await read_frame(r)
+    assert await probe_model_server(cfg) == "busy"
+    w.close()
+
+
+@case
+async def test_start_without_prompt_sends_error_and_resets_nothing(run):
+    engine = FakeEngine()
+    port = await run(engine)
+    r, w = await connect(port)
+    w.write(frame(START, json.dumps({"voice": "VARF0"}).encode()))
+    assert (await read_frame(r))[0] == ERROR
+    await asyncio.sleep(0.05)
+    assert engine.started == [] and engine.resets == 0
+    w.close()
+
+
+@case
+async def test_wrong_size_audio_frame_is_skipped_not_stepped(run):
+    engine = FakeEngine()
+    port = await run(engine)
+    r, w = await connect(port)
+    w.write(START_FRAME)
+    await read_frame(r)
+    w.write(frame(AUDIO, b"\0" * 10))
+    w.write(frame(AUDIO, PCM))
+    assert (await read_frame(r))[0] == AUDIO
+    assert engine.steps == 1
+    w.close()
