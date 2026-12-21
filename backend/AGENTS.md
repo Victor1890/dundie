@@ -18,7 +18,7 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 
 ```bash
 scripts/setup.sh         # venv and Python dependencies via uv
-scripts/setup-duplex.sh    # patched moshi.cpp + models into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
+scripts/setup-duplex.sh    # Linux: patched moshi.cpp + models; macOS: pinned personaplex-mlx venv + weights (needs HF_TOKEN) into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
 scripts/run-duplex.sh      # model server on 127.0.0.1:4100
 python -m app              # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
@@ -40,7 +40,7 @@ backend/app/
 │   ├── limits.py            time and silence limits with warnings
 │   └── messages.py          Pydantic WebSocket message models + ErrorCode
 └── prompts/                 teachers/eimy-duplex.txt
-backend/duplex/              patches and C++ model server source
+backend/duplex/              patches and C++ model server source; mlx/patches for the macOS port
 backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ```
 

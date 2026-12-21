@@ -1,0 +1,12 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 789e988..ca6affd 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -20,6 +20,7 @@ dependencies = [
+     "torch>=2.0.0",
+     "sentencepiece>=0.1.99",
+     "huggingface-hub>=0.20.0",
++    "websockets>=12.0",
+ ]
+ 
+ [project.optional-dependencies]

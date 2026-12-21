@@ -6,6 +6,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "setup-duplex.sh"
 
 
@@ -15,17 +17,29 @@ def _stub(bin_dir: Path, name: str, body: str = "") -> None:
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
-def _run(tmp_path: Path, tools: dict[str, str]) -> subprocess.CompletedProcess:
+def _run(
+    tmp_path: Path, tools: dict[str, str], os_name: str = "Linux"
+) -> subprocess.CompletedProcess:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name in ("dirname", "head", "tr", "cat", "cut", "rm", "sha256sum"):
+    for name in (
+        "dirname",
+        "basename",
+        "head",
+        "tr",
+        "cat",
+        "cut",
+        "rm",
+        "mv",
+        "mkdir",
+        "sha256sum",
+    ):
         (bin_dir / name).symlink_to(shutil.which(name))
+    tools = {"uname": f'echo "{os_name}"', **tools}
     for name, body in tools.items():
         _stub(bin_dir, name, body)
     env = {"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home")}
-    return subprocess.run(
-        ["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True
-    )
+    return subprocess.run(["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True)
 
 
 FULL = {
@@ -87,3 +101,114 @@ def test_right_checksum_passes(tmp_path):
         text=True,
     )
     assert r.returncode == 0 and f.exists()
+
+
+def test_linux_runs_the_cuda_checks_and_build(tmp_path):
+    log = tmp_path / "calls"
+    tools = {
+        name: f'echo "{name} $*" >> {log}; ' + body
+        for name, body in {**FULL, "git": "exit 0"}.items()
+    }
+    r = _run(tmp_path, {**tools, "curl": "exit 1"})  # stop at the first download
+    assert "model files" not in r.stderr and "nvidia-smi" not in r.stderr
+    calls = log.read_text()
+    assert "nvidia-smi" in calls
+    assert "-DGGML_CUDA=ON" in calls
+    assert "uv" not in calls and "personaplex-mlx" not in calls
+
+
+TOKEN = "hf_secret_token_123"
+PINNED = {
+    "model.safetensors": "db1290db583cdaa6cb4de444ed279e0b586ca2a372b41434b07a7461c8c0e2f4",
+    "tokenizer-e351c8d8-checkpoint125.safetensors": (
+        "09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50"
+    ),
+    "tokenizer_spm_32k_3.model": "78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d",
+}
+
+
+def _darwin(tmp_path: Path, bad_hash: bool = False, **env):
+    """Run the script as on a Mac: stubs log each call; shasum reports the pinned hash."""
+    log = tmp_path / "calls"
+    cases = "\n".join(f"*/{f}.part|*/{f}) echo {h};;" for f, h in PINNED.items())
+    if bad_hash:
+        cases = "*) echo " + "0" * 64 + ";;"
+    tools = {
+        "uname": 'case "$1" in -m) echo arm64;; *) echo Darwin;; esac',
+        "git": f'echo "git $*" >> {log}',
+        "uv": f'echo "uv $*" >> {log}',
+        "curl": (
+            f'echo "curl $*" >> {log}; cat >> {log}; '
+            'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo x > "$2"; shift; done'
+        ),
+        "shasum": f'case "$3" in\n{cases}\nesac',
+    }
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # A Mac has no sha256sum, so the script must fall back to shasum.
+    for name in ("dirname", "basename", "head", "tr", "cat", "cut", "rm", "mv", "mkdir"):
+        (bin_dir / name).symlink_to(shutil.which(name))
+    for name, body in tools.items():
+        _stub(bin_dir, name, body)
+    r = subprocess.run(
+        ["/bin/bash", str(SCRIPT)],
+        env={"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home"), **env},
+        capture_output=True,
+        text=True,
+    )
+    return r, log
+
+
+def test_darwin_runs_mlx_steps_in_order_without_cuda(tmp_path):
+    r, log = _darwin(tmp_path, HF_TOKEN=TOKEN)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text()
+    # No nvidia-smi or nvcc is on PATH: a CUDA check would have died.
+    marks = [
+        "uv venv --python 3.12",
+        "checkout -q -f 71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b",
+        "apply " + str(SCRIPT.parents[1] / "duplex/mlx/patches/0001-"),
+        "uv pip install",
+        "curl -K - -fL",
+    ]
+    at = [calls.index(m) for m in marks]
+    assert at == sorted(at)
+    assert calls.count(" apply ") == 3
+
+
+def test_darwin_token_never_leaks(tmp_path):
+    r, log = _darwin(tmp_path, HF_TOKEN=TOKEN)
+    assert r.returncode == 0, r.stderr
+    assert TOKEN not in r.stdout + r.stderr
+    lines = log.read_text().splitlines()
+    assert not any(TOKEN in ln for ln in lines if ln.startswith(("curl ", "git ", "uv ")))
+    assert any(f"Bearer {TOKEN}" in ln for ln in lines)  # only on curl's stdin
+
+
+def test_darwin_checksum_mismatch_deletes_and_fails(tmp_path):
+    r, _ = _darwin(tmp_path, bad_hash=True, HF_TOKEN=TOKEN)
+    assert r.returncode != 0 and "checksum mismatch" in r.stderr
+    assert not (tmp_path / "home/mlx/weights/model.safetensors").exists()
+
+
+def test_darwin_gated_repo_needs_token(tmp_path):
+    r, _ = _darwin(tmp_path)
+    assert r.returncode != 0 and "HF_TOKEN" in r.stderr
+
+
+def test_mlx_patches_apply_to_pinned_commit(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(src), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    git("remote", "add", "origin", "https://github.com/Acelogic/personaplex-mlx")
+    try:
+        git("fetch", "-q", "--depth", "1", "origin", "71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b")
+    except subprocess.CalledProcessError:
+        pytest.skip("no network")
+    git("checkout", "-q", "FETCH_HEAD")
+    for patch in sorted((SCRIPT.parents[1] / "duplex/mlx/patches").glob("*.patch")):
+        git("apply", str(patch))

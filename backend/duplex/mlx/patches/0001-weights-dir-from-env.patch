@@ -1,0 +1,23 @@
+diff --git a/live_server_mlx.py b/live_server_mlx.py
+index 33a47d7..16a9177 100644
+--- a/live_server_mlx.py
++++ b/live_server_mlx.py
+@@ -7,6 +7,7 @@ Includes voice conditioning support for proper response generation.
+ """
+ 
+ import asyncio
++import os
+ import json
+ import time
+ import copy
+@@ -30,8 +31,8 @@ SILENCE_TOKENS = np.array([948, 243, 1178, 546, 1736, 1030, 1978, 2008], dtype=n
+ SINE_TOKENS = np.array([430, 1268, 381, 1611, 1095, 1495, 56, 472], dtype=np.int64)
+ ZERO_TEXT_CODE = 3
+ 
+-WEIGHTS_DIR = Path("/Users/mcruz/Developer/personaplex-mlx/weights")
+-VOICES_DIR = WEIGHTS_DIR / "voices_cpu"
++WEIGHTS_DIR = Path(os.environ["PERSONAPLEX_WEIGHTS_DIR"])
++VOICES_DIR = Path(os.environ.get("PERSONAPLEX_VOICES_DIR", str(WEIGHTS_DIR / "voices_cpu")))
+ 
+ # Global model state
+ MODEL = None
