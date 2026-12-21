@@ -24,7 +24,7 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 The model server needs one of:
 
 - Linux with an NVIDIA GPU, `nvcc` and `cmake`.
-- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Export `HF_TOKEN` first: `nvidia/personaplex-7b-v1` is gated. Set `PERSONAPLEX_WEIGHTS_REPO` to use a mirror.
+- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Weights come from the ungated mirror `kp-forks/personaplex-7b-v1`. For the official gated `nvidia/personaplex-7b-v1`, set `PERSONAPLEX_WEIGHTS_REPO` to it and export `HF_TOKEN`.
 
 No Mac or GPU? Run the model server on a Linux NVIDIA box and point `DUPLEX_HOST` at it.
 

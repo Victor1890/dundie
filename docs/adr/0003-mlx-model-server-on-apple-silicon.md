@@ -20,7 +20,7 @@ The patched moshi.cpp server from ADR 0001 stays the Linux and NVIDIA path, and 
 - MLX measured 13.2 fps end to end on an M4 Pro (76 ms per 80 ms frame), 11 GB footprint, with faster-whisper running. The margin is about 5 percent and the input was noise.
 - The MLX port sends no text and takes no prompt over its socket, so the new server must add `TEXT` frames and the `start` prompt.
 - The port needs a patch for a hard-coded weights path and for `weights_only=True` voice loading, and it needs Python 3.12 and `websockets`.
-- Weights come from the gated `nvidia/personaplex-7b-v1` by default. `PERSONAPLEX_WEIGHTS_REPO` can point at a mirror. Both are checked against pinned sha256 values.
+- Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` by default. `PERSONAPLEX_WEIGHTS_REPO` can point at the gated `nvidia/personaplex-7b-v1`, which needs `HF_TOKEN`. Both are checked against pinned sha256 values.
 - `setup-duplex.sh` and `run-duplex.sh` gain a macOS branch. The CUDA path is unchanged.
 - The Mac line in ADR 0001 ("Mac is not in this release") no longer holds once this ADR is accepted.
 - If the live call fails, the remote NVIDIA machine becomes the supported Mac route and this ADR is superseded.

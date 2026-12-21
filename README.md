@@ -59,7 +59,7 @@ cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-dup
 cd ../frontend && pnpm install && cp .env.example .env.local
 ```
 
-On a Mac, `setup-duplex.sh` downloads the weights from the gated `nvidia/personaplex-7b-v1` repo. Accept its license on Hugging Face and export `HF_TOKEN` first. To use a mirror, set `PERSONAPLEX_WEIGHTS_REPO` instead. `setup-duplex.sh` checks every file against a pinned sha256. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
+On a Mac, `setup-duplex.sh` downloads the weights from the ungated mirror `kp-forks/personaplex-7b-v1`. For the official gated `nvidia/personaplex-7b-v1`, accept its license on Hugging Face, export `HF_TOKEN` and set `PERSONAPLEX_WEIGHTS_REPO` to it. `setup-duplex.sh` checks every file against a pinned sha256. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
 
 ### Run
 

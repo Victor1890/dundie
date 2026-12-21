@@ -36,8 +36,8 @@ MODEL_FILES=(
 MLX_PATCH_DIR="$BACKEND_DIR/duplex/mlx/patches"
 MLX_URL=https://github.com/Acelogic/personaplex-mlx
 MLX_SHA=71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b
-# Gated; HF_TOKEN is required unless PERSONAPLEX_WEIGHTS_REPO points at a mirror.
-DEFAULT_WEIGHTS_REPO=nvidia/personaplex-7b-v1
+# Ungated mirror by default. Set PERSONAPLEX_WEIGHTS_REPO=nvidia/personaplex-7b-v1 (gated) plus HF_TOKEN for the official weights.
+DEFAULT_WEIGHTS_REPO=kp-forks/personaplex-7b-v1
 # Pinned weight files: "<path> <sha256>".
 MLX_FILES=(
     "model.safetensors db1290db583cdaa6cb4de444ed279e0b586ca2a372b41434b07a7461c8c0e2f4"
@@ -166,8 +166,8 @@ check_env_darwin() {
     command -v git >/dev/null || die "git not found."
     command -v curl >/dev/null || die "curl not found."
     command -v uv >/dev/null || die "uv not found. Install uv: https://docs.astral.sh/uv/"
-    if [[ -z "${PERSONAPLEX_WEIGHTS_REPO:-}" && -z "${HF_TOKEN:-}" ]]; then
-        die "HF_TOKEN is not set. $DEFAULT_WEIGHTS_REPO is gated: accept its license on Hugging Face, then export HF_TOKEN."
+    if [[ "${PERSONAPLEX_WEIGHTS_REPO:-}" == nvidia/personaplex-7b-v1 && -z "${HF_TOKEN:-}" ]]; then
+        die "HF_TOKEN is not set. nvidia/personaplex-7b-v1 is gated: accept its license on Hugging Face, then export HF_TOKEN."
     fi
 }
 

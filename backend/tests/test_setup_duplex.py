@@ -259,7 +259,7 @@ def test_darwin_unsafe_archive_entry_extracts_nothing(tmp_path, bad):
 
 
 def test_darwin_gated_repo_needs_token(tmp_path):
-    r, _ = _darwin(tmp_path)
+    r, _ = _darwin(tmp_path, PERSONAPLEX_WEIGHTS_REPO="nvidia/personaplex-7b-v1")
     assert r.returncode != 0 and "HF_TOKEN" in r.stderr
 
 
