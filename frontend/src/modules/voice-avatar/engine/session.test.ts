@@ -6,7 +6,11 @@ import type { CallEvents, CallPorts, MicPort, PlayerPort, ServerMessage, SocketH
 let clock: number;
 let handlers: SocketHandlers;
 let socket: { send: Mock<SocketPort["send"]>; close: Mock<SocketPort["close"]> };
-let player: { enqueue: Mock<PlayerPort["enqueue"]>; close: Mock<PlayerPort["close"]> };
+let player: {
+	enqueue: Mock<PlayerPort["enqueue"]>;
+	level: Mock<PlayerPort["level"]>;
+	close: Mock<PlayerPort["close"]>;
+};
 let micOpens: number;
 let resolveMic: (mic: MicPort) => void;
 let rejectMic: (err: Error) => void;
@@ -42,7 +46,11 @@ beforeEach(() => {
 	clock = 0;
 	micOpens = 0;
 	socket = { send: vi.fn<SocketPort["send"]>(), close: vi.fn<SocketPort["close"]>() };
-	player = { enqueue: vi.fn<PlayerPort["enqueue"]>(), close: vi.fn<PlayerPort["close"]>() };
+	player = {
+		enqueue: vi.fn<PlayerPort["enqueue"]>(),
+		level: vi.fn<PlayerPort["level"]>(() => 0.6),
+		close: vi.fn<PlayerPort["close"]>(),
+	};
 	events = { onMessage: vi.fn<CallEvents["onMessage"]>(), onError: vi.fn<CallEvents["onError"]>() };
 });
 
@@ -172,6 +180,13 @@ describe("call session: audio path", () => {
 		await flush();
 		return { s, mic };
 	}
+
+	it("reads the reply level from the player, and 0 with no call", async () => {
+		const { s } = await live();
+		expect(s.outputLevel.current).toBeCloseTo(0.6, 5);
+		s.stop();
+		expect(s.outputLevel.current).toBe(0);
+	});
 
 	it("sends chunks once the socket is open, and writes the level", async () => {
 		const { s } = await live();

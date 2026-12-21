@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import { cn } from "@/shared/utils";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
@@ -7,8 +6,7 @@ import { useCallStore } from "../store/call.store";
 import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
 import { CallControls } from "./Controls";
-
-const AuroraCanvas = lazy(() => import("./AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
+import { HeroWaveCanvas } from "./HeroWaveCanvas"
 
 const NOTICE =
 	"absolute inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground";
@@ -54,14 +52,13 @@ export function CallScreen() {
 				)}
 
 				<div className="flex flex-col items-center justify-center my-auto gap-6">
-					<Suspense>
-						<AuroraCanvas
-							volumeRef={call.level}
-							speaking={activity === "speaking"}
-							className="w-44 h-44 md:w-56 md:h-56"
-							label={`Dundie avatar — ${activity}`}
-						/>
-					</Suspense>
+  				<HeroWaveCanvas
+  					volumeRef={call.level}
+  					outputLevelRef={call.outputLevel}
+  					activity={activity}
+  					muted={muted}
+  					label={`Dundie avatar — ${activity}`}
+  				/>
 					<p className="text-center text-xs font-medium text-muted-foreground">{STATUS_TEXT[activity]}</p>
 				</div>
 

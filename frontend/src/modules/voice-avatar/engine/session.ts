@@ -18,6 +18,13 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 	/** Mic loudness (0..1). Written per chunk, read per frame; never in the snapshot. */
 	const level = { current: 0 };
 
+	/** Loudness (0..1) of Eimy's reply as it plays. Computed on read, so it is 0 when she is quiet. */
+	const outputLevel = {
+		get current() {
+			return player?.level() ?? 0;
+		},
+	};
+
 	const monitor = new MicMonitor((micWarning) => set({ micWarning }));
 
 	function set(patch: Partial<CallSnapshot>) {
@@ -102,6 +109,7 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		stop,
 		toggleMute,
 		level: level as { readonly current: number },
+		outputLevel: outputLevel as { readonly current: number },
 		getSnapshot: () => snapshot,
 		subscribe(listener: () => void) {
 			listeners.add(listener);

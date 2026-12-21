@@ -7,7 +7,7 @@ Browser client for the Dundie voice assistant. Talk to Eimy, your AI English tea
 - **Real-time bidirectional audio.** Mic captured at 24 kHz float32 via `AudioWorklet`, sent as binary WS frames. Eimy's audio arrives as binary frames and plays through `AudioPlaybackService` with gapless scheduling.
 - **Call engine.** `engine/` owns the call lifecycle (socket, mic, player) as plain TypeScript behind ports, so it is tested without a browser. React reads it through `useCallSnapshot`.
 - **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, an outbound queue and pluggable parsers. Reconnect is available but off for the call: a dropped call ends and the learner starts a new one.
-- **Live avatar.** `AuroraCanvas` is a Canvas2D orb whose scale tracks mic volume.
+- **Live avatar.** `HeroWaveCanvas` is a glowing orb ringed by Canvas2D waves. The rings follow mic volume while you talk and pulse while Eimy speaks.
 - **Live transcript.** `Transcript` lists the turns of the call (`You` and `Eimy`). Eimy's words appear as they arrive.
 - **Grammar Lab panel.** Sidebar tab with grammar and vocabulary suggestions from `grammar_insight` messages. The backend does not send them now (Grammar Lab was removed from it), so the tab stays empty.
 - **Call limits.** Warnings and end-of-call notices for the time and silence limits (`call_warning`, `call_ended`), plus a mic warning when no sound arrives.

@@ -176,6 +176,49 @@
   --lyrics-highlight: var(--foreground);
 }
 
+@theme {
+  --animate-orb-breathe: orb-breathe 4.6s ease-in-out infinite;
+  --animate-orb-aura: orb-aura 6.2s ease-in-out infinite;
+  --animate-orb-drift: orb-drift 7.5s ease-in-out infinite;
+
+  @keyframes orb-breathe {
+    0%,
+    100% {
+      transform: scale(1) translate3d(0, 0, 0);
+      opacity: 0.94;
+    }
+    50% {
+      transform: scale(1.065) translate3d(0, -3px, 0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes orb-aura {
+    0%,
+    100% {
+      transform: scale(0.96);
+      opacity: 0.55;
+    }
+    50% {
+      transform: scale(1.1);
+      opacity: 0.82;
+    }
+  }
+
+  @keyframes orb-drift {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+    33% {
+      transform: translate(6px, -6px) scale(1.04);
+    }
+    66% {
+      transform: translate(-5px, 5px) scale(0.97);
+    }
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);

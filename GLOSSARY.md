@@ -33,7 +33,7 @@ The part of Dundie's backend that carries audio and events between the browser a
 _Avoid_: proxy, bridge
 
 **Orb**:
-Eimy's animated avatar on the call screen. Its core moves when Eimy speaks. Its outer rings move when the learner speaks. Its color never changes.
+Eimy's animated avatar on the call screen. Its core pulses with Eimy's voice. Its rings follow the learner's voice while listening and become sound waves of Eimy's voice while she speaks. Its color never changes.
 _Avoid_: aurora, blob, avatar circle
 
 **Grammar Lab**:

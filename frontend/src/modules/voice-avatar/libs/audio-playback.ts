@@ -1,3 +1,5 @@
+import { micLevel } from "./mic-level";
+
 const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 4;
 
@@ -7,9 +9,22 @@ export class AudioPlaybackService {
 	private isPlaying = false;
 	private nextPlayTime = 0;
 	private scheduledNodes: AudioBufferSourceNode[] = [];
+	private analyser: AnalyserNode;
+	private samples: Float32Array<ArrayBuffer>;
 
 	constructor() {
 		this.context = new AudioContext({ sampleRate: SAMPLE_RATE });
+		this.analyser = this.context.createAnalyser();
+		this.analyser.fftSize = 512;
+		this.analyser.connect(this.context.destination);
+		this.samples = new Float32Array(this.analyser.fftSize);
+	}
+
+	/** Loudness of what plays right now (0..1), for the orb. Read per frame; silence reads 0. */
+	get level(): number {
+		this.analyser.getFloatTimeDomainData(this.samples);
+
+		return micLevel(this.samples);
 	}
 
 	get state(): AudioContextState {
@@ -46,7 +61,7 @@ export class AudioPlaybackService {
 
 		const source = this.context.createBufferSource();
 		source.buffer = audioBuffer;
-		source.connect(this.context.destination);
+		source.connect(this.analyser);
 
 		source.onended = () => {
 			const index = this.scheduledNodes.indexOf(source);

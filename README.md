@@ -232,7 +232,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.
 | ------------------ | --------------------------------- | ------------------------------------------- |
 | `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — start screen or call screen |
 | `CallScreen`       | `modules/voice-avatar/components/` | Call UI: orb, transcript, Grammar Lab      |
-| `AuroraCanvas`     | `modules/voice-avatar/components/` | Canvas2D orb reactive to mic volume        |
+| `HeroWaveCanvas`   | `modules/voice-avatar/components/` | Orb with Canvas2D rings, reactive to mic and Eimy |
 | `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions from live conversation |
 | `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
 | `call` session     | `modules/voice-avatar/engine/`    | Call lifecycle, mic, socket, playback behind ports |
