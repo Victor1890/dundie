@@ -28,12 +28,18 @@ def _run(tmp_path: Path, os_name: str, extra: dict[str, str] | None = None):
     return subprocess.run(["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True)
 
 
-def _install_mlx(home: Path, weights: tuple[str, ...] = WEIGHTS) -> None:
+def _install_mlx(
+    home: Path, weights: tuple[str, ...] = WEIGHTS, voices: tuple[str, ...] = ("VARF0",)
+) -> None:
     _stub(home / "mlx/venv/bin/python", 'echo "ran $@"; echo "dir=$PERSONAPLEX_WEIGHTS_DIR"')
     (home / "mlx/src").mkdir(parents=True, exist_ok=True)
     for name in weights:
         (home / "mlx/weights").mkdir(parents=True, exist_ok=True)
         (home / "mlx/weights" / name).write_text("x")
+    if voices:
+        (home / "mlx/weights/voices_cpu").mkdir(exist_ok=True)
+        for v in voices:
+            (home / "mlx/weights/voices_cpu" / f"{v}.pt").write_text("x")
 
 
 def test_linux_without_gpu_still_fails(tmp_path):
@@ -66,3 +72,16 @@ def test_darwin_starts_server_on_port(tmp_path):
     assert r.returncode == 0, r.stderr
     assert "server.py --port 4123" in r.stdout
     assert f"dir={tmp_path / 'home' / 'mlx' / 'weights'}" in r.stdout
+
+
+def test_darwin_missing_voice_names_setup_command(tmp_path):
+    _install_mlx(tmp_path / "home", voices=())
+    r = _run(tmp_path, "Darwin")
+    assert r.returncode != 0
+    assert "voices_cpu/VARF0.pt" in r.stderr and "backend/scripts/setup-duplex.sh" in r.stderr
+
+
+def test_darwin_checks_the_configured_voice(tmp_path):
+    _install_mlx(tmp_path / "home", voices=("VARF0",))
+    r = _run(tmp_path, "Darwin", {"DUPLEX_VOICE": "NATM1"})
+    assert r.returncode != 0 and "voices_cpu/NATM1.pt" in r.stderr
