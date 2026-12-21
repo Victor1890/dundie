@@ -6,7 +6,6 @@ const SILENT = { current: 0 };
 
 interface StartCallScreenProps {
 	onStartCall: () => void;
-	/** Why the last call ended, if it did not end by the user's hand. */
 	notice?: string | null;
 }
 
