@@ -2,7 +2,7 @@ import { Phone } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { Button } from "@/shared/components/button";
 
-const AuroraCanvas = lazy(() => import("./AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
+const HeroWaveCanvas = lazy(() => import("./HeroWaveCanvas").then((m) => ({ default: m.HeroWaveCanvas })));
 const SILENT = { current: 0 };
 
 interface StartCallScreenProps {
@@ -24,7 +24,7 @@ export function StartCallScreen({ onStartCall, notice }: StartCallScreenProps) {
 			)}
 			<div className="flex flex-col items-center justify-center gap-10">
 				<Suspense>
-					<AuroraCanvas volumeRef={SILENT} className="w-44 h-44 md:w-56 md:h-56" label="Dundie avatar" />
+					<HeroWaveCanvas volumeRef={SILENT} activity="ready" label="Dundie avatar" />
 				</Suspense>
 				<div className="flex flex-col items-center gap-4">
 					<h1 className="text-3xl font-normal tracking-tight text-foreground">Start a call</h1>

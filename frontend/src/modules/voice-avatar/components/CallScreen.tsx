@@ -8,7 +8,7 @@ import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
 import { CallControls } from "./Controls";
 
-const AuroraCanvas = lazy(() => import("./AuroraCanvas").then((m) => ({ default: m.AuroraCanvas })));
+const HeroWaveCanvas = lazy(() => import("./HeroWaveCanvas").then((m) => ({ default: m.HeroWaveCanvas })));
 
 const NOTICE =
 	"absolute inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground";
@@ -55,12 +55,7 @@ export function CallScreen() {
 
 				<div className="flex flex-col items-center justify-center my-auto gap-6">
 					<Suspense>
-						<AuroraCanvas
-							volumeRef={call.level}
-							speaking={activity === "speaking"}
-							className="w-44 h-44 md:w-56 md:h-56"
-							label={`Dundie avatar — ${activity}`}
-						/>
+						<HeroWaveCanvas volumeRef={call.level} activity={activity} label={`Dundie avatar — ${activity}`} />
 					</Suspense>
 					<p className="text-center text-xs font-medium text-muted-foreground">{STATUS_TEXT[activity]}</p>
 				</div>
