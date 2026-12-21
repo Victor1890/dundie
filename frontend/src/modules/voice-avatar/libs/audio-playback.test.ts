@@ -20,6 +20,13 @@ class FakeAudioContext {
 	createBuffer(_ch: number, length: number, rate: number) {
 		return { duration: length / rate, getChannelData: () => new Float32Array(length) };
 	}
+	createAnalyser() {
+		return {
+			fftSize: 0,
+			connect: vi.fn(),
+			getFloatTimeDomainData: (out: Float32Array) => out.fill(0.1),
+		};
+	}
 	createBufferSource() {
 		const source: FakeSource = {
 			buffer: null,
@@ -53,6 +60,10 @@ describe("AudioPlaybackService", () => {
 		player.enqueueChunk(chunk(24000)); // 1 s
 		player.enqueueChunk(chunk(12000)); // 0.5 s
 		expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 1]);
+	});
+
+	it("reads the loudness of what plays through the analyser", () => {
+		expect(new AudioPlaybackService().level).toBeCloseTo(0.4, 5);
 	});
 
 	it("ignores chunks smaller than one sample", () => {

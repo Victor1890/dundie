@@ -81,7 +81,11 @@ async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPor
 
 function openPlayer(): PlayerPort {
 	const player = new AudioPlaybackService();
-	return { enqueue: (audio) => player.enqueueChunk(audio), close: () => void player.destroy() };
+	return {
+		enqueue: (audio) => player.enqueueChunk(audio),
+		level: () => player.level,
+		close: () => void player.destroy(),
+	};
 }
 
 export const browserPorts: CallPorts = { openSocket, openMic, openPlayer, now: () => performance.now() };

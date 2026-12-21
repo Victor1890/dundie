@@ -41,6 +41,8 @@ export interface SocketPort {
 
 export interface PlayerPort {
 	enqueue: (audio: ArrayBuffer) => void;
+	/** Loudness (0..1) of the reply playing right now. */
+	level: () => number;
 	close: () => void;
 }
 
