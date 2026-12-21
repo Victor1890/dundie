@@ -1,0 +1,35 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.10.0, pytest-9.1.1, pluggy-1.6.0 -- /Users/victorrosario/.pyenv/versions/3.10.0/bin/python3.10
+cachedir: .pytest_cache
+rootdir: /Users/victorrosario/workspaces/hoobies/dundie/.claude/worktrees/issue-147-qa/backend
+configfile: pyproject.toml
+plugins: anyio-4.14.0, cov-7.1.0
+collecting ... collected 25 items
+
+tests/test_setup_duplex.py::test_missing_gpu PASSED                      [  4%]
+tests/test_setup_duplex.py::test_small_gpu PASSED                        [  8%]
+tests/test_setup_duplex.py::test_missing_nvcc PASSED                     [ 12%]
+tests/test_setup_duplex.py::test_missing_cmake PASSED                    [ 16%]
+tests/test_setup_duplex.py::test_license_notice_prints_before_any_download PASSED [ 20%]
+tests/test_setup_duplex.py::test_wrong_checksum_removes_file_and_fails PASSED [ 24%]
+tests/test_setup_duplex.py::test_right_checksum_passes PASSED            [ 28%]
+tests/test_setup_duplex.py::test_linux_runs_the_cuda_checks_and_build PASSED [ 32%]
+tests/test_setup_duplex.py::test_darwin_runs_mlx_steps_in_order_without_cuda PASSED [ 36%]
+tests/test_setup_duplex.py::test_darwin_token_never_leaks PASSED         [ 40%]
+tests/test_setup_duplex.py::test_darwin_checksum_mismatch_deletes_and_fails PASSED [ 44%]
+tests/test_setup_duplex.py::test_darwin_extracts_voices PASSED           [ 48%]
+tests/test_setup_duplex.py::test_darwin_voices_checksum_mismatch_deletes_and_fails PASSED [ 52%]
+tests/test_setup_duplex.py::test_darwin_unsafe_archive_entry_extracts_nothing[/abs.pt] PASSED [ 56%]
+tests/test_setup_duplex.py::test_darwin_unsafe_archive_entry_extracts_nothing[../up.pt] PASSED [ 60%]
+tests/test_setup_duplex.py::test_darwin_unsafe_archive_entry_extracts_nothing[voices/../../up.pt] PASSED [ 64%]
+tests/test_setup_duplex.py::test_darwin_gated_repo_needs_token PASSED    [ 68%]
+tests/test_setup_duplex.py::test_mlx_patches_apply_to_pinned_commit PASSED [ 72%]
+tests/test_run_duplex.py::test_linux_without_gpu_still_fails PASSED      [ 76%]
+tests/test_run_duplex.py::test_linux_never_looks_for_the_mlx_venv PASSED [ 80%]
+tests/test_run_duplex.py::test_darwin_missing_venv_names_setup_command PASSED [ 84%]
+tests/test_run_duplex.py::test_darwin_missing_weights_names_setup_command PASSED [ 88%]
+tests/test_run_duplex.py::test_darwin_starts_server_on_port PASSED       [ 92%]
+tests/test_run_duplex.py::test_darwin_missing_voice_names_setup_command PASSED [ 96%]
+tests/test_run_duplex.py::test_darwin_checks_the_configured_voice PASSED [100%]
+
+============================= 25 passed in 19.18s ==============================
