@@ -19,7 +19,7 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 ```bash
 scripts/setup.sh         # venv and Python dependencies via uv
 scripts/setup-duplex.sh    # Linux: patched moshi.cpp + models; macOS: pinned personaplex-mlx venv + weights (needs HF_TOKEN) into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
-scripts/run-duplex.sh      # model server on 127.0.0.1:4100
+scripts/run-duplex.sh      # model server on 127.0.0.1:4100 (Linux: CUDA; macOS: MLX)
 python -m app              # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
 ruff check . && ruff format .
