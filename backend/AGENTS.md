@@ -40,7 +40,7 @@ backend/app/
 │   ├── limits.py            time and silence limits with warnings
 │   └── messages.py          Pydantic WebSocket message models + ErrorCode
 └── prompts/                 teachers/eimy-duplex.txt
-backend/duplex/              patches and C++ model server source; mlx/patches for the macOS port
+backend/duplex/              patches and C++ model server source; mlx/ (server.py, patches/) for the macOS port
 backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
 ```
 
