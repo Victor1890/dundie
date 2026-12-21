@@ -271,7 +271,7 @@ export function HeroWaveCanvas({
 						speaking ? "blur-[15px] saturate-[1.12] animation-duration-[1.45s]" : "blur-[18px]",
 					)}
 				/>
-				<div className="pointer-events-none absolute inset-12 animate-orb-drift rounded-full motion-reduce:animate-none bg-[radial-gradient(circle_at_42%_38%,color-mix(in_srgb,white_45%,transparent)_0%,color-mix(in_srgb,var(--orb)_45%,white)_45%,transparent_75%)] blur-[12px]" />
+				<div className="pointer-events-none absolute inset-12 animate-orb-drift rounded-full motion-reduce:animate-none bg-[radial-gradient(circle_at_42%_38%,color-mix(in_srgb,white_45%,transparent)_0%,color-mix(in_srgb,var(--orb)_45%,white)_45%,transparent_75%)] blur-md" />
 			</div>
 		</div>
 	);
