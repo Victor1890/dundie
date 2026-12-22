@@ -287,9 +287,13 @@ def test_darwin_unsafe_archive_entry_extracts_nothing(tmp_path, bad):
     assert not (tmp_path / "up.pt").exists()
 
 
-def test_darwin_gated_repo_needs_token(tmp_path):
-    r, _ = _darwin(tmp_path, PERSONAPLEX_WEIGHTS_REPO="nvidia/personaplex-7b-v1")
-    assert r.returncode != 0 and "HF_TOKEN" in r.stderr
+def test_darwin_always_downloads_from_the_mirror(tmp_path):
+    # bad_hash stops the run at the first download; no token is set.
+    r, log = _darwin(tmp_path, bad_hash=True, PERSONAPLEX_WEIGHTS_REPO="nvidia/personaplex-7b-v1")
+    calls = log.read_text()
+    assert "HF_TOKEN" not in r.stderr
+    assert "huggingface.co/kp-forks/personaplex-7b-v1/" in calls
+    assert "nvidia/personaplex-7b-v1" not in calls
 
 
 def test_mlx_patches_apply_to_pinned_commit(tmp_path):
