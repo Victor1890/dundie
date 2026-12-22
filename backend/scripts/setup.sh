@@ -6,6 +6,10 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
 
+# backend/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
+source "$DIR/scripts/load-env.sh"
+load_env_file "${DUNDIE_ENV_FILE:-$DIR/.env}"
+
 echo "=== Dundie Backend Setup ==="
 
 if ! command -v uv &>/dev/null; then

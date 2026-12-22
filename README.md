@@ -47,7 +47,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 - **Node.js** 22+ and **pnpm** 11.1.2+
 - **Model server host** — one of:
   - Linux with an NVIDIA GPU (6 GB), `nvcc` and `cmake`
-  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights and needs `HF_TOKEN`
+  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights
 
 ### Two-Command Setup
 
@@ -59,7 +59,20 @@ cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-dup
 cd ../frontend && pnpm install && cp .env.example .env.local
 ```
 
-On a Mac, `setup-duplex.sh` downloads the weights from the gated `nvidia/personaplex-7b-v1` repo. Accept its license on Hugging Face and export `HF_TOKEN` first. To use a mirror, set `PERSONAPLEX_WEIGHTS_REPO` instead. `setup-duplex.sh` checks every file against a pinned sha256. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
+#### Model downloads and `HF_TOKEN`
+
+`setup-duplex.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
+
+| Variable | Platform | Needed? | Effect |
+|---|---|---|---|
+| `HF_TOKEN` | Linux, macOS | Optional | A Hugging Face access token. Sent as a bearer header on every download, never on the command line. Helps with rate limits. No download needs it today |
+
+```bash
+export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
+backend/scripts/setup-duplex.sh
+```
+
+Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and from pinned `Codes4Fun` GGUF repos on Linux. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
 
 ### Run
 

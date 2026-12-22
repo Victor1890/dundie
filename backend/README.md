@@ -23,8 +23,12 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 
 The model server needs one of:
 
-- Linux with an NVIDIA GPU, `nvcc` and `cmake`.
-- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Export `HF_TOKEN` first: `nvidia/personaplex-7b-v1` is gated. Set `PERSONAPLEX_WEIGHTS_REPO` to use a mirror.
+- Linux with an NVIDIA GPU, `nvcc` and `cmake`. Setup downloads pinned GGUF model files. `HF_TOKEN` is optional.
+- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Weights come from the ungated mirror `kp-forks/personaplex-7b-v1`.
+
+`HF_TOKEN` is read by `setup-duplex.sh` on Linux and macOS. It is optional and helps with rate limits; no download needs it today. The script sends it on curl's stdin, never in an argument.
+
+`setup.sh`, `setup-duplex.sh` and `run-duplex.sh` also read `backend/.env` (copy `.env.example`), so you can put `HF_TOKEN` there instead of exporting it. A variable already set in your shell wins over the file. The files are parsed, not sourced: values are never executed.
 
 No Mac or GPU? Run the model server on a Linux NVIDIA box and point `DUPLEX_HOST` at it.
 

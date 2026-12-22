@@ -18,7 +18,7 @@ def _stub(bin_dir: Path, name: str, body: str = "") -> None:
 
 
 def _run(
-    tmp_path: Path, tools: dict[str, str], os_name: str = "Linux"
+    tmp_path: Path, tools: dict[str, str], os_name: str = "Linux", **extra_env: str
 ) -> subprocess.CompletedProcess:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -38,8 +38,14 @@ def _run(
     tools = {"uname": f'echo "{os_name}"', **tools}
     for name, body in tools.items():
         _stub(bin_dir, name, body)
-    env = {"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home")}
-    return subprocess.run(["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+    env = {"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home"), **extra_env}
+    return subprocess.run(
+        ["/bin/bash", str(SCRIPT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
 
 
 FULL = {
@@ -117,8 +123,31 @@ def test_linux_runs_the_cuda_checks_and_build(tmp_path):
     assert "uv" not in calls and "personaplex-mlx" not in calls
 
 
-VOICES_SHA = "8564e9ca7a06ca723b07c3a77c623f0faa5937d04b2647b3a727b06c5ca0b7bb"
 TOKEN = "hf_secret_token_123"
+
+
+def _linux_curl_log(tmp_path: Path, **env: str) -> list[str]:
+    log = tmp_path / "curl.log"
+    curl = f'echo "curl $*" >> {log}; cat >> {log}; exit 1'  # stop at the first download
+    r = _run(tmp_path, {**FULL, "git": "exit 0", "curl": curl}, **env)
+    assert r.returncode != 0
+    assert "HF_TOKEN" not in r.stderr
+    return log.read_text().splitlines()
+
+
+def test_linux_sends_token_on_stdin_only(tmp_path):
+    lines = _linux_curl_log(tmp_path, HF_TOKEN=TOKEN)
+    assert not any(TOKEN in ln for ln in lines if ln.startswith("curl "))
+    assert any(ln.startswith("curl -K - ") for ln in lines)
+    assert any(f"Bearer {TOKEN}" in ln for ln in lines)
+
+
+def test_linux_without_token_sends_no_auth(tmp_path):
+    lines = _linux_curl_log(tmp_path)
+    assert lines and not any("Bearer" in ln or "-K -" in ln for ln in lines)
+
+
+VOICES_SHA = "8564e9ca7a06ca723b07c3a77c623f0faa5937d04b2647b3a727b06c5ca0b7bb"
 PINNED = {
     "model.safetensors": "db1290db583cdaa6cb4de444ed279e0b586ca2a372b41434b07a7461c8c0e2f4",
     "tokenizer-e351c8d8-checkpoint125.safetensors": (
@@ -258,9 +287,13 @@ def test_darwin_unsafe_archive_entry_extracts_nothing(tmp_path, bad):
     assert not (tmp_path / "up.pt").exists()
 
 
-def test_darwin_gated_repo_needs_token(tmp_path):
-    r, _ = _darwin(tmp_path)
-    assert r.returncode != 0 and "HF_TOKEN" in r.stderr
+def test_darwin_always_downloads_from_the_mirror(tmp_path):
+    # bad_hash stops the run at the first download; no token is set.
+    r, log = _darwin(tmp_path, bad_hash=True, PERSONAPLEX_WEIGHTS_REPO="nvidia/personaplex-7b-v1")
+    calls = log.read_text()
+    assert "HF_TOKEN" not in r.stderr
+    assert "huggingface.co/kp-forks/personaplex-7b-v1/" in calls
+    assert "nvidia/personaplex-7b-v1" not in calls
 
 
 def test_mlx_patches_apply_to_pinned_commit(tmp_path):
@@ -279,3 +312,61 @@ def test_mlx_patches_apply_to_pinned_commit(tmp_path):
     git("checkout", "-q", "FETCH_HEAD")
     for patch in sorted((SCRIPT.parents[1] / "duplex/mlx/patches").glob("*.patch")):
         git("apply", str(patch))
+
+
+LOADER = SCRIPT.parent / "load-env.sh"
+
+
+def _load(tmp_path: Path, content: str, probe: str, **env: str) -> str:
+    f = tmp_path / "vars"
+    f.write_text(content)
+    r = subprocess.run(
+        ["/bin/bash", "-c", f'source "{LOADER}"; load_env_file "{f}"; printf %s "{probe}"'],
+        env={"PATH": os.environ["PATH"], **env},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+@pytest.mark.parametrize(
+    ("line", "want"),
+    [
+        ("A=plain", "plain"),
+        ("export A=plain", "plain"),
+        ('A="two words"', "two words"),
+        ("A='single'", "single"),
+        ("A=hf_x # note", "hf_x"),
+        ("A=a=b", "a=b"),
+        ("  A = spaced", "spaced"),
+    ],
+)
+def test_env_file_parses_lines(tmp_path, line, want):
+    assert _load(tmp_path, f"# c\n\n{line}\n", "$A") == want
+
+
+def test_env_file_never_executes_values(tmp_path):
+    marker = tmp_path / "pwned"
+    assert _load(tmp_path, f"A=$(touch {marker})\n", "$A") == f"$(touch {marker})"
+    assert not marker.exists()
+
+
+def test_env_file_does_not_override_real_env(tmp_path):
+    assert _load(tmp_path, "A=file\n", "$A", A="shell") == "shell"
+    assert _load(tmp_path, "A=file\n", "$A", A="") == ""
+
+
+def test_env_file_missing_is_fine(tmp_path):
+    r = subprocess.run(
+        ["/bin/bash", "-c", f'source "{LOADER}"; load_env_file "{tmp_path}/none"'],
+        capture_output=True,
+    )
+    assert r.returncode == 0
+
+
+def test_setup_duplex_reads_token_from_env_file(tmp_path):
+    f = tmp_path / "vars"
+    f.write_text(f"HF_TOKEN={TOKEN}\n")
+    lines = _linux_curl_log(tmp_path, DUNDIE_ENV_FILE=str(f))
+    assert any(f"Bearer {TOKEN}" in ln for ln in lines)
