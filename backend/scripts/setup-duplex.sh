@@ -7,6 +7,9 @@
 set -euo pipefail
 
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# backend/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
+source "$BACKEND_DIR/scripts/load-env.sh"
+load_env_file "${DUNDIE_ENV_FILE:-$BACKEND_DIR/.env}"
 DUPLEX_HOME="${DUPLEX_HOME:-$BACKEND_DIR/duplex/.cache/dundie-duplex}"
 PATCH_DIR="$BACKEND_DIR/duplex/patches"
 MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
@@ -36,7 +39,7 @@ MODEL_FILES=(
 MLX_PATCH_DIR="$BACKEND_DIR/duplex/mlx/patches"
 MLX_URL=https://github.com/Acelogic/personaplex-mlx
 MLX_SHA=71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b
-# Ungated mirror by default. Set PERSONAPLEX_WEIGHTS_REPO=nvidia/personaplex-7b-v1 (gated) plus HF_TOKEN for the official weights.
+# HF_TOKEN is optional on both platforms (see hf_curl). Ungated mirror by default. Set PERSONAPLEX_WEIGHTS_REPO=nvidia/personaplex-7b-v1 (gated) plus HF_TOKEN for the official weights.
 DEFAULT_WEIGHTS_REPO=kp-forks/personaplex-7b-v1
 # Pinned weight files: "<path> <sha256>".
 MLX_FILES=(
@@ -103,6 +106,15 @@ fetch_pinned() {
     git -C "$dir" clean -q -fdx -e build -e install
 }
 
+# hf_curl <curl args>: the token goes through stdin, so it never shows in ps.
+hf_curl() {
+    if [[ -n "${HF_TOKEN:-}" ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "$HF_TOKEN" | curl -K - "$@"
+    else
+        curl "$@"
+    fi
+}
+
 download_models() {
     local entry repo rev path sha dest url progress=()
     [[ -t 2 ]] || progress=(--no-progress-meter)
@@ -116,7 +128,7 @@ download_models() {
         mkdir -p "$(dirname "$dest")"
         url="https://huggingface.co/$repo/resolve/$rev/$path"
         echo "get $path"
-        curl -fL --retry 3 -C - "${progress[@]}" -o "$dest.part" "$url" || die "download failed: $url"
+        hf_curl -fL --retry 3 -C - "${progress[@]}" -o "$dest.part" "$url" || die "download failed: $url"
         mv "$dest.part" "$dest"
         verify_sha256 "$dest" "$sha" || exit 1
     done
@@ -168,15 +180,6 @@ check_env_darwin() {
     command -v uv >/dev/null || die "uv not found. Install uv: https://docs.astral.sh/uv/"
     if [[ "${PERSONAPLEX_WEIGHTS_REPO:-}" == nvidia/personaplex-7b-v1 && -z "${HF_TOKEN:-}" ]]; then
         die "HF_TOKEN is not set. nvidia/personaplex-7b-v1 is gated: accept its license on Hugging Face, then export HF_TOKEN."
-    fi
-}
-
-# hf_curl <curl args>: the token goes through stdin, so it never shows in ps.
-hf_curl() {
-    if [[ -n "${HF_TOKEN:-}" ]]; then
-        printf 'header = "Authorization: Bearer %s"\n' "$HF_TOKEN" | curl -K - "$@"
-    else
-        curl "$@"
     fi
 }
 
