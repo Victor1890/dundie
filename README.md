@@ -65,15 +65,14 @@ cd ../frontend && pnpm install && cp .env.example .env.local
 
 | Variable | Platform | Needed? | Effect |
 |---|---|---|---|
-| `HF_TOKEN` | Linux, macOS | Optional | A Hugging Face access token. Sent as a bearer header on every download, never on the command line. Helps with rate limits. Required when `PERSONAPLEX_WEIGHTS_REPO` is the gated `nvidia/personaplex-7b-v1` |
-| `PERSONAPLEX_WEIGHTS_REPO` | macOS | Optional | Weights repo. Default is the ungated mirror `kp-forks/personaplex-7b-v1`. Linux files are pinned and ignore it |
+| `HF_TOKEN` | Linux, macOS | Optional | A Hugging Face access token. Sent as a bearer header on every download, never on the command line. Helps with rate limits. No download needs it today |
 
 ```bash
 export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
 backend/scripts/setup-duplex.sh
 ```
 
-For the official gated weights on a Mac, accept the license on Hugging Face, export `HF_TOKEN` and set `PERSONAPLEX_WEIGHTS_REPO=nvidia/personaplex-7b-v1`. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
+Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and from pinned `Codes4Fun` GGUF repos on Linux. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
 
 ### Run
 

@@ -4,8 +4,8 @@ Scanned: MLX model server tickets (setup script, server, run script, docs, live 
 
 ## Credentials
 
-- [✓] Weights source: `PERSONAPLEX_WEIGHTS_REPO=kp-forks/personaplex-7b-v1` (ungated mirror, no token needed). Chosen by the owner on 2026-12-21 because NVIDIA's gated repo has not granted access. Builders stub the download.
-- If the gated `nvidia/personaplex-7b-v1` is used later, `HF_TOKEN` goes in the environment. Never in a comment, a log or a command line.
+- [✓] Weights source: `kp-forks/personaplex-7b-v1` (ungated mirror, no token needed, `MLX_WEIGHTS_REPO` in `setup-duplex.sh`). Chosen by the owner on 2026-12-21 because NVIDIA's gated repo has not granted access. Builders stub the download.
+- `HF_TOKEN` is optional (rate limits). When set, it goes in the environment. Never in a comment, a log or a command line.
 
 ## Tools
 

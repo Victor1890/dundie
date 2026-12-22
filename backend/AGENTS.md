@@ -10,7 +10,7 @@ browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model serve
 
 Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and, for macOS, `docs/adr/0003-mlx-model-server-on-apple-silicon.md` (proposed).
 
-`HF_TOKEN` is optional on Linux and macOS: `setup-duplex.sh` sends it on curl stdin through `hf_curl` when set. macOS setup needs `uv`, no token (weights default to the ungated mirror `kp-forks/personaplex-7b-v1`; `PERSONAPLEX_WEIGHTS_REPO` plus `HF_TOKEN` selects the gated official repo), and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
+`HF_TOKEN` is optional on Linux and macOS: `setup-duplex.sh` sends it on curl stdin through `hf_curl` when set. macOS setup needs `uv`, no token (weights come from the ungated mirror `kp-forks/personaplex-7b-v1`, set by `MLX_WEIGHTS_REPO` in the script), and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
 
 The three scripts load `backend/.env` through `scripts/load-env.sh` (parsed, never sourced; the shell environment wins; `DUNDIE_ENV_FILE` overrides the path). NEVER read `.env`; key names live in `.env.example`.
 
@@ -22,7 +22,7 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 
 ```bash
 scripts/setup.sh         # venv and Python dependencies via uv
-scripts/setup-duplex.sh    # Linux: patched moshi.cpp + models; macOS: pinned personaplex-mlx venv + weights (ungated mirror; HF_TOKEN only for the gated repo) into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
+scripts/setup-duplex.sh    # Linux: patched moshi.cpp + models; macOS: pinned personaplex-mlx venv + weights (ungated mirror) into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
 scripts/run-duplex.sh      # model server on 127.0.0.1:4100 (Linux: CUDA; macOS: MLX)
 python -m app              # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
