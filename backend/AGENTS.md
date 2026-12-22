@@ -10,7 +10,9 @@ browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model serve
 
 Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and, for macOS, `docs/adr/0003-mlx-model-server-on-apple-silicon.md` (proposed).
 
-macOS setup needs `uv`, no token (weights default to the ungated mirror `kp-forks/personaplex-7b-v1`; `PERSONAPLEX_WEIGHTS_REPO` plus `HF_TOKEN` selects the gated official repo), and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
+`HF_TOKEN` is optional on Linux and macOS: `setup-duplex.sh` sends it on curl stdin through `hf_curl` when set. macOS setup needs `uv`, no token (weights default to the ungated mirror `kp-forks/personaplex-7b-v1`; `PERSONAPLEX_WEIGHTS_REPO` plus `HF_TOKEN` selects the gated official repo), and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
+
+The three scripts load `backend/.env` through `scripts/load-env.sh` (parsed, never sourced; the shell environment wins; `DUNDIE_ENV_FILE` overrides the path). NEVER read `.env`; key names live in `.env.example`.
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 

@@ -47,7 +47,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 - **Node.js** 22+ and **pnpm** 11.1.2+
 - **Model server host** — one of:
   - Linux with an NVIDIA GPU (6 GB), `nvcc` and `cmake`
-  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights and needs `HF_TOKEN`
+  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights
 
 ### Two-Command Setup
 
@@ -59,7 +59,21 @@ cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-dup
 cd ../frontend && pnpm install && cp .env.example .env.local
 ```
 
-On a Mac, `setup-duplex.sh` downloads the weights from the ungated mirror `kp-forks/personaplex-7b-v1`. For the official gated `nvidia/personaplex-7b-v1`, accept its license on Hugging Face, export `HF_TOKEN` and set `PERSONAPLEX_WEIGHTS_REPO` to it. `setup-duplex.sh` checks every file against a pinned sha256. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
+#### Model downloads and `HF_TOKEN`
+
+`setup-duplex.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
+
+| Variable | Platform | Needed? | Effect |
+|---|---|---|---|
+| `HF_TOKEN` | Linux, macOS | Optional | A Hugging Face access token. Sent as a bearer header on every download, never on the command line. Helps with rate limits. Required when `PERSONAPLEX_WEIGHTS_REPO` is the gated `nvidia/personaplex-7b-v1` |
+| `PERSONAPLEX_WEIGHTS_REPO` | macOS | Optional | Weights repo. Default is the ungated mirror `kp-forks/personaplex-7b-v1`. Linux files are pinned and ignore it |
+
+```bash
+export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
+backend/scripts/setup-duplex.sh
+```
+
+For the official gated weights on a Mac, accept the license on Hugging Face, export `HF_TOKEN` and set `PERSONAPLEX_WEIGHTS_REPO=nvidia/personaplex-7b-v1`. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
 
 ### Run
 
