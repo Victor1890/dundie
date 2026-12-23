@@ -10,6 +10,9 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 | Backend run (:4000) | `cd backend && python -m app` |
 | Backend test | `cd backend && uv run pytest` |
 | Backend lint, types | `cd backend && ruff check . && mypy app` |
+| Duplex setup (model server) | `cd duplex && scripts/setup-duplex.sh` |
+| Duplex run (:4100) | `cd duplex && scripts/run-duplex.sh` |
+| Duplex test | `cd duplex && uv run pytest` |
 | Frontend install | `cd frontend && pnpm install` |
 | Frontend run (:3000) | `cd frontend && pnpm dev` |
 | Frontend test | `cd frontend && pnpm test` |
@@ -22,6 +25,8 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 |---|---|
 | `backend/app/` | pipeline server |
 | `backend/AGENTS.md` | backend rules; READ before backend work |
+| `duplex/` | PersonaPlex model server |
+| `duplex/AGENTS.md` | duplex rules; READ before duplex work |
 | `frontend/src/` | browser client |
 | `frontend/docs/design-system-guide.md` | design system |
 | `docs/super-board/PROJECT.md` | project overview |

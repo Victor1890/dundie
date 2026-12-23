@@ -4,15 +4,15 @@ Context for AI coding agents working in `backend/`. Verify against the code: thi
 
 ## Project overview
 
-`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (full duplex; patched moshi.cpp with CUDA on Linux, personaplex-mlx on Apple Silicon). The backend is a relay:
+`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (full duplex), which lives in `duplex/`. The backend is a relay:
 
 browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Eimy's audio and words back to the browser.
 
 Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and, for macOS, `docs/adr/0003-mlx-model-server-on-apple-silicon.md` (proposed).
 
-`HF_TOKEN` is optional on Linux and macOS: `setup-duplex.sh` sends it on curl stdin through `hf_curl` when set. macOS setup needs `uv`, no token (weights come from the ungated mirror `kp-forks/personaplex-7b-v1`, set by `MLX_WEIGHTS_REPO` in the script), and about 17 GB of disk. A remote model server is reached through `DUPLEX_HOST`.
+Model server rules, setup and the env/port/voice contract: `duplex/AGENTS.md` and `duplex/README.md`.
 
-The three scripts load `backend/.env` through `scripts/load-env.sh` (parsed, never sourced; the shell environment wins; `DUNDIE_ENV_FILE` overrides the path). NEVER read `.env`; key names live in `.env.example`.
+NEVER read `.env`; key names live in `.env.example`.
 
 The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo canceller, hallucination filter, `pipeline.py`) is removed. Do not bring it back. The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
@@ -22,8 +22,6 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 
 ```bash
 scripts/setup.sh         # venv and Python dependencies via uv
-scripts/setup-duplex.sh    # Linux: patched moshi.cpp + models; macOS: pinned personaplex-mlx venv + weights (ungated mirror) into backend/duplex/.cache/dundie-duplex (or $DUPLEX_HOME)
-scripts/run-duplex.sh      # model server on 127.0.0.1:4100 (Linux: CUDA; macOS: MLX)
 python -m app              # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
 ruff check . && ruff format .
@@ -44,9 +42,7 @@ backend/app/
 │   ├── limits.py            time and silence limits with warnings
 │   └── messages.py          Pydantic WebSocket message models + ErrorCode
 └── prompts/                 teachers/eimy-duplex.txt
-backend/duplex/              patches and C++ model server source
-backend/duplex/mlx/          macOS model server: server.py, patches/
-backend/scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
+backend/scripts/             setup.sh, release.py
 ```
 
 ## Architecture notes
