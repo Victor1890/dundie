@@ -6,6 +6,7 @@ import importlib.util
 import json
 import struct
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -252,3 +253,20 @@ async def test_wrong_size_audio_frame_is_skipped_not_stepped(run):
     assert (await read_frame(r))[0] == AUDIO
     assert engine.steps == 1
     w.close()
+
+
+def test_start_keeps_the_prompt_and_the_last_60_seconds(monkeypatch):
+    kv = [SimpleNamespace(offset=0, keep=0, max_size=3000) for _ in range(2)]
+    model = SimpleNamespace(transformer_cache=[SimpleNamespace(self_attn=c) for c in kv])
+
+    def load_voice_prompt(voice, prompt):
+        for c in kv:
+            c.offset = len(prompt)
+
+    engine = object.__new__(srv.MlxEngine)  # skip __init__: it loads the model
+    engine._port = SimpleNamespace(MODEL=model, load_voice_prompt=load_voice_prompt)
+    monkeypatch.setattr(engine, "_begin_call", lambda: None)
+
+    for size in (125, 90):  # a second call with another prompt gets its own limits
+        engine.start("VARF0", "x" * size)
+        assert [(c.keep, c.max_size) for c in kv] == [(size, size + 750)] * 2
