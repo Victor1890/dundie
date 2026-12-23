@@ -53,10 +53,10 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (Linux: build; Mac: MLX venv and weights)
-cd backend && scripts/setup.sh && source .venv/bin/activate && scripts/setup-duplex.sh
+cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && duplex/scripts/setup-duplex.sh
 
 # Frontend — install deps, copy env
-cd ../frontend && pnpm install && cp .env.example .env.local
+cd frontend && pnpm install && cp .env.example .env.local
 ```
 
 #### Model downloads and `HF_TOKEN`
@@ -69,7 +69,7 @@ cd ../frontend && pnpm install && cp .env.example .env.local
 
 ```bash
 export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
-backend/scripts/setup-duplex.sh
+duplex/scripts/setup-duplex.sh
 ```
 
 Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and from pinned `Codes4Fun` GGUF repos on Linux. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
@@ -78,7 +78,7 @@ Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and f
 
 ```bash
 # Terminal 1 — model server (port 4100)
-cd backend && scripts/run-duplex.sh
+duplex/scripts/run-duplex.sh
 
 # Terminal 2 — backend (port 4000)
 cd backend && python -m app
@@ -101,7 +101,7 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ## Architecture
 
-Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. No monorepo tooling; each app is installed and run from its own directory.
+Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them in `duplex/`. No monorepo tooling; each app is installed and run from its own directory.
 
 ```
 dundie/
@@ -113,9 +113,13 @@ dundie/
 │   │   ├── call/            router, relay, transcript, limits, messages
 │   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
-│   ├── duplex/              patched moshi.cpp server and patches
-│   │   └── mlx/             macOS model server (server.py) and patches
-│   └── scripts/             setup.sh, setup-duplex.sh, run-duplex.sh, release.py
+│   └── scripts/             setup.sh, release.py
+├── duplex/                 PersonaPlex model server — :4100
+│   ├── server/             C++ server on patched moshi.cpp (Linux, CUDA)
+│   ├── patches/            moshi.cpp patches
+│   ├── mlx/                macOS model server (server.py) and patches
+│   ├── scripts/            setup-duplex.sh, run-duplex.sh, load-env.sh
+│   └── tests/              model server and script tests
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
     │   ├── routes/          File-based router ("/" redirects to "/session")
