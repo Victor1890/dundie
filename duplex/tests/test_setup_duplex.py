@@ -229,7 +229,7 @@ def test_darwin_runs_mlx_steps_in_order_without_cuda(tmp_path):
     marks = [
         "uv venv --python 3.12",
         "checkout -q -f 71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b",
-        "apply " + str(SCRIPT.parents[1] / "duplex/mlx/patches/0001-"),
+        "apply " + str(SCRIPT.parents[1] / "mlx/patches/0001-"),
         "uv pip install",
         "curl -K - -fL",
     ]
@@ -310,7 +310,7 @@ def test_mlx_patches_apply_to_pinned_commit(tmp_path):
     except subprocess.CalledProcessError:
         pytest.skip("no network")
     git("checkout", "-q", "FETCH_HEAD")
-    for patch in sorted((SCRIPT.parents[1] / "duplex/mlx/patches").glob("*.patch")):
+    for patch in sorted((SCRIPT.parents[1] / "mlx/patches").glob("*.patch")):
         git("apply", str(patch))
 
 

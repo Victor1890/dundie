@@ -2,16 +2,16 @@
 # Linux: build patched moshi.cpp with CUDA and download the pinned PersonaPlex model files.
 # macOS (Darwin, Apple Silicon): set up the pinned personaplex-mlx in a Python 3.12 venv
 # and download the PersonaPlex weights. Runs under /bin/bash 3.2.
-# Everything goes to $DUPLEX_HOME (default: backend/duplex/.cache/dundie-duplex).
+# Everything goes to $DUPLEX_HOME (default: duplex/.cache/dundie-duplex).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
 
-BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DUPLEX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # backend/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
-source "$BACKEND_DIR/scripts/load-env.sh"
-load_env_file "${DUNDIE_ENV_FILE:-$BACKEND_DIR/.env}"
-DUPLEX_HOME="${DUPLEX_HOME:-$BACKEND_DIR/duplex/.cache/dundie-duplex}"
-PATCH_DIR="$BACKEND_DIR/duplex/patches"
+source "$DUPLEX_DIR/scripts/load-env.sh"
+load_env_file "${DUNDIE_ENV_FILE:-$DUPLEX_DIR/.env}"
+DUPLEX_HOME="${DUPLEX_HOME:-$DUPLEX_DIR/.cache/dundie-duplex}"
+PATCH_DIR="$DUPLEX_DIR/patches"
 MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
 
 # Pinned sources (full commits).
@@ -36,7 +36,7 @@ MODEL_FILES=(
 )
 
 # macOS MLX path. Patches live in duplex/mlx/patches.
-MLX_PATCH_DIR="$BACKEND_DIR/duplex/mlx/patches"
+MLX_PATCH_DIR="$DUPLEX_DIR/mlx/patches"
 MLX_URL=https://github.com/Acelogic/personaplex-mlx
 MLX_SHA=71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b
 # macOS weights come from this ungated mirror. HF_TOKEN is optional on both platforms (see hf_curl).
@@ -165,7 +165,7 @@ build() {
     cmake --build "$src/moshi.cpp/build" -j "$jobs"
 
     echo "== model server"
-    cmake -S "$BACKEND_DIR/duplex/server" -B "$DUPLEX_HOME/server" -DCMAKE_BUILD_TYPE=Release \
+    cmake -S "$DUPLEX_DIR/server" -B "$DUPLEX_HOME/server" -DCMAKE_BUILD_TYPE=Release \
         -DMOSHI_DIR="$src/moshi.cpp" \
         -DGGML_INCLUDE_DIR="$src/ggml/include" -DGGML_LIBRARY_DIR="$src/ggml/build/src" \
         -DSentencePiece_INCLUDE_DIR="$src/sentencepiece/install/include" \

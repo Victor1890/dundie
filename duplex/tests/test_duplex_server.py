@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SERVER_DIR = Path(__file__).resolve().parents[1] / "duplex" / "server"
+SERVER_DIR = Path(__file__).resolve().parents[1] / "server"
 RUN_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run-duplex.sh"
 
 

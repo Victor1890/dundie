@@ -56,14 +56,14 @@ def test_linux_never_looks_for_the_mlx_venv(tmp_path):
 def test_darwin_missing_venv_names_setup_command(tmp_path):
     r = _run(tmp_path, "Darwin")
     assert r.returncode != 0
-    assert "backend/scripts/setup-duplex.sh" in r.stderr and "NVIDIA" not in r.stderr
+    assert "duplex/scripts/setup-duplex.sh" in r.stderr and "NVIDIA" not in r.stderr
 
 
 def test_darwin_missing_weights_names_setup_command(tmp_path):
     _install_mlx(tmp_path / "home", WEIGHTS[:2])
     r = _run(tmp_path, "Darwin")
     assert r.returncode != 0
-    assert "tokenizer_spm_32k_3.model" in r.stderr and "backend/scripts/setup-duplex.sh" in r.stderr
+    assert "tokenizer_spm_32k_3.model" in r.stderr and "duplex/scripts/setup-duplex.sh" in r.stderr
 
 
 def test_darwin_starts_server_on_port(tmp_path):
@@ -78,7 +78,7 @@ def test_darwin_missing_voice_names_setup_command(tmp_path):
     _install_mlx(tmp_path / "home", voices=())
     r = _run(tmp_path, "Darwin")
     assert r.returncode != 0
-    assert "voices_cpu/VARF0.pt" in r.stderr and "backend/scripts/setup-duplex.sh" in r.stderr
+    assert "voices_cpu/VARF0.pt" in r.stderr and "duplex/scripts/setup-duplex.sh" in r.stderr
 
 
 def test_darwin_checks_the_configured_voice(tmp_path):
