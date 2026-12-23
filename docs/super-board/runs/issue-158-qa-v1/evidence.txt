@@ -1,0 +1,22 @@
+QA v1 · issue #158 · PR #164 · docs only, no screenshots
+Tree tested: builder b189323 + origin/main 5fc37a3 (merge 46e4317)
+Merge: README.md conflicted with #159; kept main's lines. Without them `cd frontend` runs from the wrong folder.
+
+AC1 duplex/README.md has Platform requirements, Setup, Run, the env/port/voice table, Cache (re-run, or move models/ or mlx/weights/).
+    Platform list matches check_env / check_env_darwin in duplex/scripts/setup-duplex.sh.
+    Defaults match backend/app/config.py and duplex/scripts/run-duplex.sh; server binds loopback (duplex/server/serve.h:99).
+    git grep for DUPLEX_ table rows in *.md (outside docs/super-board): duplex/README.md only.
+AC2 duplex/AGENTS.md has Rules, Commands, Layout; cat duplex/CLAUDE.md -> @AGENTS.md
+AC3 grep moshi|nvcc|cmake|GGUF|HF_TOKEN|kp-forks|17 GB|*-duplex in backend README/AGENTS: only design-doc links.
+    Both link duplex/; backend env example line 8 points to ../duplex/README.md.
+AC4 AGENTS.md has Duplex setup, run (:4100), test rows.
+AC5 bash backend/scripts/setup.sh (stub uv): exit 0, last line "Set up the model server: cd ../duplex && scripts/setup-duplex.sh"
+
+29 relative links in README, AGENTS, backend and duplex docs: none broken
+duplex: uv run pytest -> 52 passed; ruff check, ruff format --check clean
+backend: uv run pytest -> 35 passed
+backend: ruff check . (2 errors) and mypy app (16 errors) fail; no .py or .sh differs from origin/main, so not from this branch
+
+Not run: model setup and server on real hardware.
+Test gaps (not written): none High.
+Nits: duplex/.env.example lost its final newline; on Linux run-duplex.sh does not read DUPLEX_VOICE (the README table lists it; only the MLX path does).

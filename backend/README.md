@@ -1,6 +1,6 @@
 # Dundie Backend
 
-Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server (a patched moshi.cpp, full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
+Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** [model server](../duplex/README.md) (full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
 
 ```
 Browser mic ──float32 PCM @24kHz──▶  WebSocket (:4000)  ──▶  relay  ──▶  model server (:4100)
@@ -21,25 +21,13 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 
 ## Quick start
 
-The model server needs one of:
-
-- Linux with an NVIDIA GPU, `nvcc` and `cmake`. Setup downloads pinned GGUF model files. `HF_TOKEN` is optional.
-- An Apple Silicon Mac with `uv`. Setup builds a Python 3.12 venv with the pinned personaplex-mlx and downloads about 17 GB of weights. Weights come from the ungated mirror `kp-forks/personaplex-7b-v1`.
-
-`HF_TOKEN` is read by `setup-duplex.sh` on Linux and macOS. It is optional and helps with rate limits; no download needs it today. The script sends it on curl's stdin, never in an argument.
-
-`setup.sh`, `setup-duplex.sh` and `run-duplex.sh` also read `backend/.env` (copy `.env.example`), so you can put `HF_TOKEN` there instead of exporting it. A variable already set in your shell wins over the file. The files are parsed, not sourced: values are never executed.
-
-No Mac or GPU? Run the model server on a Linux NVIDIA box and point `DUPLEX_HOST` at it.
+Set up and start the model server first: [`duplex/README.md`](../duplex/README.md).
 
 ```bash
 # from the backend/ directory
 scripts/setup.sh              # venv and Python dependencies (no PyTorch)
 source .venv/bin/activate
-scripts/setup-duplex.sh       # Linux: builds the patched model server, downloads models; Mac: MLX venv and weights
-scripts/run-duplex.sh         # model server on 127.0.0.1:4100 (CUDA on Linux, MLX on Mac)
-
-python -m app                 # backend on http://0.0.0.0:4000 (another terminal)
+python -m app                 # backend on http://0.0.0.0:4000
 ```
 
 ## Call flow
@@ -80,16 +68,14 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
 | `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`                            |
-| `DuplexConfig`     | `DUPLEX_HOST` (`127.0.0.1`), `DUPLEX_PORT` (`4100`), `DUPLEX_VOICE`, `DUPLEX_PROMPT_FILE` |
+| `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`duplex/README.md`](../duplex/README.md) |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
 
 ## Layout
 
 ```
 backend/
-├── scripts/                  setup.sh, setup-duplex.sh, run-duplex.sh, release.py
-├── duplex/                   patches and the model server source (C++)
-│   └── mlx/                  macOS model server (server.py) and patches
+├── scripts/                  setup.sh, release.py
 ├── app/
 │   ├── main.py               FastAPI app, lifespan, router wiring
 │   ├── config.py             frozen config tree

@@ -72,7 +72,7 @@ export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
 duplex/scripts/setup-duplex.sh
 ```
 
-Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and from pinned `Codes4Fun` GGUF repos on Linux. No Mac? Run the model server on a Linux NVIDIA box and set `DUPLEX_HOST` to its address for the backend.
+Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac and from pinned `Codes4Fun` GGUF repos on Linux. No Mac or GPU here? See [`duplex/README.md`](duplex/README.md) for a remote model server.
 
 ### Run
 
