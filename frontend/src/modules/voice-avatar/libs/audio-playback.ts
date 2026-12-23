@@ -2,6 +2,8 @@ import { micLevel } from "./mic-level";
 
 const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 4;
+/** Head start before the first chunk, so a late one does not cut the sound. Adds this much delay. */
+const CUSHION_S = 0.15;
 
 export class AudioPlaybackService {
 	private context: AudioContext;
@@ -69,7 +71,7 @@ export class AudioPlaybackService {
 		};
 
 		const now = this.context.currentTime;
-		const startTime = Math.max(this.nextPlayTime, now);
+		const startTime = this.nextPlayTime > now ? this.nextPlayTime : now + CUSHION_S;
 		source.start(startTime);
 		this.scheduledNodes.push(source);
 
