@@ -27,3 +27,27 @@ Scanned: MLX model server tickets (setup script, server, run script, docs, live 
 - One model server at a time: the relay and the model server each allow one call.
 - The setup branch clones and downloads real files. Builders must stub `git`, `curl` and `uv` in tests and never download weights.
 - The live-call card needs the owner to speak to Eimy for 15 minutes.
+
+## duplex move (map #151, tickets #157, #158, #159)
+
+Scanned 2026-12-22 on the owner's Linux machine (x86_64).
+
+### Credentials
+
+- None. No ticket downloads weights; tests stub `git`, `curl` and `uv`.
+
+### Tools
+
+- [✓] `gh` authenticated (Victor1890)
+- [✓] `uv`, `g++` and `cmake` installed (the g++ protocol test runs here)
+- [✓] `ruff` runs through `uv run ruff` in each project (not on PATH, and not needed there).
+
+### Environment
+
+- Baseline before the move, Linux: `backend` `uv run pytest` shows 83 passed and 3 failed. The three failures are `test_setup_duplex.py` macOS voice tests whose stubbed PATH has no `gzip`. `ruff check .` shows 2 known E402 errors and `mypy app` shows 16 known import errors. The move must add no new failure.
+
+### Watch during the run
+
+- #157 is over the 400-line cap by design and is human-merged. Do not split it, and do not auto-merge it.
+- #158 and #159 start only after #157 merges.
+- The move commit is `git mv` only; path fixes go in a second commit.
