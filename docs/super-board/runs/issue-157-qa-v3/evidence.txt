@@ -1,0 +1,12 @@
+issue-157 QA v3, macOS, head 8b350b9, reviewer finding R2
+duplex/.gitignore holds two patterns: .cache/ and the local settings file name (read from the file)
+git check-ignore on that path not run (guard hook blocks commands naming it)
+only the .example settings file is tracked under duplex/
+$ cd duplex && uv run --frozen pytest -q -rs: 52 passed, no skips (g++ test ran)
+$ ruff check . (in duplex): All checks passed
+$ cd backend && uv sync --frozen --extra dev && uv run --frozen pytest -q: 35 passed
+$ ruff check . (in backend): 2 known E402; mypy app: 16 known errors
+$ git grep backend/duplex|backend/scripts/*-duplex outside docs: none
+$ duplex/scripts/run-duplex.sh with no setup: exit 1, names duplex/scripts/setup-duplex.sh under duplex/.cache
+not run: Linux/CUDA
+test gaps (not written): no test holds the ignore rule; other run-script tests still load a local settings file if one exists
