@@ -1,0 +1,14 @@
+issue-157 QA v2, macOS, base head 4ff9caa, finding R1
+stub model install in duplex/.cache/dundie-duplex (fake venv python and empty weights)
+before the fix: tests/test_run_duplex.py 1 failed, 7 passed (stdout: SERVER WOULD START ... --port 4100)
+after the fix, stub still installed:
+$ cd duplex && uv run ruff format / check . / format --check . && uv run pytest -q -rs
+1 file reformatted
+All checks passed!
+5 files already formatted
+....................................................                     [100%]
+52 passed in 36.01s
+mutation: default home changed to .other in run-duplex.sh: 1 failed, 7 passed (then restored)
+$ cd backend && uv sync --frozen --extra dev && uv run pytest -q: 35 passed
+$ ruff check . : 2 known E402; mypy app: 16 known errors
+$ git grep backend/duplex|backend/scripts/*-duplex outside docs: none
