@@ -2,7 +2,8 @@
 # Linux: build patched moshi.cpp with CUDA and download the pinned PersonaPlex model files.
 # macOS (Darwin, Apple Silicon): set up the pinned personaplex-mlx in a Python 3.12 venv
 # and download the PersonaPlex weights. Runs under /bin/bash 3.2.
-# Everything goes to $DUPLEX_HOME (default: duplex/.cache/dundie-duplex).
+# Everything goes to $DUPLEX_HOME (default: duplex/.cache/dundie-duplex),
+# except the macOS venv: $DUPLEX_MLX_VENV (default: duplex/venv).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
 
@@ -11,6 +12,7 @@ DUPLEX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$DUPLEX_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$DUPLEX_DIR/.env}"
 DUPLEX_HOME="${DUPLEX_HOME:-$DUPLEX_DIR/.cache/dundie-duplex}"
+MLX_VENV="${DUPLEX_MLX_VENV:-$DUPLEX_DIR/venv}"
 PATCH_DIR="$DUPLEX_DIR/patches"
 MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
 
@@ -225,7 +227,7 @@ download_voices() {
 setup_mlx() {
     local mlx="$DUPLEX_HOME/mlx" patch
     echo "== python 3.12 venv"
-    uv venv --python 3.12 "$mlx/venv" || die "could not create the Python 3.12 venv."
+    uv venv --clear --python 3.12 "$MLX_VENV" || die "could not create the Python 3.12 venv."
     echo "== personaplex-mlx $MLX_SHA + patches"
     fetch_pinned "$mlx/src" "$MLX_URL" "$MLX_SHA"
     for patch in "$MLX_PATCH_DIR"/*.patch; do
@@ -233,7 +235,7 @@ setup_mlx() {
         git -C "$mlx/src" apply "$patch" || die "patch failed: $patch"
     done
     echo "== install"
-    uv pip install --python "$mlx/venv/bin/python" "$mlx/src"
+    uv pip install --python "$MLX_VENV/bin/python" "$mlx/src"
     echo "== weights"
     download_mlx_weights
     download_voices

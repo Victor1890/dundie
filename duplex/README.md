@@ -20,7 +20,7 @@ scripts/setup-duplex.sh
 ```
 
 - Linux: builds the patched server and downloads pinned GGUF model files from `Codes4Fun`.
-- macOS: builds a Python 3.12 venv and downloads weights from the ungated mirror `kp-forks/personaplex-7b-v1`.
+- macOS: builds a Python 3.12 venv in `venv/` (rebuilt on each run) and downloads weights from the ungated mirror `kp-forks/personaplex-7b-v1`.
 - Every download is checked against a pinned sha256.
 - The weights are under the NVIDIA Open Model License. This repo does not redistribute them.
 
@@ -43,6 +43,7 @@ The backend and the model server must agree on these. This table is the only cop
 | `DUPLEX_VOICE` | backend, `run-duplex.sh` | `VARF0` | Voice name. The backend sends it when a call starts |
 | `DUPLEX_HOST` | backend | `127.0.0.1` | Address the backend connects to |
 | `DUPLEX_HOME` | duplex scripts | `duplex/.cache/dundie-duplex` | Server build, models and weights |
+| `DUPLEX_MLX_VENV` | duplex scripts | `duplex/venv` | macOS only. Python 3.12 venv of the MLX server |
 | `HF_TOKEN` | `setup-duplex.sh` | unset | Optional. Helps with Hugging Face rate limits |
 | `DUNDIE_ENV_FILE` | duplex scripts | `duplex/.env` | Env file to load |
 

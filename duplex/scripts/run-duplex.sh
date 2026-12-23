@@ -9,6 +9,7 @@ DUPLEX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$DUPLEX_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$DUPLEX_DIR/.env}"
 DUPLEX_HOME="${DUPLEX_HOME:-$DUPLEX_DIR/.cache/dundie-duplex}"
+MLX_VENV="${DUPLEX_MLX_VENV:-$DUPLEX_DIR/venv}"
 DUPLEX_PORT="${DUPLEX_PORT:-4100}"
 SERVER="$DUPLEX_HOME/server/duplex-server"
 SRC="$DUPLEX_HOME/src"
@@ -17,7 +18,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 run_mlx() {
     local mlx="$DUPLEX_HOME/mlx" python f
-    python="$mlx/venv/bin/python"
+    python="$MLX_VENV/bin/python"
     [[ -x "$python" ]] || die "$python is missing. Run duplex/scripts/setup-duplex.sh first."
     for f in model.safetensors tokenizer-e351c8d8-checkpoint125.safetensors tokenizer_spm_32k_3.model; do
         [[ -f "$mlx/weights/$f" ]] || die "$mlx/weights/$f is missing. Run duplex/scripts/setup-duplex.sh first."

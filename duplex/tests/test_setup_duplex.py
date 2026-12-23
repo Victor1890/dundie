@@ -227,7 +227,7 @@ def test_darwin_runs_mlx_steps_in_order_without_cuda(tmp_path):
     calls = log.read_text()
     # No nvidia-smi or nvcc is on PATH: a CUDA check would have died.
     marks = [
-        "uv venv --python 3.12",
+        f"uv venv --clear --python 3.12 {SCRIPT.parents[1] / 'venv'}",
         "checkout -q -f 71a4445ddeee219f8ebc0e38bfbb9f46d73dbb2b",
         "apply " + str(SCRIPT.parents[1] / "mlx/patches/0001-"),
         "uv pip install",

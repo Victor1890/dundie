@@ -138,7 +138,7 @@ class MlxEngine:
     def _begin_call(self) -> None:
         port, mx = self._port, self._mx
         port.restore_cache_state()
-        self._text_sampler = self._sampling.Sampler(temp=0.7, top_k=25)
+        self._text_sampler = self._sampling.Sampler(temp=0.7, top_k=25, min_p=0.05)
         self._audio_sampler = self._sampling.Sampler(temp=0.8, top_k=250)
         self._text_token = mx.array([[port.CONFIG.text_out_vocab_size]])
         self._prev = mx.array(port.SILENCE_TOKENS.reshape(1, 8, 1), dtype=mx.int32)

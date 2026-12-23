@@ -24,8 +24,14 @@ def _run(tmp_path: Path, os_name: str, extra: dict[str, str] | None = None, scri
     bin_dir.mkdir(exist_ok=True)
     _stub(bin_dir / "uname", f'echo "{os_name}"')
     for name in ("dirname", "cat"):
-        (bin_dir / name).symlink_to(Path("/usr/bin") / name)
-    env = {"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home"), **(extra or {})}
+        if not (bin_dir / name).is_symlink():
+            (bin_dir / name).symlink_to(Path("/usr/bin") / name)
+    env = {
+        "PATH": str(bin_dir),
+        "DUPLEX_HOME": str(tmp_path / "home"),
+        "DUPLEX_MLX_VENV": str(tmp_path / "venv"),
+        **(extra or {}),
+    }
     return subprocess.run(
         ["/bin/bash", str(script)], env=env, capture_output=True, text=True, timeout=30
     )
@@ -34,7 +40,7 @@ def _run(tmp_path: Path, os_name: str, extra: dict[str, str] | None = None, scri
 def _install_mlx(
     home: Path, weights: tuple[str, ...] = WEIGHTS, voices: tuple[str, ...] = ("VARF0",)
 ) -> None:
-    _stub(home / "mlx/venv/bin/python", 'echo "ran $@"; echo "dir=$PERSONAPLEX_WEIGHTS_DIR"')
+    _stub(home.parent / "venv/bin/python", 'echo "ran $@"; echo "dir=$PERSONAPLEX_WEIGHTS_DIR"')
     (home / "mlx/src").mkdir(parents=True, exist_ok=True)
     for name in weights:
         (home / "mlx/weights").mkdir(parents=True, exist_ok=True)
@@ -90,9 +96,13 @@ def test_darwin_checks_the_configured_voice(tmp_path):
     assert r.returncode != 0 and "voices_cpu/NATM1.pt" in r.stderr
 
 
-def test_default_home_is_under_duplex_cache(tmp_path):
+def test_default_home_and_venv_are_under_duplex(tmp_path):
     # Run a copy: the default home of the real script may hold a set-up model server.
     copy = tmp_path / "duplex"
     shutil.copytree(SCRIPT.parent, copy / "scripts")
-    r = _run(tmp_path, "Darwin", {"DUPLEX_HOME": ""}, copy / "scripts" / SCRIPT.name)
+    env = {"DUPLEX_HOME": "", "DUPLEX_MLX_VENV": ""}
+    r = _run(tmp_path, "Darwin", env, copy / "scripts" / SCRIPT.name)
+    assert str(copy / "venv/bin/python") in r.stderr
+    _stub(copy / "venv/bin/python", "")
+    r = _run(tmp_path, "Darwin", env, copy / "scripts" / SCRIPT.name)
     assert str(copy / ".cache" / "dundie-duplex" / "mlx") in r.stderr

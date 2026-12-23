@@ -31,6 +31,7 @@ duplex/
 ├── server/        C++ model server (Linux, CUDA)
 ├── patches/       moshi.cpp fixes
 ├── mlx/           macOS model server (server.py) and patches/
+├── venv/          macOS model server venv, built by setup (.venv/ is for tests and lint)
 └── tests/         script, protocol and MLX server tests
 ```
 
