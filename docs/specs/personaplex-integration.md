@@ -22,16 +22,17 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 | Part | Location | Job |
 |---|---|---|
-| Patches | `backend/duplex/patches/` | two moshi.cpp fixes |
-| Model server | `backend/duplex/server/` | C++ tool, holds the model, localhost TCP |
+| Patches | `duplex/patches/` | two moshi.cpp fixes |
+| Model server | `duplex/server/` | C++ tool, holds the model, localhost TCP |
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
-| Scripts | `backend/scripts/setup-duplex.sh`, `run-duplex.sh` | build and start |
+| macOS model server | `duplex/mlx/` | MLX server and its patches |
+| Scripts | `duplex/scripts/setup-duplex.sh`, `run-duplex.sh` | build and start |
 | Client | `frontend/src/modules/voice-avatar/` | new messages and warnings |
 
 ## 3. Build and setup (#19)
 
-- `setup-duplex.sh` clones into `backend/duplex/.cache/dundie-duplex/` (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
+- `setup-duplex.sh` clones into `duplex/.cache/dundie-duplex/` (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
 - Pins: moshi.cpp `f1fabbd`, ggml `8cf09e9c` (branch `for_moshi`), SentencePiece `v0.2.0`.
 - It applies both patches, then builds moshi.cpp with CUDA, then builds the model server.
 - Patch 1 keeps the voice and persona prompt when the context wraps (#18, resolution comment).
@@ -47,7 +48,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - Weights are never redistributed.
 - `setup-duplex.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
 - Both scripts fail early with a clear message when `nvcc`, `cmake` or a 6 GB NVIDIA GPU is missing.
-- On macOS (Apple Silicon) `setup-duplex.sh` instead builds a Python 3.12 venv with the pinned personaplex-mlx (`backend/duplex/mlx/`, patches in `backend/duplex/mlx/patches/`) and downloads about 17 GB of weights from the ungated mirror `kp-forks/personaplex-7b-v1`. Every file is checked against a pinned sha256. `run-duplex.sh` starts `backend/duplex/mlx/server.py` on the same TCP protocol.
+- On macOS (Apple Silicon) `setup-duplex.sh` instead builds a Python 3.12 venv with the pinned personaplex-mlx (`duplex/mlx/`, patches in `duplex/mlx/patches/`) and downloads about 17 GB of weights from the ungated mirror `kp-forks/personaplex-7b-v1`. Every file is checked against a pinned sha256. `run-duplex.sh` starts `duplex/mlx/server.py` on the same TCP protocol.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
 - `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
 - `backend/scripts/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
