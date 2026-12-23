@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SERVER = Path(__file__).resolve().parents[1] / "duplex" / "mlx" / "server.py"
+SERVER = Path(__file__).resolve().parents[1] / "mlx" / "server.py"
 spec = importlib.util.spec_from_file_location("duplex_mlx_server", SERVER)
 assert spec and spec.loader
 srv = importlib.util.module_from_spec(spec)
