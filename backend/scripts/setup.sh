@@ -1,14 +1,10 @@
 #!/bin/bash
 # Backend setup: a venv with uv and the Python dependencies.
-# The call itself runs on the PersonaPlex model server: see setup-duplex.sh.
+# The call itself runs on the PersonaPlex model server: see duplex/scripts/setup-duplex.sh.
 set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
-
-# backend/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
-source "$DIR/scripts/load-env.sh"
-load_env_file "${DUNDIE_ENV_FILE:-$DIR/.env}"
 
 echo "=== Dundie Backend Setup ==="
 
@@ -28,4 +24,4 @@ fi
 echo ""
 echo "=== Setup complete ==="
 echo "Activate the venv: source .venv/bin/activate"
-echo "Set up the model server: scripts/setup-duplex.sh"
+echo "Set up the model server: cd ../duplex && scripts/setup-duplex.sh"
