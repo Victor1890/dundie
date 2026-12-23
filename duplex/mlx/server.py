@@ -21,6 +21,7 @@ START, AUDIO, END, READY, TEXT, BUSY, ERROR = 1, 2, 3, 4, 5, 6, 7
 FRAME_SAMPLES = 1920
 FRAME_BYTES = FRAME_SAMPLES * 4
 MAX_PAYLOAD = 64 * 1024
+MEMORY_FRAMES = 750  # 60 s of call; a longer memory slows each frame toward the 80 ms limit
 NO_WORD = {0, 1, 2, 3}  # unk, bos, eos and the pad token: the model is silent, not speaking
 
 logger = logging.getLogger("duplex-mlx")
@@ -147,6 +148,12 @@ class MlxEngine:
 
     def start(self, voice: str, prompt: str) -> None:
         self._port.load_voice_prompt(voice, prompt)  # replays, then saves the cache state
+        # A full cache overwrites its oldest frames first. Those are the voice and the prompt,
+        # and without them the model speaks gibberish (#18), so keep them out of the rotation.
+        for layer in self._port.MODEL.transformer_cache:
+            cache = layer.self_attn
+            cache.keep = cache.offset
+            cache.max_size = cache.offset + MEMORY_FRAMES
         self._begin_call()
 
     def step(self, frame: bytes) -> tuple[bytes, int]:
