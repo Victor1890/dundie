@@ -1,0 +1,24 @@
+issue-157 QA v1, macOS, base head 45873ed
+$ cd duplex && uv run pytest -q -rs
+....................................................                     [100%]
+52 passed in 35.27s
+$ cd duplex && uv run ruff check . && uv run ruff format --check .
+All checks passed!
+5 files already formatted
+$ cd backend && uv sync --frozen --extra dev && uv run pytest -q
+...................................                                      [100%]
+35 passed in 5.63s
+$ cd backend && uv run ruff check . ; uv run mypy app
+E402 Module level import not at top of file
+   --> tests/test_relay.py:184:1
+E402 Module level import not at top of file
+   --> tests/test_relay.py:186:1
+Found 2 errors.
+Found 16 errors in 7 files (checked 12 source files)
+$ duplex/scripts/run-duplex.sh  (no setup)
+ERROR: <repo>/duplex/.cache/dundie-duplex/mlx/venv/bin/python is missing. Run duplex/scripts/setup-duplex.sh first.
+$ git grep backend/duplex|backend/scripts/*-duplex (outside docs)
+none
+$ cd backend && scripts/setup.sh (no venv)
+exit 0, prints: Set up the model server: cd ../duplex && scripts/setup-duplex.sh
+note: that fresh venv gets pytest 9.2.0 (setup.sh ignores uv.lock, unchanged by this PR) and pytest stops with INTERNALERROR; locked 9.1.1 passes

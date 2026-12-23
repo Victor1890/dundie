@@ -1,5 +1,6 @@
 """run-duplex.sh picks the CUDA or MLX path by uname and fails with the setup command."""
 
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -18,14 +19,16 @@ def _stub(path: Path, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
-def _run(tmp_path: Path, os_name: str, extra: dict[str, str] | None = None):
+def _run(tmp_path: Path, os_name: str, extra: dict[str, str] | None = None, script: Path = SCRIPT):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     _stub(bin_dir / "uname", f'echo "{os_name}"')
     for name in ("dirname", "cat"):
         (bin_dir / name).symlink_to(Path("/usr/bin") / name)
     env = {"PATH": str(bin_dir), "DUPLEX_HOME": str(tmp_path / "home"), **(extra or {})}
-    return subprocess.run(["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+    return subprocess.run(
+        ["/bin/bash", str(script)], env=env, capture_output=True, text=True, timeout=30
+    )
 
 
 def _install_mlx(
@@ -85,3 +88,11 @@ def test_darwin_checks_the_configured_voice(tmp_path):
     _install_mlx(tmp_path / "home", voices=("VARF0",))
     r = _run(tmp_path, "Darwin", {"DUPLEX_VOICE": "NATM1"})
     assert r.returncode != 0 and "voices_cpu/NATM1.pt" in r.stderr
+
+
+def test_default_home_is_under_duplex_cache(tmp_path):
+    # Run a copy: the default home of the real script may hold a set-up model server.
+    copy = tmp_path / "duplex"
+    shutil.copytree(SCRIPT.parent, copy / "scripts")
+    r = _run(tmp_path, "Darwin", {"DUPLEX_HOME": ""}, copy / "scripts" / SCRIPT.name)
+    assert str(copy / ".cache" / "dundie-duplex" / "mlx") in r.stderr

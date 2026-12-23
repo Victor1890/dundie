@@ -23,3 +23,5 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# one test checks the backend relay probe against the MLX server
+pythonpath = ["../backend/app"]

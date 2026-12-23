@@ -7,7 +7,7 @@
 set -euo pipefail
 
 DUPLEX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# backend/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
+# duplex/.env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
 source "$DUPLEX_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$DUPLEX_DIR/.env}"
 DUPLEX_HOME="${DUPLEX_HOME:-$DUPLEX_DIR/.cache/dundie-duplex}"
