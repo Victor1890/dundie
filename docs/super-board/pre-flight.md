@@ -49,5 +49,9 @@ Scanned 2026-12-22 on the owner's Linux machine (x86_64).
 ### Watch during the run
 
 - #157 is over the 400-line cap by design and is human-merged. Do not split it, and do not auto-merge it.
-- #158 and #159 start only after #157 merges.
-- The move commit is `git mv` only; path fixes go in a second commit.
+- #158 and #159 start only after #157 closes.
+- #157 was partly merged in #160 (2026-12-23). The rest goes on a fresh branch from `main`.
+
+### Lint 2026-12-23
+
+- [ ] Env example files: #157 and #158 edit them, and a hook plus auto mode blocked the last builder. The owner makes those edits or allows them.
