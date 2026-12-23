@@ -54,4 +54,4 @@ Scanned 2026-12-22 on the owner's Linux machine (x86_64).
 
 ### Lint 2026-12-23
 
-- [ ] Env example files: #157 and #158 edit them, and a hook plus auto mode blocked the last builder. The owner makes those edits or allows them.
+- [✓] Env example files: #157 and #158 edit them, and a hook plus auto mode blocked the last builder. Accepted by the owner on 2026-12-23: builders may edit `backend/.env.example` and create `duplex/.env.example`. No real env file is read or edited.
