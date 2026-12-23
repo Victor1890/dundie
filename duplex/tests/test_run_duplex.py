@@ -85,3 +85,9 @@ def test_darwin_checks_the_configured_voice(tmp_path):
     _install_mlx(tmp_path / "home", voices=("VARF0",))
     r = _run(tmp_path, "Darwin", {"DUPLEX_VOICE": "NATM1"})
     assert r.returncode != 0 and "voices_cpu/NATM1.pt" in r.stderr
+
+
+def test_default_home_is_under_duplex_cache(tmp_path):
+    env = {"DUPLEX_HOME": "", "DUNDIE_ENV_FILE": str(tmp_path / "absent")}
+    r = _run(tmp_path, "Darwin", env)
+    assert str(SCRIPT.parents[1] / ".cache" / "dundie-duplex" / "mlx") in r.stderr
