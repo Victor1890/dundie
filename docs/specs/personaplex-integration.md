@@ -1,11 +1,11 @@
 # PersonaPlex integration spec
 
-Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_k, moshi.cpp).
+Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_k).
 `main` keeps the old pipeline as the fallback. There is no runtime switch.
 
 - Map and decisions: https://github.com/Victor1890/dundie/issues/13
 - Terms: `GLOSSARY.md`
-- Why: `docs/adr/0001-personaplex-through-patched-moshi-cpp.md`
+- Why: `docs/adr/0001-personaplex-through-patched-moshi-cpp.md`, `docs/adr/0004-rust-model-server-on-linux.md`
 - Items marked **(assembly)** fill a gap between decisions. Each ticket number names the source.
 
 ## 1. Scope
@@ -22,32 +22,32 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 | Part | Location | Job |
 |---|---|---|
-| Patches | `duplex/patches/` | two moshi.cpp fixes |
-| Model server | `duplex/server/` | C++ tool, holds the model, localhost TCP |
+| Linux model server | `server-duplex-rust/` | Rust program, holds the model, localhost TCP, own scripts |
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
-| macOS model server | `duplex/mlx/` | MLX server and its patches |
-| Scripts | `duplex/scripts/setup-duplex.sh`, `run-duplex.sh` | build and start |
+| macOS model server | `duplex/` | MLX server, its patches, own scripts |
+| Scripts | `scripts/setup-duplex.sh`, `scripts/run-duplex.sh` in each server folder | build and start |
 | Client | `frontend/src/modules/voice-avatar/` | new messages and warnings |
 
 ## 3. Build and setup (#19)
 
-- `setup-duplex.sh` clones into `duplex/.cache/dundie-duplex/` (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
-- Pins: moshi.cpp `f1fabbd`, ggml `8cf09e9c` (branch `for_moshi`), SentencePiece `v0.2.0`.
-- It applies both patches, then builds moshi.cpp with CUDA, then builds the model server.
-- Patch 1 keeps the voice and persona prompt when the context wraps (#18, resolution comment).
-- Patch 2 stops the model overwriting the learner's audio (#22, patch in the first comment).
+- On Linux, `setup-duplex.sh` builds `server-duplex-rust/` with Cargo and CUDA. `Cargo.lock` pins every dependency.
+- Models go to `.cache/dundie-duplex/` in the server's folder (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
+- The server keeps the voice and persona prompt when the context wraps (#18, resolution comment).
+- It also moves them forward every 40 s, because the model breaks down once they are about 4,000 frames away.
+- It never overwrites the learner's audio (#22).
 - It downloads model files at pinned revisions and verifies checksums:
 
 | Hugging Face repo | Revision prefix used in tests |
 |---|---|
 | `Codes4Fun/personaplex-7b-v1-q4_k-GGUF` | `1685c702` |
 | `Codes4Fun/moshi-common` | `a39d6430` |
+| `kp-forks/personaplex-7b-v1` (audio codec) | `be1404e0` |
 
 - It prints the NVIDIA Open Model License notice and link before downloading.
 - Weights are never redistributed.
 - `setup-duplex.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
-- Both scripts fail early with a clear message when `nvcc`, `cmake` or a 6 GB NVIDIA GPU is missing.
+- Both scripts fail early with a clear message when `nvcc`, `cargo` or a 6 GB NVIDIA GPU is missing.
 - On macOS (Apple Silicon) `setup-duplex.sh` instead builds a Python 3.12 venv with the pinned personaplex-mlx (`duplex/mlx/`, patches in `duplex/mlx/patches/`) and downloads about 17 GB of weights from the ungated mirror `kp-forks/personaplex-7b-v1`. Every file is checked against a pinned sha256. `run-duplex.sh` starts `duplex/mlx/server.py` on the same TCP protocol.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
 - `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
@@ -173,7 +173,7 @@ A card over 400 changed lines goes to human merge.
 ## 11. Acceptance criteria
 
 - [ ] On a clean Linux NVIDIA machine, `setup-duplex.sh` builds and `run-duplex.sh` starts the server.
-- [ ] A missing GPU, `nvcc` or `cmake` gives a clear message and a non-zero exit.
+- [ ] A missing GPU, `nvcc` or `cargo` gives a clear message and a non-zero exit.
 - [ ] Relay tests pass against a fake model server: framing, busy, overload, disconnect.
 - [ ] A live call: Eimy hears the learner, answers, and stops when interrupted, through the browser.
 - [ ] A 15-minute call stays coherent; record frames per second and peak GPU temperature.
@@ -188,8 +188,7 @@ A card over 400 changed lines goes to human merge.
 - The model remembers about 60 seconds.
 - Spoken grammar correction is rare.
 - Whisper can silently correct learner grammar in the transcript.
-- The longest coherence test so far is about 5 minutes.
-- One scripted run aborted (exit -6) and did not reproduce in 12 runs (#22).
-- GPU reached 83 °C in tests.
+- The longest coherence test so far is 7.5 minutes, on Linux with recorded speech.
+- GPU reached 89 °C in tests.
 - Browser echo cancellation is not yet tested end to end.
 - Continuous output can let browser playback delay grow; check it in the 15-minute test.

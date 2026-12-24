@@ -1,6 +1,6 @@
 #!/bin/bash
 # Backend setup: a venv with uv and the Python dependencies.
-# The call itself runs on the PersonaPlex model server: see duplex/scripts/setup-duplex.sh.
+# The call itself runs on the PersonaPlex model server: see server-duplex-rust/ (Linux) or duplex/ (macOS).
 set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,4 +24,5 @@ fi
 echo ""
 echo "=== Setup complete ==="
 echo "Activate the venv: source .venv/bin/activate"
-echo "Set up the model server: cd ../duplex && scripts/setup-duplex.sh"
+if [[ "$(uname)" == Darwin ]]; then model_server=duplex; else model_server=server-duplex-rust; fi
+echo "Set up the model server: cd ../$model_server && scripts/setup-duplex.sh"

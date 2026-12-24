@@ -1,4 +1,4 @@
-"""run-duplex.sh picks the CUDA or MLX path by uname and fails with the setup command."""
+"""run-duplex.sh starts the MLX server on macOS and fails with the setup command."""
 
 import shutil
 import stat
@@ -51,15 +51,10 @@ def _install_mlx(
             (home / "mlx/weights/voices_cpu" / f"{v}.pt").write_text("x")
 
 
-def test_linux_without_gpu_still_fails(tmp_path):
-    r = _run(tmp_path, "Linux")
-    assert r.returncode != 0 and "NVIDIA GPU" in r.stderr
-
-
-def test_linux_never_looks_for_the_mlx_venv(tmp_path):
+def test_linux_is_sent_to_the_rust_server(tmp_path):
     _install_mlx(tmp_path / "home")
     r = _run(tmp_path, "Linux")
-    assert "NVIDIA GPU" in r.stderr and "mlx" not in r.stderr
+    assert r.returncode != 0 and "server-duplex-rust/scripts/run-duplex.sh" in r.stderr
 
 
 def test_darwin_missing_venv_names_setup_command(tmp_path):

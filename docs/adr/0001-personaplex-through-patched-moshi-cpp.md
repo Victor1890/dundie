@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, moshi.cpp superseded by ADR 0004
 ---
 
 # Replace the voice pipeline with PersonaPlex through a patched moshi.cpp
