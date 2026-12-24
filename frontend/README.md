@@ -55,7 +55,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `runtime.ts`: `browserPorts`, the real WebSocket, mic (`getUserMedia` + `AudioWorklet`) and player.
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
-- **Mic capture.** `runtime.ts` asks for the mic with echo cancellation, noise suppression and auto gain, creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
+- **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
 - **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio.
 - **Endpoint.** The socket connects to `{wsUrl}/transcriptions`. The backend generates the `session_id` and sends it in `session_ready`.
 

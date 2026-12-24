@@ -59,7 +59,20 @@ describe("AudioPlaybackService", () => {
 		const player = new AudioPlaybackService();
 		player.enqueueChunk(chunk(24000)); // 1 s
 		player.enqueueChunk(chunk(12000)); // 0.5 s
-		expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 1]);
+		expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0.15, 1.15]);
+	});
+
+	it("covers a late chunk with the cushion, and rebuilds the cushion after a gap", () => {
+		const player = new AudioPlaybackService();
+		const context = (player as unknown as { context: FakeAudioContext }).context;
+		const starts = () => sources.map((s) => s.start.mock.calls[0][0]);
+		player.enqueueChunk(chunk(2400)); // plays 0.15 to 0.25
+		context.currentTime = 0.2; // 100 ms late, still covered
+		player.enqueueChunk(chunk(2400));
+		expect(starts()).toEqual([0.15, 0.25]);
+		context.currentTime = 1; // ran dry
+		player.enqueueChunk(chunk(2400));
+		expect(starts()[2]).toBeCloseTo(1.15, 5);
 	});
 
 	it("reads the loudness of what plays through the analyser", () => {
@@ -77,7 +90,7 @@ describe("AudioPlaybackService", () => {
 		player.stop();
 		expect(sources[0].stop).toHaveBeenCalled();
 		player.enqueueChunk(chunk(24000));
-		expect(sources[1].start.mock.calls[0][0]).toBe(0);
+		expect(sources[1].start.mock.calls[0][0]).toBe(0.15);
 	});
 
 	it("destroy stops playback and closes the context once", async () => {
