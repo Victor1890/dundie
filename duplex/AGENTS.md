@@ -19,6 +19,7 @@ Setup, platforms and the env/port/voice contract: `README.md`. Do not copy them 
 ```bash
 scripts/setup-duplex.sh    # Linux: build + models; macOS: venv + weights
 scripts/run-duplex.sh      # server on 127.0.0.1:4100
+venv/bin/python scripts/talk.py  # macOS: talk to the server (starts it if down), no backend
 uv run pytest              # needs g++; one test imports the backend relay from ../backend/app
 uv run ruff check . && uv run ruff format .
 ```
@@ -27,7 +28,7 @@ uv run ruff check . && uv run ruff format .
 
 ```
 duplex/
-├── scripts/       setup-duplex.sh, run-duplex.sh, load-env.sh
+├── scripts/       setup-duplex.sh, run-duplex.sh, load-env.sh, talk.py
 ├── server/        C++ model server (Linux, CUDA)
 ├── patches/       moshi.cpp fixes
 ├── mlx/           macOS model server (server.py) and patches/

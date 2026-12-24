@@ -33,6 +33,18 @@ scripts/run-duplex.sh
 
 The server holds one conversation at a time.
 
+## Talk to it without the backend (macOS)
+
+```bash
+# from the duplex/ directory; Ctrl-C hangs up
+venv/bin/python scripts/talk.py
+```
+
+- It uses the running server. If none is up, it starts one and stops it after the call.
+- Wear headphones. There is no echo cancellation, so on speakers the model hears itself.
+- It prints the model's words, and `[late: ...]` when the call falls 400 ms behind.
+- `--port`, `--voice` and `--prompt` change the call. Settings come from flags or your shell only.
+
 ## Env, port and voice contract
 
 The backend and the model server must agree on these. This table is the only copy.
