@@ -138,10 +138,12 @@ class MlxEngine:
     def _begin_call(self) -> None:
         port, mx = self._port, self._mx
         port.restore_cache_state()
-        self._text_sampler = self._sampling.Sampler(temp=0.7, top_k=25, min_p=0.05)
+        self._text_sampler = self._sampling.Sampler(temp=0.7, top_k=25)
         self._audio_sampler = self._sampling.Sampler(temp=0.8, top_k=250)
-        self._text_token = mx.array([[port.CONFIG.text_out_vocab_size]])
+        self._text_token = mx.array([[port.ZERO_TEXT_CODE]])  # the prompt ends on this token
         self._prev = mx.array(port.SILENCE_TOKENS.reshape(1, 8, 1), dtype=mx.int32)
+        # The user's last two frames. The prompt was replayed with this filler tone.
+        self._user = self._user_before = mx.array(port.SINE_TOKENS.reshape(1, 8, 1))
         reset = getattr(port.MIMI, "reset", None)
         if reset:
             reset()
@@ -160,15 +162,20 @@ class MlxEngine:
         port, mx, np = self._port, self._mx, self._np
         audio = np.frombuffer(frame, dtype=np.float32)
         user = mx.array(port.MIMI.encode_step(audio[None, None, :]).astype(np.int64))
-        inputs = [self._prev[:, cb, :] for cb in range(8)] + [user[:, cb, :] for cb in range(8)]
+        # The model was trained with codebooks 1-7 one frame behind codebook 0, in both voices.
+        # Same timing as LMGen.step in NVIDIA/personaplex: it hears the user one frame late.
+        heard = mx.concatenate([self._user[:, :1, :], self._user_before[:, 1:, :]], axis=1)
+        self._user_before, self._user = self._user, user
+        inputs = [self._prev[:, cb, :] for cb in range(8)] + [heard[:, cb, :] for cb in range(8)]
         text, out = port.MODEL.sample(
             self._text_token, inputs, self._text_sampler, self._audio_sampler
         )
         mx.eval(text)
         mx.eval(out)
+        aligned = mx.concatenate([self._prev[:, :1, :], out[:, 1:8, :]], axis=1)
         self._prev = out[:, :8, :]
         self._text_token = text
-        tokens = np.array(out[:, :8, :]).astype(np.uint32)
+        tokens = np.array(aligned).astype(np.uint32)
         pcm = port.MIMI.decode_step(tokens)[0, 0].astype(np.float32)
         return pcm.tobytes(), int(np.array(text).reshape(-1)[0])
 
