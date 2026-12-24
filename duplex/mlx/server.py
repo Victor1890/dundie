@@ -14,7 +14,8 @@ import json
 import logging
 import os
 import sys
-from typing import Protocol
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Any, Protocol
 
 START, AUDIO, END, READY, TEXT, BUSY, ERROR = 1, 2, 3, 4, 5, 6, 7
 
@@ -22,6 +23,8 @@ FRAME_SAMPLES = 1920
 FRAME_BYTES = FRAME_SAMPLES * 4
 MAX_PAYLOAD = 64 * 1024
 MEMORY_FRAMES = 750  # 60 s of call; a longer memory slows each frame toward the 80 ms limit
+# rustymimi 0.4.1 fails at 4096 frames (5.5 min) and its reset() does not clear the count.
+CODEC_FRAMES = 3900
 NO_WORD = {0, 1, 2, 3}  # unk, bos, eos and the pad token: the model is silent, not speaking
 
 logger = logging.getLogger("duplex-mlx")
@@ -133,7 +136,22 @@ class MlxEngine:
         self._spm = sentencepiece.SentencePieceProcessor(
             str(port.WEIGHTS_DIR / "tokenizer_spm_32k_3.model")
         )
+        self._codec_pool = ThreadPoolExecutor(1)
         self._begin_call()
+
+    def _new_codec(self) -> Any:
+        weights = self._port.WEIGHTS_DIR / "tokenizer-e351c8d8-checkpoint125.safetensors"
+        return self._port.rustymimi.Tokenizer(str(weights), num_codebooks=8)
+
+    def _codec(self) -> Any:
+        """The codec for this frame. Swaps in a fresh one before the old one runs out."""
+        self._codec_frames += 1
+        if self._codec_frames == CODEC_FRAMES:  # takes 0.6 s, so build it off the audio path
+            self._next_codec = self._codec_pool.submit(self._new_codec)
+        if self._next_codec and self._next_codec.done():
+            self._port.MIMI = self._next_codec.result()
+            self._codec_frames, self._next_codec = 0, None
+        return self._port.MIMI
 
     def _begin_call(self) -> None:
         port, mx = self._port, self._mx
@@ -144,9 +162,6 @@ class MlxEngine:
         self._prev = mx.array(port.SILENCE_TOKENS.reshape(1, 8, 1), dtype=mx.int32)
         # The user's last two frames. The prompt was replayed with this filler tone.
         self._user = self._user_before = mx.array(port.SINE_TOKENS.reshape(1, 8, 1))
-        reset = getattr(port.MIMI, "reset", None)
-        if reset:
-            reset()
 
     def start(self, voice: str, prompt: str) -> None:
         self._port.load_voice_prompt(voice, prompt)  # replays, then saves the cache state
@@ -156,12 +171,16 @@ class MlxEngine:
             cache = layer.self_attn
             cache.keep = cache.offset
             cache.max_size = cache.offset + MEMORY_FRAMES
+        self._port.MIMI = self._new_codec()
+        self._codec_frames = 0
+        self._next_codec: Future[Any] | None = None
         self._begin_call()
 
     def step(self, frame: bytes) -> tuple[bytes, int]:
         port, mx, np = self._port, self._mx, self._np
+        codec = self._codec()
         audio = np.frombuffer(frame, dtype=np.float32)
-        user = mx.array(port.MIMI.encode_step(audio[None, None, :]).astype(np.int64))
+        user = mx.array(codec.encode_step(audio[None, None, :]).astype(np.int64))
         # The model was trained with codebooks 1-7 one frame behind codebook 0, in both voices.
         # Same timing as LMGen.step in NVIDIA/personaplex: it hears the user one frame late.
         heard = mx.concatenate([self._user[:, :1, :], self._user_before[:, 1:, :]], axis=1)
@@ -176,7 +195,7 @@ class MlxEngine:
         self._prev = out[:, :8, :]
         self._text_token = text
         tokens = np.array(aligned).astype(np.uint32)
-        pcm = port.MIMI.decode_step(tokens)[0, 0].astype(np.float32)
+        pcm = codec.decode_step(tokens)[0, 0].astype(np.float32)
         return pcm.tobytes(), int(np.array(text).reshape(-1)[0])
 
     def piece(self, token: int) -> str:

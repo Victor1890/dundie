@@ -266,7 +266,30 @@ def test_start_keeps_the_prompt_and_the_last_60_seconds(monkeypatch):
     engine = object.__new__(srv.MlxEngine)  # skip __init__: it loads the model
     engine._port = SimpleNamespace(MODEL=model, load_voice_prompt=load_voice_prompt)
     monkeypatch.setattr(engine, "_begin_call", lambda: None)
+    monkeypatch.setattr(engine, "_new_codec", object)
 
     for size in (125, 90):  # a second call with another prompt gets its own limits
         engine.start("VARF0", "x" * size)
         assert [(c.keep, c.max_size) for c in kv] == [(size, size + 750)] * 2
+
+
+def test_codec_is_new_per_call_and_renewed_before_it_runs_out(monkeypatch):
+    def build_now(build):
+        future = srv.Future()
+        future.set_result(build())
+        return future
+
+    engine = object.__new__(srv.MlxEngine)  # skip __init__: it loads the model
+    engine._port = SimpleNamespace(
+        MODEL=SimpleNamespace(transformer_cache=[]), load_voice_prompt=lambda voice, prompt: None
+    )
+    engine._codec_pool = SimpleNamespace(submit=build_now)
+    monkeypatch.setattr(engine, "_begin_call", lambda: None)
+    monkeypatch.setattr(engine, "_new_codec", object)
+
+    engine.start("VARF0", "x")
+    first = engine._port.MIMI
+    used = [engine._codec() for _ in range(11_250)]  # a 15-minute call
+    assert max(used.count(c) for c in set(used)) < 4096
+    engine.start("VARF0", "x")
+    assert engine._port.MIMI not in {first, *used}
