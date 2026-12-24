@@ -1,12 +1,12 @@
 """talk.py against a scripted server and fake audio devices (no microphone, no model)."""
 
+import contextlib
 import importlib.util
 import json
 import socket
 import sys
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -20,35 +20,21 @@ MIC = b"\1" * talk.FRAME_BYTES
 REPLY = b"\2" * talk.FRAME_BYTES
 
 
-class FakeMic:
-    def __init__(self, callback, **_):
-        self.callback = callback
-
-    def __enter__(self):
-        for _ in range(6):
-            self.callback(MIC, talk.FRAME_SAMPLES, None, None)
-
-    def __exit__(self, *_):
-        pass
+played: list[bytes] = []
 
 
-class FakeSpeaker:
-    played: list[bytes] = []
-
-    def __init__(self, callback, **_):
-        self.callback = callback
-
-    def __enter__(self):
-        pass
-
-    def __exit__(self, *_):
-        out = bytearray(talk.FRAME_BYTES)
-        for _ in range(2):
-            self.callback(out, talk.FRAME_SAMPLES, None, None)
-            self.played.append(bytes(out))
+@contextlib.contextmanager
+def fake_voice_io(on_mic, on_speaker):
+    sound = MIC * 6
+    for i in range(0, len(sound), 2048):  # the unit's blocks do not line up with frames
+        on_mic(sound[i : i + 2048])
+    try:
+        yield
+    finally:
+        played.extend(on_speaker(5000) for _ in range(3))
 
 
-def test_call_sends_mic_plays_reply_prints_words_and_reports_lag(capsys):
+def test_call_sends_mic_plays_reply_prints_words_and_reports_lag(capsys, monkeypatch):
     client, server = socket.socketpair()
     got = []
 
@@ -63,16 +49,16 @@ def test_call_sends_mic_plays_reply_prints_words_and_reports_lag(capsys):
 
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
-    sd = SimpleNamespace(RawInputStream=FakeMic, RawOutputStream=FakeSpeaker)
+    monkeypatch.setattr(talk, "voice_io", fake_voice_io)
     with client, server:
         client.settimeout(5)
         with pytest.raises(ConnectionError, match="boom"):
-            talk.talk(client, "VARF0", "Be Eimy.", sd)
+            talk.talk(client, "VARF0", "Be Eimy.")
         thread.join(5)
 
     assert json.loads(got[0][1]) == {"voice": "VARF0", "prompt": "Be Eimy."}
     assert got[1:] == [(talk.AUDIO, MIC)] * 6 + [(talk.END, b"")]
-    assert FakeSpeaker.played == [REPLY, bytes(talk.FRAME_BYTES)]  # then silence
+    assert [len(p) for p in played] == [5000, 2680, 0] and b"".join(played) == REPLY
     out = capsys.readouterr().out
     assert " hello" in out and "[late: model 400 ms, playback 80 ms]" in out
 

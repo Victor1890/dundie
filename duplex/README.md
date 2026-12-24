@@ -41,7 +41,7 @@ venv/bin/python scripts/talk.py
 ```
 
 - It uses the running server. If none is up, it starts one and stops it after the call.
-- Wear headphones. There is no echo cancellation, so on speakers the model hears itself.
+- It uses the echo cancellation built into macOS, so the model does not hear itself on speakers. That also removes other sound the Mac plays.
 - It prints the model's words, and `[late: ...]` when the call falls 400 ms behind.
 - `--port`, `--voice` and `--prompt` change the call. Settings come from flags or your shell only.
 
