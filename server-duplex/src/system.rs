@@ -15,9 +15,15 @@ const TOTAL_KB: &str = if cfg!(target_os = "macos") {
     "awk '/^MemTotal:/ { print $2 }' /proc/meminfo"
 };
 
+// On macOS, ps leaves out memory that is compressed or swapped out.
+const USED_KB: &str = if cfg!(target_os = "macos") {
+    "footprint -f bytes $PPID | awk '/phys_footprint:/ { print int($2 / 1024) }'"
+} else {
+    "ps -o rss= -p $PPID"
+};
+
 pub fn report(device: &Device) -> String {
     let os = sh(OS).unwrap_or("unknown".into());
-    let used = kb(&format!("ps -o rss= -p {}", std::process::id()));
     let ((text_temp, text_k), (audio_temp, audio_k)) = (TEXT_SAMPLING, AUDIO_SAMPLING);
     format!(
         "OS       {os} ({})\n{}\nMemory   {} used by the server, {} total\n\
@@ -26,7 +32,7 @@ pub fn report(device: &Device) -> String {
          Audio    temperature {audio_temp}, top_k {audio_k}",
         std::env::consts::ARCH,
         gpu(device),
-        gb(used),
+        gb(kb(USED_KB)),
         gb(kb(TOTAL_KB)),
     )
 }
