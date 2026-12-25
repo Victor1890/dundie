@@ -12,6 +12,7 @@ Setup, use and the env/port/voice contract: `README.md`. Do not copy them here o
 - The server and the backend relay speak one TCP protocol. Change both together.
 - Run all model work on the thread that loaded the model. A CUDA context belongs to one thread.
 - Keep the voice and prompt close behind the call (`prompt_shift`). Too far away, the model talks nonsense.
+- Tests live in `tests/`. Never write test code in `src/`; make an item `pub` when a test needs it.
 - Tests stay hermetic: no GPU, no weights. Only the `metal` feature's test uses a GPU.
 
 ## Commands
@@ -30,6 +31,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --c
 server-duplex/
 ├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh
 ├── src/
+│   ├── lib.rs        the modules, public for `tests/`
 │   ├── main.rs       flags
 │   ├── server.rs     TCP protocol, one call at a time
 │   ├── model.rs      transformer, sampling, token schedule
@@ -37,7 +39,10 @@ server-duplex/
 │   ├── gguf.rs       voice files
 │   ├── tokenizer.rs  prompt tokenizer
 │   └── talk.rs       terminal client with echo cancellation
-└── tests/            script tests
+└── tests/
+    ├── server.rs, talk.rs, model.rs, codec.rs, tokenizer.rs    one per source file
+    ├── setup.rs, run.rs, load_env.rs    script tests
+    └── common/       sandbox with stubbed tools, for the script tests
 ```
 
 ## Documentation hygiene

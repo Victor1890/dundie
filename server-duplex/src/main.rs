@@ -1,13 +1,8 @@
-//! PersonaPlex model server in Rust. See README.md.
-mod codec;
-mod gguf;
-mod model;
-mod server;
-mod talk;
-mod tokenizer;
+//! The program: flags and startup.
 
 use anyhow::{bail, Context, Result};
 use candle_core::Device;
+use server_duplex::{model, server, talk};
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =

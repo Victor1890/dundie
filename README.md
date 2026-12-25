@@ -117,7 +117,7 @@ dundie/
 ├── server-duplex/          PersonaPlex model server — :4100
 │   ├── src/                Rust server and terminal client (Candle; CUDA or Metal)
 │   ├── scripts/            setup.sh, start.sh, load-env.sh
-│   └── tests/              script tests
+│   └── tests/              unit and script tests
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
     │   ├── routes/          File-based router ("/" redirects to "/session")

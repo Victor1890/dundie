@@ -35,7 +35,7 @@ const SILENT_FRAME: [i32; CACHE_STREAMS] = [
 const PROMPT_SILENCE_FRAMES: usize = 6;
 
 /// Where frame `offset` goes in a ring of `capacity` whose first `pinned` slots never change.
-fn ring_slot(offset: usize, capacity: usize, pinned: usize) -> usize {
+pub fn ring_slot(offset: usize, capacity: usize, pinned: usize) -> usize {
     if offset < capacity {
         offset
     } else {
@@ -44,23 +44,23 @@ fn ring_slot(offset: usize, capacity: usize, pinned: usize) -> usize {
 }
 
 /// Text tokens to show. The rest mean the model is silent.
-fn is_word(token: i32) -> bool {
+pub fn is_word(token: i32) -> bool {
     token > TEXT_PAD as i32
 }
 
 /// Frames between moves of the prompt: 40 s.
-const PROMPT_MOVE_FRAMES: usize = 500;
+pub const PROMPT_MOVE_FRAMES: usize = 500;
 
 /// How far the prompt has moved forward in time by frame `offset`. It stays behind the oldest frame of
 /// the call still in the ring. Left at the start, it gets too far away and the model breaks down about
 /// 4,000 frames into a call.
-fn prompt_shift(offset: usize, capacity: usize) -> usize {
+pub fn prompt_shift(offset: usize, capacity: usize) -> usize {
     offset.saturating_sub(capacity) / PROMPT_MOVE_FRAMES * PROMPT_MOVE_FRAMES
 }
 
 /// Rotary tables of `rows` keys, all at `position`. Rotations add up, so this also moves keys that are
 /// already rotated forward by `position` frames.
-fn rope_at(position: usize, rows: usize, head: usize, device: &Device) -> Result<(Tensor, Tensor)> {
+pub fn rope_at(position: usize, rows: usize, head: usize, device: &Device) -> Result<(Tensor, Tensor)> {
     let half = head / 2;
     let angle = |i: usize| position as f32 / 10000f32.powf(i as f32 / half as f32);
     let table = |f: fn(f32) -> f32| {
@@ -110,13 +110,13 @@ impl Weights {
 }
 
 /// Embedding table kept in RAM as q4_0. Only a few rows are read per frame, so this saves GPU memory.
-struct Embedding {
-    rows: Vec<u8>,
-    width: usize,
+pub struct Embedding {
+    pub rows: Vec<u8>,
+    pub width: usize,
 }
 
 impl Embedding {
-    fn add_row(&self, row: i32, out: &mut [f32]) {
+    pub fn add_row(&self, row: i32, out: &mut [f32]) {
         if row < 0 {
             return; // "no token": contributes nothing
         }
@@ -133,30 +133,30 @@ impl Embedding {
 }
 
 /// Keys and values of past frames, half precision, written in place.
-struct Cache {
-    k: Tensor,
-    v: Tensor,
+pub struct Cache {
+    pub k: Tensor,
+    pub v: Tensor,
 }
 
 impl Cache {
-    fn new(heads: usize, slots: usize, head: usize, dev: &Device) -> Result<Self> {
+    pub fn new(heads: usize, slots: usize, head: usize, dev: &Device) -> Result<Self> {
         let new = || Tensor::zeros((1, heads, slots, head), DType::F16, dev);
         Ok(Self { k: new()?, v: new()? })
     }
 }
 
 /// Weights of one layer for one position in the depth sequence (the main transformer has one).
-struct Block {
-    qkv: QTensor,
-    out: QTensor,
-    gate_in: QTensor,
-    gate_out: QTensor,
+pub struct Block {
+    pub qkv: QTensor,
+    pub out: QTensor,
+    pub gate_in: QTensor,
+    pub gate_out: QTensor,
 }
 
-struct Layer {
-    norm1: Tensor,
-    norm2: Tensor,
-    blocks: Vec<Block>,
+pub struct Layer {
+    pub norm1: Tensor,
+    pub norm2: Tensor,
+    pub blocks: Vec<Block>,
 }
 
 fn linear(x: &Tensor, w: &QTensor) -> Result<Tensor> {
@@ -165,7 +165,7 @@ fn linear(x: &Tensor, w: &QTensor) -> Result<Tensor> {
 
 impl Layer {
     /// One frame through the layer. Writes `slot`, then attends to slots `from..to`.
-    fn forward(
+    pub fn forward(
         &self,
         x: &Tensor,
         block: usize,
@@ -280,7 +280,7 @@ fn sample(logits: &Tensor, temperature: f32, top_k: usize, rng: &mut StdRng) -> 
     pick(&logits, temperature, top_k, rng.random::<f32>())
 }
 
-fn pick(logits: &[f32], temperature: f32, top_k: usize, random: f32) -> Result<u32> {
+pub fn pick(logits: &[f32], temperature: f32, top_k: usize, random: f32) -> Result<u32> {
     if logits.iter().any(|l| !l.is_finite()) {
         bail!("the model produced invalid numbers");
     }
@@ -551,132 +551,4 @@ impl Engine for PersonaPlex {
     }
 
     fn end(&mut self) {}
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn full_ring_keeps_the_prompt() {
-        let slots: Vec<usize> = (0..12).map(|o| ring_slot(o, 6, 2)).collect();
-        assert_eq!(slots, [0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 2, 3]);
-    }
-
-    #[test]
-    fn a_full_ring_holds_the_prompt_and_the_last_60_seconds() {
-        for prompt in [125, 90] {
-            let mut ring = vec![0; prompt + 750];
-            for offset in 0..5000 {
-                ring[ring_slot(offset, prompt + 750, prompt)] = offset;
-            }
-            ring.sort_unstable();
-            assert!(ring.into_iter().eq((0..prompt).chain(4250..5000)));
-        }
-    }
-
-    #[test]
-    fn padding_and_special_tokens_are_not_words() {
-        let words: Vec<i32> = [-1, 3, 0, 1, 2, 10, 3, 11]
-            .into_iter()
-            .filter(|&t| is_word(t))
-            .collect();
-        assert_eq!(words, [10, 11]);
-    }
-
-    #[test]
-    fn the_prompt_stays_just_behind_the_call() {
-        for offset in 0..70_000 {
-            let shift = prompt_shift(offset, 751);
-            let oldest = offset.saturating_sub(751); // of the ring, measured from the prompt's end
-            assert!(shift <= oldest && oldest - shift < PROMPT_MOVE_FRAMES);
-        }
-    }
-
-    #[test]
-    fn moving_keys_equals_hearing_them_later() {
-        let keys = Tensor::randn(0f32, 1f32, (1, 2, 3, 128), &Device::Cpu).unwrap();
-        let at = |x: &Tensor, position| {
-            let (cos, sin) = rope_at(position, 3, 128, &Device::Cpu).unwrap();
-            rope_i(x, &cos, &sin).unwrap()
-        };
-        let moved = at(&at(&keys, 120), 4000);
-        let diff = (moved - at(&keys, 4120))
-            .unwrap()
-            .abs()
-            .unwrap()
-            .max_all()
-            .unwrap();
-        assert!(diff.to_scalar::<f32>().unwrap() < 5e-3);
-    }
-
-    #[test]
-    fn embedding_rows_match_candle() {
-        let t = Tensor::randn(0f32, 1f32, (3, 64), &Device::Cpu).unwrap();
-        let q = QTensor::quantize(&t, GgmlDType::Q4_0).unwrap();
-        let want = q.dequantize(&Device::Cpu).unwrap().to_vec2::<f32>().unwrap();
-        let e = Embedding {
-            rows: q.data().unwrap().into_owned(),
-            width: 64,
-        };
-        let mut got = vec![0f32; 64];
-        e.add_row(-1, &mut got);
-        assert_eq!(got, vec![0f32; 64]);
-        e.add_row(2, &mut got);
-        assert_eq!(got, want[2]);
-    }
-
-    #[test]
-    fn sampling_stays_in_top_k_and_rejects_nan() {
-        let logits = [0.0, 5.0, 4.0, -1.0];
-        for r in [0.0, 0.3, 0.6, 0.999] {
-            assert!([1, 2].contains(&pick(&logits, 1.0, 2, r).unwrap()));
-        }
-        assert!(pick(&[0.0, f32::NAN], 1.0, 2, 0.5).is_err());
-    }
-
-    /// Same layer, same full ring, on both devices. The CPU also rounds its inputs to 8 bits, hence the 3%.
-    #[cfg(feature = "metal")]
-    #[test]
-    fn metal_matches_the_cpu() {
-        const W: usize = 1024;
-        let random = |shape: (usize, usize)| Tensor::randn(0f32, 0.03f32, shape, &Device::Cpu).unwrap();
-        let weights = [(3 * W, W), (W, W), (2 * W, W), (W, W)].map(random);
-        let frames: Vec<Tensor> = (0..12).map(|_| random((1, W)).unsqueeze(0).unwrap()).collect();
-        let run = |d: &Device| -> Vec<f32> {
-            let [qkv, out, gate_in, gate_out] = weights
-                .each_ref()
-                .map(|w| QTensor::quantize_onto(w, GgmlDType::Q4_0, d).unwrap());
-            let norm = Tensor::ones(W, DType::F32, d).unwrap();
-            let layer = Layer {
-                norm1: norm.clone(),
-                norm2: norm,
-                blocks: vec![Block {
-                    qkv,
-                    out,
-                    gate_in,
-                    gate_out,
-                }],
-            };
-            let cache = Cache::new(16, 8, 64, d).unwrap();
-            let step = |(f, x): (usize, &Tensor)| {
-                let rope = rope_at(f, 1, 64, d).unwrap();
-                let x = x.to_device(d).unwrap();
-                let y = layer.forward(
-                    &x,
-                    0,
-                    &cache,
-                    ring_slot(f, 8, 3),
-                    (0, (f + 1).min(8)),
-                    Some(&rope),
-                );
-                y.unwrap().flatten_all().unwrap().to_vec1::<f32>().unwrap()
-            };
-            frames.iter().enumerate().flat_map(step).collect()
-        };
-        let (cpu, gpu) = (run(&Device::Cpu), run(&Device::new_metal(0).unwrap()));
-        let sum = |v: &mut dyn Iterator<Item = f32>| v.map(|x| x * x).sum::<f32>();
-        let off = sum(&mut cpu.iter().zip(&gpu).map(|(a, b)| a - b)) / sum(&mut cpu.iter().copied());
-        assert!(off.sqrt() < 0.03, "{}", off.sqrt());
-    }
 }
