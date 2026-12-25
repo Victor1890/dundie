@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the Rust model server (setup-linux.sh or setup-macos.sh) and download the pinned PersonaPlex model files.
+# Build the Rust model server (CUDA on Linux, Metal on macOS) and download the pinned PersonaPlex model files.
 # The build goes to target/, the models to $DUPLEX_HOME (default: .cache).
-# Spec: docs/specs/personaplex-integration.md section 3.
+# Spec: docs/specs/personaplex-integration.md section 3. Runs under macOS's /bin/bash 3.2.
 set -euo pipefail
 
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +21,9 @@ MODEL_FILES=(
     "$CODEC tokenizer-e351c8d8-checkpoint125.safetensors 09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50"
 )
 
+MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
+BUILD=(cargo build --release --locked)
+
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 check_tools() {
@@ -29,13 +32,35 @@ check_tools() {
     command -v sha256sum >/dev/null || command -v shasum >/dev/null || die "sha256sum not found."
 }
 
-# build_server: the platform script checks the GPU and builds.
-build_server() {
+check_linux() {
+    local mem
+    command -v nvidia-smi >/dev/null || die "nvidia-smi not found. An NVIDIA GPU with a driver is required."
+    # A failing nvidia-smi leaves mem empty; the next line reports it.
+    mem="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9)" || true
+    [[ -n "$mem" ]] || die "nvidia-smi found no NVIDIA GPU."
+    ((mem >= MIN_GPU_MIB)) || die "GPU has $mem MiB; at least 6 GB is required."
+    command -v nvcc >/dev/null || die "nvcc not found. Install the CUDA toolkit and put nvcc on PATH."
+}
+
+check_macos() {
+    [[ "$(uname -m)" == arm64 ]] || die "Apple Silicon (arm64) is required."
+}
+
+# check_platform: check the GPU and pick the build flags.
+check_platform() {
     case "$(uname)" in
-    Linux) "$BASH" "$SERVER_DIR/scripts/setup-linux.sh" ;;
-    Darwin) "$BASH" "$SERVER_DIR/scripts/setup-macos.sh" ;;
+    Linux) check_linux ;;
+    Darwin)
+        check_macos
+        BUILD+=(--no-default-features --features metal)
+        ;;
     *) die "this server needs Linux or macOS." ;;
     esac
+}
+
+# From the server's folder, where Cargo finds .cargo/config.toml.
+build_server() {
+    (cd "$SERVER_DIR" && "${BUILD[@]}") || die "the build failed."
 }
 
 print_license_notice() {
@@ -94,6 +119,7 @@ download_models() {
 
 main() {
     check_tools
+    check_platform
     print_license_notice
     echo "== model server"
     build_server

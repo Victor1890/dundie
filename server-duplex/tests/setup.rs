@@ -34,6 +34,8 @@ fn setup_names_what_is_missing() {
     s.stub("cargo", "");
     s.stub("nvidia-smi", "echo 4096");
     assert!(s.setup().2.contains("6 GB"));
+    s.stub("nvidia-smi", "exit 9"); // no driver running
+    assert!(s.setup().2.contains("found no NVIDIA GPU"));
     s.stub("uname", "echo x86_64"); // no such OS
     assert!(s.setup().2.contains("needs Linux or macOS"));
     s.stub("uname", "[ \"$1\" = -m ] && echo x86_64 || echo Darwin");

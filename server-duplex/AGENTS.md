@@ -29,7 +29,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --c
 
 ```
 server-duplex/
-├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh,
+├── scripts/          setup.sh, start.sh, load-env.sh,
 │                     talk.rs (terminal call, a hand tool without tests)
 ├── src/
 │   ├── lib.rs        the modules, public for `tests/`

@@ -20,7 +20,7 @@ cp .env.example .env       # optional
 scripts/setup.sh
 ```
 
-- It checks the OS and runs `setup-linux.sh` (CUDA) or `setup-macos.sh` (Metal), which builds the server into `target/`.
+- It checks the machine and builds the server into `target/`, with CUDA on Linux or Metal on macOS.
 - It downloads about 5 GB of pinned model files and checks each against a pinned sha256.
 - The weights are under the NVIDIA Open Model License. This repo does not redistribute them.
 - On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
