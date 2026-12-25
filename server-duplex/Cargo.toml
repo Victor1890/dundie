@@ -5,6 +5,15 @@ edition = "2021"
 rust-version = "1.88"
 description = "PersonaPlex model server for Linux (CUDA) and macOS (Metal)"
 publish = false
+default-run = "server-duplex"
+
+[[bin]]
+name = "server-duplex"
+path = "src/main.rs"
+
+[[bin]]
+name = "talk"
+path = "scripts/talk.rs"
 
 [dependencies]
 anyhow = "1"

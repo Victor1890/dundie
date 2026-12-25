@@ -29,6 +29,8 @@ done
 args=(--model-dir "$MODELS" --codec "$CODEC" --port "${DUPLEX_PORT:-4100}")
 if [[ "${1:-}" == talk ]]; then
     shift
-    exec "$SERVER" talk "${args[@]}" --voice "$VOICE" "$@"
+    TALK="$(dirname "$SERVER")/talk"
+    [[ -f "$TALK" ]] || die "$TALK is missing. Run server-duplex/scripts/setup.sh first."
+    exec "$TALK" "${args[@]}" --voice "$VOICE" "$@"
 fi
 exec "$SERVER" "${args[@]}" "$@"

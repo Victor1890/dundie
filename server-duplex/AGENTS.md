@@ -29,7 +29,8 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --c
 
 ```
 server-duplex/
-├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh
+├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh,
+│                     talk.rs (terminal call, a hand tool without tests)
 ├── src/
 │   ├── lib.rs        the modules, public for `tests/`
 │   ├── main.rs       flags
@@ -37,10 +38,9 @@ server-duplex/
 │   ├── model.rs      transformer, sampling, token schedule
 │   ├── codec.rs      Mimi audio codec loading
 │   ├── gguf.rs       voice files
-│   ├── tokenizer.rs  prompt tokenizer
-│   └── talk.rs       terminal client with echo cancellation
+│   └── tokenizer.rs  prompt tokenizer
 └── tests/
-    ├── server.rs, talk.rs, model.rs, codec.rs, tokenizer.rs    one per source file
+    ├── server.rs, model.rs, codec.rs, tokenizer.rs    one per source file
     ├── setup.rs, run.rs, load_env.rs    script tests
     └── common/       sandbox with stubbed tools, for the script tests
 ```

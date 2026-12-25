@@ -1,8 +1,7 @@
 //! The program: flags and startup.
-
 use anyhow::{bail, Context, Result};
 use candle_core::Device;
-use server_duplex::{model, server, talk};
+use server_duplex::{model, server};
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =
@@ -11,10 +10,7 @@ const USAGE: &str =
 fn main() -> Result<()> {
     let (mut models, mut codec) = (None, None);
     let (mut port, mut context, mut codebooks, mut seed) = (4100u16, 750, 8, rand::random());
-    let mut args = std::env::args().skip(1).peekable();
-    if args.next_if(|a| a == "talk").is_some() {
-        return talk::main(args);
-    }
+    let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next().context(USAGE)?;
         match flag.as_str() {

@@ -115,8 +115,8 @@ dundie/
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   └── scripts/             setup.sh, release.py
 ├── server-duplex/          PersonaPlex model server — :4100
-│   ├── src/                Rust server and terminal client (Candle; CUDA or Metal)
-│   ├── scripts/            setup.sh, start.sh, load-env.sh
+│   ├── src/                Rust server (Candle; CUDA or Metal)
+│   ├── scripts/            setup.sh, start.sh, load-env.sh, talk.rs (terminal call)
 │   └── tests/              unit and script tests
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/

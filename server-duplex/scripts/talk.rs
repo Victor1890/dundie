@@ -1,7 +1,10 @@
 //! Talk to the model server from the terminal: microphone in, speakers out, no backend or browser.
 //! Linux only: PipeWire's WebRTC echo canceller keeps the model from hearing itself on speakers.
-use crate::server::{read_frame, write_frame, AUDIO, BUSY, END, ERROR, FRAME_BYTES, READY, START, TEXT};
+//! `start.sh talk` runs it.
 use anyhow::{bail, ensure, Context, Result};
+use server_duplex::server::{
+    read_frame, write_frame, AUDIO, BUSY, END, ERROR, FRAME_BYTES, READY, START, TEXT,
+};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::os::unix::process::CommandExt;
@@ -15,12 +18,12 @@ const FRAME_MS: u64 = 80;
 const LATE_MS: u64 = 400; // an interruption lands noticeably late
 const MIC: &str = "dundie_mic";
 const SPEAKER: &str = "dundie_speaker";
-const USAGE: &str = "usage: server-duplex talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
+const USAGE: &str = "usage: talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
 [--mic SOURCE] [--speaker SINK] [--model-dir DIR --codec FILE]
 The last two start a model server when none is up.";
 
 /// A helper process that ends with this value. Its own group, so Ctrl-C reaches only us.
-pub struct Process(Child);
+struct Process(Child);
 
 impl Process {
     fn start(command: &mut Command) -> Result<Self> {
@@ -101,11 +104,11 @@ fn audio(program: &str, device: &str) -> Command {
 }
 
 /// When the speaker will have played everything sent to it.
-pub struct Playback(pub Instant);
+struct Playback(Instant);
 
 impl Playback {
     /// Adds one frame. Returns the milliseconds of sound waiting before it.
-    pub fn add(&mut self, now: Instant) -> u64 {
+    fn add(&mut self, now: Instant) -> u64 {
         let waiting = self.0.saturating_duration_since(now);
         self.0 = now + waiting + Duration::from_millis(FRAME_MS);
         waiting.as_millis() as u64
@@ -114,7 +117,7 @@ impl Playback {
 
 /// Runs a call on a connected socket until either side closes it. `open` gives the microphone and the
 /// speaker once the model is ready: sound recorded earlier would delay the whole call.
-pub fn call<M: Read + Send + 'static, S: Write>(
+fn call<M: Read + Send + 'static, S: Write>(
     mut s: TcpStream,
     (voice, prompt): (&str, &str),
     open: impl FnOnce() -> Result<(M, S)>,
@@ -174,7 +177,7 @@ pub fn call<M: Read + Send + 'static, S: Write>(
 }
 
 /// Connects. Starts a server first when none is up and the model files are known.
-pub fn connect(port: u16, model: &[String], stop: &AtomicBool) -> Result<(TcpStream, Option<Process>)> {
+fn connect(port: u16, model: &[String], stop: &AtomicBool) -> Result<(TcpStream, Option<Process>)> {
     let refused = match TcpStream::connect(("127.0.0.1", port)) {
         Ok(s) => return Ok((s, None)),
         Err(e) => e,
@@ -184,7 +187,7 @@ pub fn connect(port: u16, model: &[String], stop: &AtomicBool) -> Result<(TcpStr
     }
     println!("Starting the model server...");
     let mut server = Process::start(
-        Command::new(std::env::current_exe()?)
+        Command::new(std::env::current_exe()?.with_file_name("server-duplex"))
             .args(model)
             .args(["--port", &port.to_string()])
             .stdin(Stdio::null())
@@ -203,7 +206,8 @@ pub fn connect(port: u16, model: &[String], stop: &AtomicBool) -> Result<(TcpStr
     bail!("stopped")
 }
 
-pub fn main(mut args: impl Iterator<Item = String>) -> Result<()> {
+fn main() -> Result<()> {
+    let mut args = std::env::args().skip(1);
     let (mut port, mut voice, mut prompt) = (4100, "VARF0".to_string(), PROMPT.trim().to_string());
     let (mut mic, mut speaker, mut model) = (None, None, vec![]);
     while let Some(flag) = args.next() {

@@ -81,9 +81,10 @@ impl Sandbox {
         self.bash(&[&script("setup.sh")], &[("DUPLEX_HOME", home.to_str().unwrap())])
     }
 
-    /// A finished setup whose server prints its arguments.
+    /// A finished setup whose programs print their arguments.
     pub fn install(&self) {
         executable(&self.path("target/release/server-duplex"), "echo \"$@\"");
+        executable(&self.path("target/release/talk"), "echo \"talk $@\"");
         for f in [
             "personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors",
             "personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf",
