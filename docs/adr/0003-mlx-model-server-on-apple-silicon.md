@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: superseded by ADR-0004
 ---
 
 # Run PersonaPlex on Apple Silicon through a small MLX model server

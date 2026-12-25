@@ -13,7 +13,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 | In | Out |
 |---|---|
 | Linux with NVIDIA, 6 GB GPU | Windows |
-| Apple Silicon Mac, through the MLX model server (ADR 0003, proposed) | |
+| Apple Silicon Mac, with Metal | |
 | Full-duplex call with Eimy | Grammar Lab engine |
 | Learner transcript and saved history | Cloud GPU |
 | Call limits and microphone warnings | Mic test screen, temperature guard |
@@ -22,16 +22,15 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 | Part | Location | Job |
 |---|---|---|
-| Linux model server | `server-duplex-rust/` | Rust program, holds the model, localhost TCP, own scripts |
+| Model server | `server-duplex-rust/` | Rust program, holds the model, localhost TCP, own scripts |
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
-| macOS model server | `duplex/` | MLX server, its patches, own scripts |
-| Scripts | `scripts/setup-duplex.sh`, `scripts/run-duplex.sh` in each server folder | build and start |
+| Scripts | `server-duplex-rust/scripts/setup.sh`, `start.sh` | build and start |
 | Client | `frontend/src/modules/voice-avatar/` | new messages and warnings |
 
 ## 3. Build and setup (#19)
 
-- On Linux, `setup-duplex.sh` builds `server-duplex-rust/` with Cargo and CUDA. `Cargo.lock` pins every dependency.
+- `setup.sh` builds `server-duplex-rust/` with Cargo: CUDA on Linux, Metal on macOS. `Cargo.lock` pins every dependency.
 - Models go to `.cache/dundie-duplex/` in the server's folder (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
 - The server keeps the voice and persona prompt when the context wraps (#18, resolution comment).
 - It also moves them forward every 40 s, because the model breaks down once they are about 4,000 frames away.
@@ -46,9 +45,8 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 - It prints the NVIDIA Open Model License notice and link before downloading.
 - Weights are never redistributed.
-- `setup-duplex.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
-- Both scripts fail early with a clear message when `nvcc`, `cargo` or a 6 GB NVIDIA GPU is missing.
-- On macOS (Apple Silicon) `setup-duplex.sh` instead builds a Python 3.12 venv with the pinned personaplex-mlx (`duplex/mlx/`, patches in `duplex/mlx/patches/`) and downloads about 17 GB of weights from the ungated mirror `kp-forks/personaplex-7b-v1`. Every file is checked against a pinned sha256. `run-duplex.sh` starts `duplex/mlx/server.py` on the same TCP protocol.
+- `setup.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
+- Setup fails early with a clear message when `cargo` is missing, and on Linux when `nvcc` or a 6 GB NVIDIA GPU is.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
 - `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
 - `backend/scripts/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
@@ -57,7 +55,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 - Loads the model once. Runs one conversation at a time.
 - FastAPI is its client. FastAPI does not start it.
-- `run-duplex.sh` starts it.
+- `start.sh` starts it.
 
 Wire format: 1 byte type, 4 bytes length, payload.
 
@@ -172,7 +170,7 @@ A card over 400 changed lines goes to human merge.
 
 ## 11. Acceptance criteria
 
-- [ ] On a clean Linux NVIDIA machine, `setup-duplex.sh` builds and `run-duplex.sh` starts the server.
+- [ ] On a clean Linux NVIDIA machine, `setup.sh` builds and `start.sh` starts the server.
 - [ ] A missing GPU, `nvcc` or `cargo` gives a clear message and a non-zero exit.
 - [ ] Relay tests pass against a fake model server: framing, busy, overload, disconnect.
 - [ ] A live call: Eimy hears the learner, answers, and stops when interrupted, through the browser.

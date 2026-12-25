@@ -1,25 +1,25 @@
 # AGENTS.md
 
-Context for AI coding agents working in `server-duplex-rust/`, the PersonaPlex model server for Linux.
+Context for AI coding agents working in `server-duplex-rust/`, the PersonaPlex model server for Linux and macOS.
 
-Setup and use: `README.md`. The env/port/voice contract: `../duplex/README.md`. Do not copy them here.
+Setup, use and the env/port/voice contract: `README.md`. Do not copy them here or to `backend/`.
 
 ## Rules
 
 - NEVER read `.env`; key names live in `.env.example`.
 - Keep `Cargo.lock`, every model revision and every file sha256 pinned.
-- `scripts/load-env.sh` parses env files and never sources them. `duplex/scripts/` has the same file; change both.
-- The Rust and MLX servers speak one TCP protocol. Change both together with the backend relay.
+- `scripts/load-env.sh` parses env files and never sources them.
+- The server and the backend relay speak one TCP protocol. Change both together.
 - Run all model work on the thread that loaded the model. A CUDA context belongs to one thread.
 - Keep the voice and prompt close behind the call (`prompt_shift`). Too far away, the model talks nonsense.
-- Tests stay hermetic: no GPU, no weights.
+- Tests stay hermetic: no GPU, no weights. Only the `metal` feature's test uses a GPU.
 
 ## Commands
 
 ```bash
-scripts/setup-duplex.sh          # build + models
-scripts/run-duplex.sh            # server on 127.0.0.1:4100
-scripts/run-duplex.sh talk       # terminal call; starts the server if it is down
+scripts/setup.sh                 # build + models
+scripts/start.sh                 # server on 127.0.0.1:4100
+scripts/start.sh talk            # Linux: terminal call; starts the server if it is down
 cargo test --no-default-features
 cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --check
 ```
@@ -28,7 +28,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --c
 
 ```
 server-duplex-rust/
-├── scripts/          setup-duplex.sh, run-duplex.sh, load-env.sh
+├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh
 ├── src/
 │   ├── main.rs       flags
 │   ├── server.rs     TCP protocol, one call at a time

@@ -47,13 +47,13 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 - **Node.js** 22+ and **pnpm** 11.1.2+
 - **Model server host** — one of:
   - Linux with an NVIDIA GPU (6 GB), `nvcc` and [Rust](https://rustup.rs) 1.88+
-  - Apple Silicon Mac (arm64) with `uv`; setup downloads about 17 GB of weights
+  - Apple Silicon Mac (arm64) with Rust 1.88+
 
 ### Two-Command Setup
 
 ```bash
-# Backend — install deps, create venv, set up the model server (on a Mac: duplex/scripts/setup-duplex.sh)
-cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex-rust/scripts/setup-duplex.sh
+# Backend — install deps, create venv, set up the model server (about 5 GB of model files)
+cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex-rust/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local
@@ -61,7 +61,7 @@ cd frontend && pnpm install && cp .env.example .env.local
 
 #### Model downloads and `HF_TOKEN`
 
-`setup-duplex.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
+`server-duplex-rust/scripts/setup.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
 
 | Variable | Platform | Needed? | Effect |
 |---|---|---|---|
@@ -69,16 +69,16 @@ cd frontend && pnpm install && cp .env.example .env.local
 
 ```bash
 export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
-server-duplex-rust/scripts/setup-duplex.sh   # Mac: duplex/scripts/setup-duplex.sh
+server-duplex-rust/scripts/setup.sh
 ```
 
-Weights come from the ungated mirror `kp-forks/personaplex-7b-v1` on a Mac, and from pinned `Codes4Fun` GGUF repos plus the mirror's audio codec on Linux. No Mac or GPU here? See [`server-duplex-rust/README.md`](server-duplex-rust/README.md) for a remote model server.
+Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the ungated mirror `kp-forks/personaplex-7b-v1`. No Mac or GPU here? See [`server-duplex-rust/README.md`](server-duplex-rust/README.md) for a remote model server.
 
 ### Run
 
 ```bash
-# Terminal 1 — model server (port 4100; on a Mac: duplex/scripts/run-duplex.sh)
-server-duplex-rust/scripts/run-duplex.sh
+# Terminal 1 — model server (port 4100)
+server-duplex-rust/scripts/start.sh
 
 # Terminal 2 — backend (port 4000)
 cd backend && python -m app
@@ -101,7 +101,7 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ## Architecture
 
-Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them: `server-duplex-rust/` on Linux, `duplex/` on macOS. No monorepo tooling; each app is installed and run from its own directory.
+Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them in `server-duplex-rust/`. No monorepo tooling; each app is installed and run from its own directory.
 
 ```
 dundie/
@@ -114,14 +114,10 @@ dundie/
 │   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   └── scripts/             setup.sh, release.py
-├── server-duplex-rust/     PersonaPlex model server, Linux — :4100
-│   ├── src/                Rust server and terminal client (Candle, CUDA)
-│   ├── scripts/            setup-duplex.sh, run-duplex.sh, load-env.sh
+├── server-duplex-rust/     PersonaPlex model server — :4100
+│   ├── src/                Rust server and terminal client (Candle; CUDA or Metal)
+│   ├── scripts/            setup.sh, start.sh, load-env.sh
 │   └── tests/              script tests
-├── duplex/                 PersonaPlex model server, macOS — :4100
-│   ├── mlx/                MLX server (server.py) and patches
-│   ├── scripts/            setup-duplex.sh, run-duplex.sh, load-env.sh
-│   └── tests/              model server and script tests
 └── frontend/               TanStack Start + React 19 browser client — :3000
     ├── src/
     │   ├── routes/          File-based router ("/" redirects to "/session")

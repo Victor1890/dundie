@@ -1,4 +1,4 @@
-//! One conversation at a time over localhost TCP. Same protocol and rules as `duplex/mlx/server.py`.
+//! One conversation at a time over localhost TCP. The client is `backend/app/call/relay.py`.
 //! Frame: 1 byte type, 4 bytes big-endian length, payload. Audio is float32 little-endian, 24 kHz.
 use anyhow::{bail, Result};
 use std::io::{Read, Write};

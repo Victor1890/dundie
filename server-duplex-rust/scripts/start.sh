@@ -17,7 +17,7 @@ VOICE="${DUPLEX_VOICE:-VARF0}"
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 if [[ "$(uname)" == Darwin ]]; then
-    [[ "${1:-}" != talk ]] || die "talk needs PipeWire. On a Mac start this server, then run duplex/scripts/talk.py."
+    [[ "${1:-}" != talk ]] || die "talk needs PipeWire, so it runs on Linux only. On a Mac, call from the browser."
 else
     command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 || die "no NVIDIA GPU found. The model server needs one."
 fi

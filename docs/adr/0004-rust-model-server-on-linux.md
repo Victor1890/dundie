@@ -26,7 +26,7 @@ Same recorded speech and q4_k weights on an RTX 3060 Laptop (6 GB):
 
 - Both servers broke into nonsense about 5 min 20 s into a call, because the pinned prompt got too far from the call.
 - The Rust server moves the prompt forward every 40 s. Two 7.5 minute recorded calls then stayed coherent.
-- The macOS server pins its prompt the same way and has not been tested for this.
+- The same server runs on Apple Silicon through Metal (about 38 ms per frame on an M4 Pro) and replaces the Python MLX server from ADR 0003.
 - The build still needs `nvcc`, for Candle's CUDA kernels.
 - Only the 8 audio codebooks that are played are generated.
 - We own the model code: Candle has no PersonaPlex model.

@@ -1,6 +1,5 @@
 //! Talk to the model server from the terminal: microphone in, speakers out, no backend or browser.
-//! The Linux counterpart of `duplex/scripts/talk.py`. PipeWire's WebRTC echo canceller does what the
-//! voice processing unit does on macOS: the model does not hear itself on speakers.
+//! Linux only: PipeWire's WebRTC echo canceller keeps the model from hearing itself on speakers.
 use crate::server::{read_frame, write_frame, AUDIO, BUSY, END, ERROR, FRAME_SAMPLES, READY, START, TEXT};
 use anyhow::{bail, ensure, Context, Result};
 use std::io::{ErrorKind, Read, Write};

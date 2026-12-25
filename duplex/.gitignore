@@ -1,6 +1,0 @@
-.cache/
-venv/
-.venv/
-.ruff_cache/
-.env
-.pytest_cache/

@@ -162,7 +162,7 @@ fn a_mac_needs_no_nvidia_tools_and_builds_with_metal() {
     let (ok, out, err) = s.bash(&[&run], &[home]);
     assert!(ok && out.ends_with("--port 4100\n"), "{out}{err}");
     let (ok, _, err) = s.bash(&[&run, "talk"], &[home]);
-    assert!(!ok && err.contains("duplex/scripts/talk.py"), "{err}");
+    assert!(!ok && err.contains("Linux only"), "{err}");
 }
 
 #[test]
