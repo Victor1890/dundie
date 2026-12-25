@@ -1,7 +1,7 @@
 //! The program: flags and startup.
 use anyhow::{bail, Context, Result};
 use candle_core::Device;
-use server_duplex::{model, server};
+use server_duplex::{model, server, system};
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =
@@ -36,6 +36,7 @@ fn main() -> Result<()> {
     };
 
     let engine = model::PersonaPlex::load(&options, &device)?;
+    println!("{}", system::report(&device));
     println!("listening on {}", listener.local_addr()?);
     server::serve(engine, listener)
 }

@@ -34,6 +34,13 @@ scripts/start.sh
 
 The server holds one conversation at a time.
 
+Once the model is loaded, it prints the OS, the GPU and the memory in use:
+
+- `memory`: main memory held by the server, and the machine's total.
+- `vram` (NVIDIA): memory in use on the whole card, other programs included.
+- `unified` (macOS): the part of `memory` that the GPU uses. Do not add the two: Apple Silicon has no separate VRAM.
+- A call can use more than these startup numbers. A value that cannot be read shows as `unknown`.
+
 ## Talk to it without the backend (Linux)
 
 ```bash
