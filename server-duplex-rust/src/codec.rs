@@ -9,6 +9,7 @@ use std::{collections::HashMap, path::Path};
 const HEADS: usize = 8;
 /// Codec positions, 25 per second. Candle's default of 8192 ends a call after 5.5 minutes.
 const MAX_POSITIONS: usize = 65536; // 43 minutes
+const _: () = assert!(MAX_POSITIONS > 25 * 60 * 15, "a 15-minute call must fit");
 
 /// Order matters: longer names first.
 const RENAMES: [(&str, &str); 20] = [

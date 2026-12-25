@@ -1,4 +1,4 @@
-//! One conversation at a time over localhost TCP. Same protocol and rules as `duplex/server/serve.h`.
+//! One conversation at a time over localhost TCP. Same protocol and rules as `duplex/mlx/server.py`.
 //! Frame: 1 byte type, 4 bytes big-endian length, payload. Audio is float32 little-endian, 24 kHz.
 use anyhow::{bail, Result};
 use std::io::{Read, Write};
@@ -52,7 +52,10 @@ fn parse_start(payload: &[u8]) -> Result<(String, String)> {
     if voice.is_empty() || voice.len() > 32 || !voice.bytes().all(|b| b.is_ascii_alphanumeric()) {
         bail!("start: bad or missing voice");
     }
-    Ok((voice.into(), start["prompt"].as_str().unwrap_or_default().into()))
+    let Some(prompt) = start["prompt"].as_str() else {
+        bail!("start: missing prompt");
+    };
+    Ok((voice.into(), prompt.into()))
 }
 
 /// Ok when the client left. Err carries a message for the client.
@@ -78,7 +81,7 @@ fn talk(engine: &mut dyn Engine, s: &mut TcpStream) -> Result<()> {
             break;
         }
         if kind != AUDIO || payload.len() != FRAME_BYTES {
-            bail!("audio: expected one 1920-sample float32 frame");
+            continue;
         }
         let input: Vec<f32> = payload
             .as_chunks()
@@ -129,6 +132,7 @@ pub fn serve(mut engine: impl Engine, listener: TcpListener) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::ErrorKind;
     use std::net::SocketAddr;
     use std::sync::Mutex;
     use std::thread::ThreadId;
@@ -152,7 +156,8 @@ mod tests {
             Ok(())
         }
         fn step(&mut self, input: &[f32]) -> Result<Option<(Vec<f32>, String)>> {
-            Ok(Some((input.iter().map(|v| v * 2.0).collect(), "hi".into())))
+            let word = if input[0] == 0.0 { "" } else { "hi" };
+            Ok(Some((input.iter().map(|v| v * 2.0).collect(), word.into())))
         }
         fn end(&mut self) {
             self.0.lock().unwrap().ended += 1;
@@ -183,6 +188,8 @@ mod tests {
         panic!("server stayed busy");
     }
 
+    const CALL: &str = r#"{"voice": "VARF0", "prompt": "Be Eimy."}"#;
+
     fn quarter_frame() -> Vec<u8> {
         0.25f32.to_le_bytes().repeat(FRAME_SAMPLES)
     }
@@ -199,21 +206,63 @@ mod tests {
             log.lock().unwrap().began,
             [("VARF0".into(), "You are \"Eimy\".\nBe kind.".into())]
         );
-        write_frame(&mut s, AUDIO, &quarter_frame()).unwrap();
-        assert_eq!(
-            read_frame(&mut s).unwrap(),
-            (AUDIO, 0.5f32.to_le_bytes().repeat(FRAME_SAMPLES))
-        );
-        assert_eq!(read_frame(&mut s).unwrap(), (TEXT, b"hi".to_vec()));
+        for _ in 0..3 {
+            write_frame(&mut s, AUDIO, &quarter_frame()).unwrap();
+            assert_eq!(
+                read_frame(&mut s).unwrap(),
+                (AUDIO, 0.5f32.to_le_bytes().repeat(FRAME_SAMPLES))
+            );
+            assert_eq!(read_frame(&mut s).unwrap(), (TEXT, b"hi".to_vec()));
+        }
         write_frame(&mut s, END, &[]).unwrap();
         assert!(read_frame(&mut s).is_err()); // closed
         assert_eq!(log.lock().unwrap().ended, 1);
+        assert_eq!(start(addr, CALL).1, READY);
+    }
+
+    #[test]
+    fn a_frame_without_a_word_sends_no_text() {
+        let (addr, _) = server();
+        let (mut s, ..) = start(addr, CALL);
+        for _ in 0..2 {
+            write_frame(&mut s, AUDIO, &[0; FRAME_BYTES]).unwrap();
+        }
+        write_frame(&mut s, END, &[]).unwrap();
+        let kinds: Vec<u8> = std::iter::from_fn(|| read_frame(&mut s).ok().map(|f| f.0)).collect();
+        assert_eq!(kinds, [AUDIO, AUDIO]);
+    }
+
+    /// The backend's health check connects, waits, and leaves. It reads silence as "up".
+    #[test]
+    fn an_idle_probe_hears_nothing_and_frees_the_server() {
+        let (addr, log) = server();
+        let mut probe = TcpStream::connect(addr).unwrap();
+        probe.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        let silence = probe.read(&mut [0; 1]).unwrap_err().kind();
+        assert!(matches!(silence, ErrorKind::WouldBlock | ErrorKind::TimedOut));
+        drop(probe);
+        let (_call, kind, _) = start(addr, CALL);
+        assert_eq!(kind, READY);
+        let log = log.lock().unwrap();
+        assert_eq!((log.began.len(), log.ended), (1, 0)); // the probe never reached the engine
+    }
+
+    #[test]
+    fn a_wrong_size_audio_frame_is_skipped() {
+        let (addr, _) = server();
+        let (mut s, ..) = start(addr, CALL);
+        write_frame(&mut s, AUDIO, &[0; 10]).unwrap();
+        write_frame(&mut s, AUDIO, &quarter_frame()).unwrap();
+        assert_eq!(read_frame(&mut s).unwrap().0, AUDIO);
+        assert_eq!(read_frame(&mut s).unwrap().0, TEXT);
+        write_frame(&mut s, END, &[]).unwrap();
+        assert!(read_frame(&mut s).is_err()); // one answer, not two
     }
 
     #[test]
     fn a_second_client_gets_busy() {
         let (addr, _) = server();
-        let (_first, kind, _) = start(addr, r#"{"voice": "VARF0"}"#);
+        let (_first, kind, _) = start(addr, CALL);
         assert_eq!(kind, READY);
         let mut second = TcpStream::connect(addr).unwrap();
         assert_eq!(read_frame(&mut second).unwrap().0, BUSY);
@@ -222,8 +271,8 @@ mod tests {
     #[test]
     fn a_disconnect_frees_the_server() {
         let (addr, log) = server();
-        drop(start(addr, r#"{"voice": "VARF0"}"#));
-        let (_second, kind, _) = start(addr, r#"{"voice": "VARF0"}"#);
+        drop(start(addr, CALL));
+        let (_second, kind, _) = start(addr, CALL);
         assert_eq!(kind, READY);
         assert_eq!(log.lock().unwrap().ended, 1);
     }
@@ -233,7 +282,7 @@ mod tests {
     fn all_calls_run_on_one_thread() {
         let (addr, log) = server();
         for _ in 0..3 {
-            assert_eq!(start(addr, r#"{"voice": "VARF0"}"#).1, READY);
+            assert_eq!(start(addr, CALL).1, READY);
         }
         let threads = &log.lock().unwrap().threads;
         assert!(threads.iter().all(|t| *t == threads[0]));
@@ -241,15 +290,18 @@ mod tests {
 
     #[test]
     fn refusals_leave_the_server_usable() {
-        let (addr, _) = server();
-        for bad in [r#"{"voice": "../etc/passwd"}"#, "{}", "not json"] {
-            assert_eq!(start(addr, bad).1, ERROR);
+        let (addr, log) = server();
+        for bad in [
+            r#"{"voice": "../etc/passwd", "prompt": ""}"#,
+            r#"{"voice": "VARF0"}"#,
+            "{}",
+            "not json",
+        ] {
+            assert_eq!(start(addr, bad).1, ERROR, "{bad}");
         }
-        let (_, kind, message) = start(addr, r#"{"voice": "BAD"}"#);
+        let (_, kind, message) = start(addr, r#"{"voice": "BAD", "prompt": ""}"#);
         assert_eq!((kind, message), (ERROR, b"unknown voice: BAD".to_vec()));
-        let (mut s, ..) = start(addr, r#"{"voice": "VARF0"}"#);
-        write_frame(&mut s, AUDIO, &[0; 100]).unwrap();
-        assert_eq!(read_frame(&mut s).unwrap().0, ERROR);
-        assert_eq!(start(addr, r#"{"voice": "VARF0"}"#).1, READY);
+        assert_eq!(log.lock().unwrap().ended, 0); // nothing began, so nothing to end
+        assert_eq!(start(addr, CALL).1, READY);
     }
 }

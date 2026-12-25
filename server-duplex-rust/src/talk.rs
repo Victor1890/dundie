@@ -315,6 +315,45 @@ mod tests {
         assert!(run(fail, vec![]).0.unwrap_err().to_string().contains("boom"));
     }
 
+    fn free_port() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    }
+
+    /// Not a check: the server that `connect` starts in the next test, by running this test binary.
+    #[test]
+    fn scripted_server() {
+        let args: Vec<String> = std::env::args().collect();
+        if let [.., flag, port] = &args[..] {
+            if flag == "--port" {
+                let _listener = TcpListener::bind(("127.0.0.1", port.parse().unwrap())).unwrap();
+                std::thread::sleep(Duration::from_secs(60));
+            }
+        }
+    }
+
+    #[test]
+    fn connect_starts_a_server_only_when_none_is_up() {
+        let (port, stop) = (free_port(), AtomicBool::new(false));
+        let model = ["talk::tests::scripted_server", "--exact", "--"].map(String::from);
+        let (_call, server) = connect(port, &model, &stop).unwrap();
+        assert!(server.is_some());
+        let (_again, second) = connect(port, &model, &stop).unwrap();
+        assert!(second.is_none());
+        drop(server);
+        assert!(TcpStream::connect(("127.0.0.1", port)).is_err()); // stopped with the call
+    }
+
+    #[test]
+    fn connect_reports_a_server_that_fails_to_start() {
+        let error = |model: &[String]| {
+            let result = connect(free_port(), model, &AtomicBool::new(false));
+            result.err().unwrap().to_string()
+        };
+        assert!(error(&["--no-such-option".into()]).contains("did not start"));
+        assert!(error(&[]).contains("no model server on port"));
+    }
+
     #[test]
     fn playback_backlog_grows_when_early_and_restarts_after_a_gap() {
         let start = Instant::now();

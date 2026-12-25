@@ -99,6 +99,17 @@ impl Sandbox {
     }
 }
 
+/// Path and sha256 of each model file pinned in setup.sh.
+fn pinned() -> Vec<(String, String)> {
+    let text = fs::read_to_string(script("setup.sh")).unwrap();
+    let entry = |line: &str| {
+        let mut words = line.trim().trim_matches('"').split(' ').skip(1);
+        let (path, sha) = (words.next()?, words.next()?);
+        (sha.len() == 64).then(|| (path.to_string(), sha.to_string()))
+    };
+    text.lines().filter_map(entry).collect()
+}
+
 fn script(name: &str) -> String {
     format!("{}/scripts/{name}", env!("CARGO_MANIFEST_DIR"))
 }
@@ -204,6 +215,39 @@ fn a_bad_download_is_removed() {
 }
 
 #[test]
+fn a_finished_setup_starts_and_downloads_nothing_again() {
+    let s = Sandbox::new("full");
+    let files = pinned();
+    assert_eq!(files.len(), 4);
+    let hashes: String = files
+        .iter()
+        .map(|(path, sha)| format!("*/{path}) echo {sha};;\n"))
+        .collect();
+    s.stub("sha256sum", &format!("case \"$1\" in\n{hashes}esac"));
+    s.stub(
+        "curl",
+        "echo \"curl $*\"; while [ $# -gt 0 ]; do [ \"$1\" = -o ] && echo x > \"$2\"; shift; done",
+    );
+    let (ok, out, err) = s.setup();
+    assert!(ok, "{out}{err}");
+    let urls: Vec<&str> = out.lines().filter(|l| l.starts_with("curl ")).collect();
+    assert_eq!(urls.len(), 4);
+    for url in urls {
+        let revision = url.split("/resolve/").nth(1).unwrap().split('/').next().unwrap();
+        assert!(revision.len() == 40, "not a pinned revision: {url}");
+    }
+
+    executable(&s.path("target/release/server-duplex-rust"), "echo \"$@\"");
+    let home = s.path("home");
+    let (ok, out, err) = s.bash(&[&script("start.sh")], &[("DUPLEX_HOME", home.to_str().unwrap())]);
+    assert!(ok, "{out}{err}");
+
+    let (ok, out, err) = s.setup();
+    assert!(ok && !out.contains("curl "), "{out}{err}");
+    assert_eq!(out.matches("already downloaded").count(), 4);
+}
+
+#[test]
 fn run_before_setup_names_the_setup_script() {
     let s = Sandbox::new("no-setup");
     let home = s.path("home");
@@ -217,6 +261,12 @@ fn run_before_setup_names_the_setup_script() {
     s.install();
     let (ok, _, err) = s.bash(&[&run], &[home, ("DUPLEX_VOICE", "NATM1")]);
     assert!(!ok && err.contains("voices/NATM1.gguf is missing"), "{err}");
+    fs::remove_file(s.path("home/models/moshi-common/tokenizer_spm_32k_3.model")).unwrap();
+    let (ok, _, err) = s.bash(&[&run], &[home]);
+    assert!(
+        !ok && err.contains("tokenizer_spm_32k_3.model is missing") && err.contains("scripts/setup.sh"),
+        "{err}"
+    );
     s.without("nvidia-smi");
     assert!(s.bash(&[&run], &[home]).2.contains("NVIDIA GPU"));
 }
@@ -258,6 +308,35 @@ fn the_default_env_file_and_models_are_in_the_project_folder() {
     let run = s.path("copy/scripts/start.sh");
     let (ok, out, err) = s.bash(&[run.to_str().unwrap()], &[("DUNDIE_ENV_FILE", "")]);
     assert!(ok && out.ends_with("--port 4123\n"), "{out}{err}");
+}
+
+#[test]
+fn the_env_file_parses_each_kind_of_line() {
+    let s = Sandbox::new("parse");
+    let probe = format!(
+        "source {}; load_env_file \"$DUNDIE_ENV_FILE\"; printf %s \"$A\"",
+        script("load-env.sh")
+    );
+    let load = |env: &[(&str, &str)]| {
+        let (ok, out, err) = s.bash(&["-euc", &probe], env);
+        assert!(ok, "{err}");
+        out
+    };
+    assert_eq!(load(&[("A", "no file")]), "no file");
+    for (line, want) in [
+        ("A=plain", "plain"),
+        ("export A=plain", "plain"),
+        ("A=\"two words\"", "two words"),
+        ("A='single'", "single"),
+        ("A=hf_x # note", "hf_x"),
+        ("A=a=b", "a=b"),
+        ("  A = spaced", "spaced"),
+    ] {
+        fs::write(s.path("vars"), format!("# c\n\n{line}\n")).unwrap();
+        assert_eq!(load(&[]), want, "{line}");
+        assert_eq!(load(&[("A", "shell")]), "shell");
+        assert_eq!(load(&[("A", "")]), ""); // set but empty still wins
+    }
 }
 
 #[test]

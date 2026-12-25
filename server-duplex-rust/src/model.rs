@@ -1,6 +1,5 @@
 //! PersonaPlex 7B on Candle: main transformer, depth transformer, and the per-frame token schedule.
-//! Reads the same q4_k GGUF as the C++ server. Schedule and ring rules follow moshi.cpp plus
-//! `duplex/patches/` 0001 (keep the prompt) and 0002 (never overwrite the learner's audio).
+//! Schedule and ring rules follow moshi.cpp, but keep the prompt and never overwrite the learner's audio.
 use crate::gguf::{load_voice, CACHE_STEPS, CACHE_STREAMS};
 use crate::server::{Engine, FRAME_SAMPLES};
 use crate::tokenizer::Tokenizer;
@@ -26,7 +25,7 @@ const CODEBOOKS: usize = 8;
 const NORM_EPS: f32 = 1e-8;
 const TEXT_START: i32 = 32000;
 const AUDIO_START: i32 = 2048;
-const TEXT_PAD: u32 = 3;
+const TEXT_PAD: u32 = 3; // the highest token that is not a word: unknown, start, end, pad
 /// Frames each stream lags: text, Eimy's 8 codebooks, the learner's 8 codebooks.
 const DELAYS: [usize; CACHE_STREAMS] = [0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1];
 /// Tokens of a silent frame: text pad, silence for Eimy, a sine tone for the learner.
@@ -42,6 +41,11 @@ fn ring_slot(offset: usize, capacity: usize, pinned: usize) -> usize {
     } else {
         pinned + (offset - capacity) % (capacity - pinned)
     }
+}
+
+/// Text tokens to show. The rest mean the model is silent.
+fn is_word(token: i32) -> bool {
+    token > TEXT_PAD as i32
 }
 
 /// Frames between moves of the prompt: 40 s.
@@ -314,7 +318,10 @@ pub struct PersonaPlex {
     unused_codec: Encodec,
     tokenizer: Tokenizer,
     rng: StdRng,
+    /// Frames of the call the model remembers. The voice and prompt come on top.
     context: usize,
+    /// Slots in `caches`: this call's voice and prompt, plus `context`.
+    capacity: usize,
     pinned: usize,
     /// Keys of the voice and prompt as first computed, so moving them never adds up rounding errors.
     prompt_keys: Vec<Tensor>,
@@ -361,9 +368,7 @@ impl PersonaPlex {
         let codec = crate::codec::load(&o.codec, CODEBOOKS, device)?;
         Ok(Self {
             layers,
-            caches: (0..LAYERS)
-                .map(|_| Cache::new(HEADS, o.context, WIDTH / HEADS, device))
-                .collect::<Result<_>>()?,
+            caches: vec![],
             out_norm: w.norm("out_norm")?,
             text_out: w.q("text_linear")?,
             embeddings,
@@ -373,6 +378,7 @@ impl PersonaPlex {
             tokenizer: Tokenizer::load(&o.models.join("moshi-common/tokenizer_spm_32k_3.model"))?,
             rng: StdRng::seed_from_u64(o.seed),
             context: o.context,
+            capacity: 0,
             pinned: 0,
             prompt_keys: vec![],
             prompt_shift: 0,
@@ -388,10 +394,10 @@ impl PersonaPlex {
         let mut x = Tensor::from_vec(input, (1, 1, WIDTH), &self.device)?;
         let rope = rope_at(self.offset, 1, WIDTH / HEADS, &self.device)?;
         if self.pinned > 0 {
-            self.move_prompt(prompt_shift(self.offset, self.context))?;
+            self.move_prompt(prompt_shift(self.offset, self.capacity))?;
         }
-        let slot = ring_slot(self.offset, self.context, self.pinned);
-        let filled = (self.offset + 1).min(self.context);
+        let slot = ring_slot(self.offset, self.capacity, self.pinned);
+        let filled = (self.offset + 1).min(self.capacity);
         for (layer, cache) in self.layers.iter().zip(&self.caches) {
             x = layer.forward(&x, 0, cache, slot, (0, filled), Some(&rope))?;
         }
@@ -453,7 +459,7 @@ impl Engine for PersonaPlex {
         let file = self.models.join(format!("voices/{voice}.gguf"));
         ensure!(file.is_file(), "unknown voice: {voice}");
         let voice = load_voice(&file, WIDTH)?;
-        let text = match prompt {
+        let text = match prompt.trim() {
             "" => vec![],
             p => self.tokenizer.encode(&format!("<system> {p} <system>")),
         };
@@ -464,6 +470,14 @@ impl Engine for PersonaPlex {
             self.context
         );
 
+        if self.capacity != frames + self.context {
+            self.capacity = 0;
+            self.caches.clear(); // free the old ones first: GPU memory is tight
+            self.caches = (0..LAYERS)
+                .map(|_| Cache::new(HEADS, frames + self.context, WIDTH / HEADS, &self.device))
+                .collect::<Result<_>>()?;
+            self.capacity = frames + self.context;
+        }
         self.codec = self.unused_codec.clone();
         (self.offset, self.pinned, self.prompt_shift) = (0, 0, 0);
         for e in voice.embeddings {
@@ -528,10 +542,10 @@ impl Engine for PersonaPlex {
         let Some(pcm) = pcm.as_option() else {
             return Ok(None);
         };
-        let text = if text == 0 || text == TEXT_PAD as i32 {
-            String::new()
-        } else {
+        let text = if is_word(text) {
             self.tokenizer.piece(text as u32)
+        } else {
+            String::new()
         };
         Ok(Some((pcm.flatten_all()?.to_vec1::<f32>()?, text)))
     }
@@ -547,6 +561,27 @@ mod tests {
     fn full_ring_keeps_the_prompt() {
         let slots: Vec<usize> = (0..12).map(|o| ring_slot(o, 6, 2)).collect();
         assert_eq!(slots, [0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 2, 3]);
+    }
+
+    #[test]
+    fn a_full_ring_holds_the_prompt_and_the_last_60_seconds() {
+        for prompt in [125, 90] {
+            let mut ring = vec![0; prompt + 750];
+            for offset in 0..5000 {
+                ring[ring_slot(offset, prompt + 750, prompt)] = offset;
+            }
+            ring.sort_unstable();
+            assert!(ring.into_iter().eq((0..prompt).chain(4250..5000)));
+        }
+    }
+
+    #[test]
+    fn padding_and_special_tokens_are_not_words() {
+        let words: Vec<i32> = [-1, 3, 0, 1, 2, 10, 3, 11]
+            .into_iter()
+            .filter(|&t| is_word(t))
+            .collect();
+        assert_eq!(words, [10, 11]);
     }
 
     #[test]

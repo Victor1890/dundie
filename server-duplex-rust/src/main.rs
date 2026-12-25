@@ -11,11 +11,11 @@ use candle_core::Device;
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =
-    "usage: server-duplex-rust --model-dir DIR --codec FILE [--port 4100] [--context 751] [--codebooks 8] [--seed N]";
+    "usage: server-duplex-rust --model-dir DIR --codec FILE [--port 4100] [--context 750] [--codebooks 8] [--seed N]";
 
 fn main() -> Result<()> {
     let (mut models, mut codec) = (None, None);
-    let (mut port, mut context, mut codebooks, mut seed) = (4100u16, 751, 8, rand::random());
+    let (mut port, mut context, mut codebooks, mut seed) = (4100u16, 750, 8, rand::random());
     let mut args = std::env::args().skip(1).peekable();
     if args.next_if(|a| a == "talk").is_some() {
         return talk::main(args);
