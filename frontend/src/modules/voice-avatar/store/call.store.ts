@@ -38,7 +38,8 @@ interface CallState {
 	reset: () => void;
 	end: (notice: string | null) => void;
 	addTurn: (speaker: Turn["speaker"], text: string) => void;
-	appendLive: (text: string) => void;
+	/** Adds a piece of Eimy's speech. A leading space starts a new word. */
+	appendLive: (piece: string) => void;
 	clearLive: () => void;
 	addInsight: (insight: Omit<GrammarInsight, "id">) => void;
 	setLatency: (latency: number) => void;
@@ -75,7 +76,7 @@ export const useCallStore = create<CallState>((set) => ({
 	},
 
 	addTurn: (speaker, text) => set((s) => ({ turns: [...s.turns, { id: crypto.randomUUID(), speaker, text }] })),
-	appendLive: (text) => set((s) => ({ liveText: s.liveText ? `${s.liveText} ${text}` : text })),
+	appendLive: (piece) => set((s) => ({ liveText: (s.liveText + piece).trimStart() })),
 	clearLive: () => set({ liveText: "" }),
 	addInsight: (insight) => set((s) => ({ insights: [...s.insights, { ...insight, id: crypto.randomUUID() }] })),
 	setLatency: (latency) => set({ latency }),
