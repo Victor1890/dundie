@@ -215,7 +215,7 @@ def test_speaking_follows_loudness_with_a_short_hang():
     run(go())
 
 
-def test_utterance_ends_after_quiet_and_joins_words_once():
+def test_utterance_ends_after_quiet_and_joins_word_pieces_once():
     async def go():
         done = []
 
@@ -223,15 +223,18 @@ def test_utterance_ends_after_quiet_and_joins_words_once():
         async def on_utt(t): done.append(t)
 
         tr = UtteranceTracker(on_speaking, on_utt, quiet_s=0.05)
-        for w in ("Hello", " there", "friend"):
+        for w in (" Hel", "lo", ",", " ", "friend", "."):
             tr.text(w)
             await asyncio.sleep(0.02)
         assert done == []  # words keep arriving, so the utterance stays open
         await asyncio.sleep(0.12)
-        assert done == ["Hello there friend"]
+        assert done == ["Hello, friend."]
+        tr.text(" ")
+        await asyncio.sleep(0.12)
+        assert done == ["Hello, friend."]  # a lone space is no utterance
         tr.text("Next")
         await asyncio.sleep(0.12)
-        assert done == ["Hello there friend", "Next"]
+        assert done == ["Hello, friend.", "Next"]
 
     run(go())
 

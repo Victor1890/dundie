@@ -220,7 +220,8 @@ def output_level(frame: bytes) -> float:
 class UtteranceTracker:
     """Turns Eimy's output into `speaking` flips and whole utterances.
 
-    `audio()` takes each output frame; `text()` takes each streamed word. An utterance
+    `audio()` takes each output frame; `text()` takes each streamed piece: a word or
+    part of one, where a leading space starts a new word. An utterance
     ends after `quiet_s` without text, or when `flush()` is called.
     """
 
@@ -233,7 +234,7 @@ class UtteranceTracker:
         self._on_speaking = on_speaking
         self._on_utterance = on_utterance
         self._quiet_s = quiet_s
-        self._words: list[str] = []
+        self._pieces: list[str] = []
         self._timer: asyncio.Task[None] | None = None
         self._speaking = False
         self._quiet_frames = 0
@@ -250,11 +251,10 @@ class UtteranceTracker:
                 self._speaking = False
                 await self._on_speaking(False)
 
-    def text(self, word: str) -> None:
-        word = word.strip()
-        if not word:
+    def text(self, piece: str) -> None:
+        if not piece:
             return
-        self._words.append(word)
+        self._pieces.append(piece)
         if self._timer:
             self._timer.cancel()
         self._timer = asyncio.create_task(self._after_quiet())
@@ -265,9 +265,9 @@ class UtteranceTracker:
         await self._emit()
 
     async def _emit(self) -> None:
-        if self._words:
-            text = " ".join(self._words)
-            self._words = []
+        text = "".join(self._pieces).strip()
+        self._pieces = []
+        if text:
             await self._on_utterance(text)
 
     async def flush(self) -> None:
