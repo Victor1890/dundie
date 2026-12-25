@@ -1,7 +1,7 @@
 # PersonaPlex integration spec
 
-Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_k).
-`main` keeps the old pipeline as the fallback. There is no runtime switch.
+How a call with PersonaPlex 7B (q4_k) behaves. It replaced the old VAD, STT, LLM and TTS pipeline.
+The code cites sections 3 to 7 by number. Do not renumber them.
 
 - Map and decisions: https://github.com/Victor1890/dundie/issues/13
 - Terms: `GLOSSARY.md`
@@ -15,7 +15,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 | Linux with NVIDIA, 6 GB GPU | Windows |
 | Apple Silicon Mac, with Metal | |
 | Full-duplex call with Eimy | Grammar Lab engine |
-| Learner transcript and saved history | Cloud GPU |
+| Learner transcript, on screen only | Cloud GPU |
 | Call limits and microphone warnings | Mic test screen, temperature guard |
 
 ## 2. Parts
@@ -26,7 +26,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
 | Scripts | `server-duplex/scripts/setup.sh`, `start.sh` | build and start |
-| Client | `frontend/src/modules/voice-avatar/` | new messages and warnings |
+| Client | `frontend/src/modules/voice-avatar/` | microphone, playback, call screen, warnings |
 
 ## 3. Build and setup (#19)
 
@@ -48,8 +48,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - `setup.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
 - Setup fails early with a clear message when `cargo` is missing, and on Linux when `nvcc` or a 6 GB NVIDIA GPU is.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
-- `backend/scripts/setup.sh` stops installing PyTorch, TorchAudio, Transformers, ONNX Runtime and old TTS and STT packages.
-- `backend/scripts/setup.sh` installs FastAPI, `faster-whisper`, NumPy and the rest.
+- `backend/scripts/setup.sh` installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
 ## 4. Model server (#17)
 
@@ -57,12 +56,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 - FastAPI is its client. FastAPI does not start it.
 - `start.sh` starts it.
 
-Wire format: 1 byte type, 4 bytes length, payload.
-
-| Direction | Types |
-|---|---|
-| FastAPI to server | `start` (JSON: voice, persona prompt), `audio`, `end` |
-| Server to FastAPI | `ready`, `audio`, `text`, `busy`, `error` |
+Wire format, models and speed: `server-duplex/README.md`.
 
 ## 5. Relay (#17)
 
@@ -75,13 +69,13 @@ Wire format: 1 byte type, 4 bytes length, payload.
 - `/health` reports model server status, without importing PyTorch **(assembly)**.
 - A second call gets `error` "busy".
 - Disconnect ends the conversation. There is no resume pool. Reconnect starts fresh.
-- The backend keeps no data. `POST /sessions` is removed (ADR 0002).
-- `session_ready` is sent only when the model is ready (about 5 to 6 s).
+- The backend keeps no data (ADR 0002).
+- `session_ready` is sent only when the model is ready (a few seconds).
 
 Persona and voice:
 
 - Prompt file `prompts/teachers/eimy-duplex.txt`, chosen by environment variable. Voice `VARF0`.
-- Prompt text (first version: #15). The model server wraps it in `<system>` tags:
+- Prompt text, copied from that file. The model server wraps it in `<system>` tags:
 
 ```
 You are a wise and friendly teacher. Your name is Eimy and you teach English.
@@ -99,20 +93,14 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 | `speaking` (true or false) | from output loudness | #17 |
 | `full_response` | Eimy's utterance ends (1 s without text) | #17 |
 | `full_transcription` | learner transcript ready | #16 |
-| `overloaded`, `error` | as today | #17 |
-| `grammar_insight` | kept, never sent while Grammar Lab is off | #16, #17 |
+| `overloaded` | the relay dropped learner audio | #17 |
+| `error` | busy, or the model server failed | #17 |
 | `call_warning` `{reason, seconds_left}` | 1 minute before an ending | **(assembly)**, #24 |
 | `call_warning_cleared` | learner speaks during a silence warning | **(assembly)**, #24 |
 | `call_ended` `{reason}` | relay ends the call | **(assembly)**, #24 |
 
 - `reason` is `time_limit` or `silence` **(assembly)**.
-- Removed: `chunk_response`, `partial_transcription`, `interrupted`.
-
-### History
-
-- On Eimy's utterance end, save one `assistant` message with empty `latency_ms`.
-- On each transcript, save one `user` message.
-- Stamp the `user` message with the time the learner's utterance started **(assembly)**.
+- Never sent: `grammar_insight`. The client still accepts it, but the backend has no Grammar Lab.
 
 ## 6. Transcript (#16)
 
@@ -134,10 +122,10 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 
 ## 8. Client
 
-- Handle the messages in section 5 (`pages/index.tsx`, `useConversationActivity.ts`).
+- Handles the messages in section 5 (`engine/messages.ts`).
 - Show a connecting state until `session_ready`.
 - Keep `echoCancellation` on for microphone capture (#20).
-- Grammar Lab panel stays in the repo, disabled.
+- The Grammar Lab tab stays, and stays empty.
 - Call warnings: show on screen 1 minute before an ending, then show the reason after it.
 
 Microphone warnings (#25), detected in the browser only, never ending a call:
@@ -147,31 +135,7 @@ Microphone warnings (#25), detected in the browser only, never ending a call:
 | No learner speech in the first 20 s after `session_ready` | "We cannot hear you. Check that your microphone is not muted and is the right one." | first learner speech |
 | 1% of samples at full scale within 3 s (starting value) | "Your microphone is too loud. Lower the input volume in system settings." | a few seconds of clean signal |
 
-## 9. Removal (#16, #17, #19)
-
-Delete on `staging`:
-
-- `pipeline.py`, VAD, STT, both TTS backends, echo canceller, hallucination filter.
-- Their config, tests and demo scripts.
-- `backend/setup_windows.bat` and `backend/specs/apple-silicon-tts.md` **(assembly)**.
-- PyTorch use in the session router and `config.py`.
-
-Keep: `core/llm.py`, `core/grammar.py`, with `grammar.enabled` false by default.
-
-Update `README.md`, `backend/README.md` and `backend/AGENTS.md` to match **(assembly)**.
-
-## 10. Suggested build order (assembly)
-
-1. Setup script, patches and model server.
-2. Relay audio path, with tests against a fake model server.
-3. Connecting state, busy, overload and health.
-4. Eimy's words, then the learner transcript and history.
-5. Call limits and microphone warnings.
-6. Removal of the old pipeline, then the live acceptance run.
-
-A card over 400 changed lines goes to human merge.
-
-## 11. Acceptance criteria
+## 9. Acceptance criteria
 
 - [ ] On a clean Linux NVIDIA machine, `setup.sh` builds and `start.sh` starts the server.
 - [ ] A missing GPU, `nvcc` or `cargo` gives a clear message and a non-zero exit.
@@ -181,10 +145,9 @@ A card over 400 changed lines goes to human merge.
 - [ ] Time and silence limits each warn 1 minute early and end the call with a reason.
 - [ ] With microphone boost turned up, the saturation warning appears.
 - [ ] A muted microphone shows the "cannot hear you" warning after 20 s.
-- [ ] Learner and Eimy messages appear in saved history.
 - [ ] Backend and frontend checks in `AGENTS.md` pass.
 
-## 12. Known limits and risks
+## 10. Known limits and risks
 
 - The model remembers about 60 seconds.
 - Spoken grammar correction is rare.
