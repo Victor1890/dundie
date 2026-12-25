@@ -215,11 +215,11 @@ struct Depth {
 }
 
 impl Depth {
-    fn load(w: &mut Weights, codebooks: usize) -> Result<Self> {
+    fn load(w: &mut Weights) -> Result<Self> {
         let mut layers = vec![];
         for l in 0..DEPTH_LAYERS {
             let p = format!("depformer.layers.{l}");
-            let blocks = (0..codebooks)
+            let blocks = (0..CODEBOOKS)
                 .map(|c| {
                     Ok(Block {
                         qkv: w.q(&format!("{p}.self_attn.in_projs.{c}"))?,
@@ -236,19 +236,19 @@ impl Depth {
             });
         }
         let mut embeddings = vec![w.embedding("depformer_text_emb")?];
-        for c in 1..codebooks {
+        for c in 1..CODEBOOKS {
             embeddings.push(w.embedding(&format!("depformer_emb.{}", c - 1))?);
         }
         let head = DEPTH_WIDTH / DEPTH_HEADS;
         Ok(Self {
             layers,
             caches: (0..DEPTH_LAYERS)
-                .map(|_| Cache::new(DEPTH_HEADS, codebooks, head, &w.device))
+                .map(|_| Cache::new(DEPTH_HEADS, CODEBOOKS, head, &w.device))
                 .collect::<Result<_>>()?,
-            inputs: (0..codebooks)
+            inputs: (0..CODEBOOKS)
                 .map(|c| w.q(&format!("depformer_in.{c}")))
                 .collect::<Result<_>>()?,
-            outputs: (0..codebooks)
+            outputs: (0..CODEBOOKS)
                 .map(|c| w.q(&format!("linears.{c}")))
                 .collect::<Result<_>>()?,
             embeddings,
@@ -335,16 +335,11 @@ pub struct Options {
     pub models: PathBuf,
     pub codec: PathBuf,
     pub context: usize,
-    pub codebooks: usize,
     pub seed: u64,
 }
 
 impl PersonaPlex {
     pub fn load(o: &Options, device: &Device) -> Result<Self> {
-        ensure!(
-            (CODEBOOKS..=16).contains(&o.codebooks),
-            "--codebooks must be 8 to 16"
-        );
         let models = o.models.join("personaplex-7b-v1-q4_k-GGUF");
         let mut w = Weights::open(&models.join("model-q4_k.gguf"), device)?;
         let mut layers = vec![];
@@ -372,7 +367,7 @@ impl PersonaPlex {
             out_norm: w.norm("out_norm")?,
             text_out: w.q("text_linear")?,
             embeddings,
-            depth: Depth::load(&mut w, o.codebooks)?,
+            depth: Depth::load(&mut w)?,
             codec: codec.clone(),
             unused_codec: codec,
             tokenizer: Tokenizer::load(&o.models.join("moshi-common/tokenizer_spm_32k_3.model"))?,
@@ -509,7 +504,7 @@ impl Engine for PersonaPlex {
         let Some(codes) = codes.as_option() else {
             return Ok(None);
         };
-        let user: Vec<i32> = codes
+        let learner: Vec<i32> = codes
             .to_dtype(DType::U32)?
             .flatten_all()?
             .to_vec1::<u32>()?
@@ -517,11 +512,11 @@ impl Engine for PersonaPlex {
             .map(|&t| t as i32)
             .collect();
         ensure!(
-            user.len() == CODEBOOKS,
+            learner.len() == CODEBOOKS,
             "the codec returned {} tokens",
-            user.len()
+            learner.len()
         );
-        self.schedule(1 + CODEBOOKS, &user);
+        self.schedule(1 + CODEBOOKS, &learner);
 
         let input = self.scheduled_input();
         let hidden = self.forward(input)?;

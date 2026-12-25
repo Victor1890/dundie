@@ -5,11 +5,11 @@ use server_duplex::{model, server};
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =
-    "usage: server-duplex --model-dir DIR --codec FILE [--port 4100] [--context 750] [--codebooks 8] [--seed N]";
+    "usage: server-duplex --model-dir DIR --codec FILE [--port 4100] [--context 750] [--seed N]";
 
 fn main() -> Result<()> {
     let (mut models, mut codec) = (None, None);
-    let (mut port, mut context, mut codebooks, mut seed) = (4100u16, 750, 8, rand::random());
+    let (mut port, mut context, mut seed) = (4100u16, 750, rand::random());
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next().context(USAGE)?;
@@ -18,7 +18,6 @@ fn main() -> Result<()> {
             "--codec" => codec = Some(PathBuf::from(value)),
             "--port" => port = value.parse()?,
             "--context" => context = value.parse()?,
-            "--codebooks" => codebooks = value.parse()?,
             "--seed" => seed = value.parse()?,
             _ => bail!("unknown option {flag}\n{USAGE}"),
         }
@@ -27,7 +26,6 @@ fn main() -> Result<()> {
         models: models.context(USAGE)?,
         codec: codec.context(USAGE)?,
         context,
-        codebooks,
         seed,
     };
     let listener = TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("port {port}"))?;
