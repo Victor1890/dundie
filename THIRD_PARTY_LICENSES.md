@@ -59,13 +59,27 @@ This project bundles third-party code under several licenses. Each dependency's 
 
 ---
 
+## Model server (Rust)
+
+### MIT or Apache License 2.0
+
+| Crate                 | Version | Copyright Holder |
+| --------------------- | ------- | ---------------- |
+| `candle-core`         | 0.11.1  | © Hugging Face   |
+| `candle-nn`           | 0.11.1  | © Hugging Face   |
+| `candle-transformers` | 0.11.1  | © Hugging Face   |
+
+The full dependency list is `server-duplex/Cargo.lock`.
+
+---
+
 ## Model Weights (downloaded, not bundled)
 
-This project does **not** redistribute model weights. Models are downloaded from upstream sources by `duplex/scripts/setup-duplex.sh` and at first use. The license for the weights is whatever the upstream model card states — verify before redistributing any packaged bundle.
+This project does **not** redistribute model weights. Models are downloaded from upstream sources by `server-duplex/scripts/setup.sh` and at first use. The license for the weights is whatever the upstream model card states — verify before redistributing any packaged bundle.
 
 | Model                                | Source                                    | How it's loaded               |
 | ------------------------------------ | ----------------------------------------- | ----------------------------- |
-| PersonaPlex 7B (q4_k)                | See `duplex/scripts/setup-duplex.sh`     | Downloaded by `setup-duplex.sh` |
+| PersonaPlex 7B (q4_k)                | Repos pinned in `server-duplex/scripts/setup.sh` | Downloaded by `setup.sh` |
 | faster-whisper `small.en`            | [HuggingFace](https://huggingface.co/Systran/faster-whisper-small.en) | Downloaded on first call |
 
 ---

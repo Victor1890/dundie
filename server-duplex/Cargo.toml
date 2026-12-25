@@ -1,0 +1,31 @@
+[package]
+name = "server-duplex"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "PersonaPlex model server for Linux (CUDA) and macOS (Metal)"
+publish = false
+default-run = "server-duplex"
+
+[[bin]]
+name = "server-duplex"
+path = "src/main.rs"
+
+[[bin]]
+name = "talk"
+path = "scripts/talk.rs"
+
+[dependencies]
+anyhow = "1"
+candle-core = "0.11.1"
+candle-nn = "0.11.1"
+candle-transformers = "0.11.1"
+ctrlc = { version = "3", features = ["termination"] }
+half = "2"
+rand = "0.9"
+serde_json = "1"
+
+[features]
+default = ["cuda"]
+cuda = ["candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
+metal = ["candle-core/metal", "candle-nn/metal", "candle-transformers/metal"]

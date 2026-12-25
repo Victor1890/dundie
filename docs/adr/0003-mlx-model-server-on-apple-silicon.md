@@ -1,12 +1,12 @@
 ---
-status: proposed
+status: superseded by ADR-0004
 ---
 
 # Run PersonaPlex on Apple Silicon through a small MLX model server
 
 Dundie gains a second model server for macOS: a small MLX server that speaks the relay's existing TCP protocol on `127.0.0.1:4100`.
 It wraps a pinned `Acelogic/personaplex-mlx` and runs in its own venv, so the backend keeps no PyTorch.
-The patched moshi.cpp server from ADR 0001 stays the Linux and NVIDIA path, and the Mac path becomes supported only after a 15-minute live call passes.
+The Linux and NVIDIA path stays separate (ADR 0004), and the Mac path becomes supported only after a 15-minute live call passes.
 
 ## Considered Options
 

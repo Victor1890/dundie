@@ -55,7 +55,7 @@ class FullResponse(BaseModel):
 
 
 class AssistantText(BaseModel):
-    """One word of Eimy's speech, as she says it."""
+    """A piece of Eimy's speech, as she says it. A leading space starts a new word."""
 
     type: Literal["assistant_text"] = "assistant_text"
     text: str
