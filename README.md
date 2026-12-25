@@ -137,7 +137,7 @@ dundie/
 | State          | Zustand 5                                                  |
 | Visualization  | Canvas2D                                                    |
 | Backend        | FastAPI / Python 3.10+ / Uvicorn                          |
-| Voice Model    | PersonaPlex 7B (Rust and Candle on Linux, MLX on macOS) / faster-whisper (learner transcript) |
+| Voice Model    | PersonaPlex 7B (Rust and Candle: CUDA on Linux, Metal on macOS) / faster-whisper (learner transcript) |
 | Transport      | WebSocket (binary audio + JSON control messages)           |
 | Tooling        | uv (Python) / pnpm (JS) / Biome (lint+format) / mypy      |
 

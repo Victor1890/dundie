@@ -1,4 +1,4 @@
-//! One conversation at a time over localhost TCP. The client is `backend/app/call/relay.py`.
+//! One conversation at a time over localhost TCP. The clients are `backend/app/call/relay.py` and `scripts/talk.rs`.
 //! Frame: 1 byte type, 4 bytes big-endian length, payload. Audio is float32 little-endian, 24 kHz.
 use anyhow::{bail, Result};
 use std::io::{Read, Write};

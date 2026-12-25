@@ -17,7 +17,7 @@ Old pipeline (still on `main`, being removed from `staging`): Silero VAD, Faster
 
 ## Test notes
 
-- PersonaPlex needs Linux, an NVIDIA GPU with 6 GB and CUDA. Run one model server at a time.
+- PersonaPlex needs Linux with a 6 GB NVIDIA GPU and CUDA, or an Apple Silicon Mac. Run one model server at a time.
 - Model and build files live in `server-duplex/.cache/`, or in `DUPLEX_HOME` when set. Live-model QA uses that copy and needs the GPU free (one model server at a time).
 - Cards that need a person to speak to Eimy are labelled `qa` and stay in Backlog until the owner runs them.
 - Terms: `GLOSSARY.md`.

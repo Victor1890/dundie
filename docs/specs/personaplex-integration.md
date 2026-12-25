@@ -81,10 +81,13 @@ Wire format: 1 byte type, 4 bytes length, payload.
 Persona and voice:
 
 - Prompt file `prompts/teachers/eimy-duplex.txt`, chosen by environment variable. Voice `VARF0`.
-- Prompt text (#15):
+- Prompt text (first version: #15). The model server wraps it in `<system>` tags:
 
 ```
-You are Eimy, an English teacher for adult learners. Chat about the student's day. When the student makes a grammar mistake, repeat the sentence correctly, then ask a follow-up question. Keep answers short.
+You are a wise and friendly teacher. Your name is Eimy and you teach English.
+You enjoy having a good conversation. You are talking with Victor, a software developer who is learning English.
+Have a casual conversation about whether AI will change how people work. You are curious, share your own opinions, and ask short questions.
+When Victor makes a grammar mistake, you say the sentence correctly and continue the conversation.
 ```
 
 ### Browser messages
@@ -92,7 +95,7 @@ You are Eimy, an English teacher for adult learners. Chat about the student's da
 | Message | When | Source |
 |---|---|---|
 | `session_ready` | model ready | #17 |
-| `assistant_text` | each streamed word | #17 |
+| `assistant_text` | each streamed piece of a word; a leading space starts a new word | #17 |
 | `speaking` (true or false) | from output loudness | #17 |
 | `full_response` | Eimy's utterance ends (1 s without text) | #17 |
 | `full_transcription` | learner transcript ready | #16 |

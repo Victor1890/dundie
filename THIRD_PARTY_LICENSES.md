@@ -59,7 +59,7 @@ This project bundles third-party code under several licenses. Each dependency's 
 
 ---
 
-## Linux model server (Rust)
+## Model server (Rust)
 
 ### MIT or Apache License 2.0
 
