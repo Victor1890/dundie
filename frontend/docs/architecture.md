@@ -613,35 +613,30 @@ The example has three modules: `editorial`, `profile`, `stats`, and the composit
 5. Set the `@/` alias to `src/`.
 6. Add the linter config (ESLint or Biome) and run it in CI with the type check, tests and build. Add `e2e/` when the app has flows worth protecting.
 7. Add one deliberate cross-module import, confirm the linter fails, then remove it.
-8. Record the rule as a decision, for example [ADR 0001](adr/0001-routes-compose-independent-modules.md).
+8. Record the rule as a decision in `docs/adr/`.
 
 ## Worked example: this repo
 
-Next.js App Router, so the composition layer is `src/app/`. It uses `content/` and `server.ts`, and no engine.
+TanStack Start, so the composition layer is `src/routes/`. There is one module, with an engine. There is no `content/`.
 
-| Module | `index.ts` | `server.ts` |
-| --- | --- | --- |
-| `editorial` | `LatestPosts`, `EntryListPage` | entry queries, detail route, feed, sitemap, writing stats |
-| `profile` | `AboutPage`, `HomePage` | none |
-| `stats` | `StatsPage` | GitHub summary and contribution activity |
-| `utilities` | `UtilitiesPage` | none |
+| Module | `index.ts` |
+| --- | --- |
+| `voice-avatar` | `VoiceAvatarPage` |
 
 | Route | Composition |
 | --- | --- |
-| `/` | `editorial` latest posts go into the `profile` home page as UI |
-| `/stats` | `editorial` writing numbers go into the `stats` page as data |
-| `/about` | `content/` page text and the `profile` about page |
+| `/` | redirects to `/session` |
+| `/session` | `VoiceAvatarPage` inside `MainLayout` |
 
-- Domain words come from [`GLOSSARY.md`](../GLOSSARY.md).
-- `shared/` holds the app shell, theme context, metadata, date and scroll helpers.
-- Linter config: [`eslint.config.mjs`](../eslint.config.mjs), with a fixed list of module names.
+- `engine/session.ts` owns the call and gets the socket, mic and player as ports. `engine/runtime.ts` builds the real ones.
+- `store/call.store.ts` holds what the server said. Call status, mute and mic warning stay in the engine.
+- Mic and reply loudness are read per frame and never enter the store.
+- `shared/` holds the app shell, layout, `Button`, `Divider`, config and URL helpers.
+- Domain words come from [`GLOSSARY.md`](../../GLOSSARY.md).
+- Linter config: [`biome.json`](../biome.json). It blocks `shared/` from importing modules, and modules from importing each other.
 
 ## Known gaps
 
-- `profile` and `stats` import some of their own files through `@/modules/...` instead of relative paths. Rule 2 reports these.
-- `content/` imports types from `shared/` (`meta.ts`, `socialMedia.ts`). Rule 6 reports these; move the types to `content/types.ts`.
-- The ESLint config uses a fixed list of module names. Switch to the folder-based version above.
 - No CI runs the linter, the type check, the tests or the build.
-- With ESLint, `import()` is not checked. Biome checks it.
-- With Biome, a new module has no boundary rules until its entry is added to `biome.json`. Step 7 of the checklist catches this.
+- A new module has no boundary rules until its entry is added to `biome.json`. Step 7 of the checklist catches this.
 - The hot-path rule cannot be linted.

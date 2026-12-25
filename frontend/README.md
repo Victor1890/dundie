@@ -56,7 +56,8 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
-- **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio.
+- **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio. It waits 150 ms before the first chunk, so a late one does not cut the sound.
+- **Mic warnings.** `libs/mic-monitor.ts` runs in the browser only. It warns after 20 s without speech, or when the mic is too loud. It never ends a call.
 - **Endpoint.** The socket connects to `{wsUrl}/transcriptions`. The backend generates the `session_id` and sends it in `session_ready`.
 
 ### WebSocket layer
