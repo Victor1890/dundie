@@ -1,36 +1,36 @@
-# Dundie model server (Linux)
+# Dundie model server (Linux and macOS)
 
 PersonaPlex, full duplex, on `127.0.0.1:4100`. The [backend](../backend/README.md) relays each call to it.
 
-- It is a Rust program on Candle with CUDA ([ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md)).
-- macOS uses [`duplex/`](../duplex/README.md) instead.
+- It is a Rust program on Candle, with CUDA on Linux ([ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md)) and Metal on macOS.
+- macOS can also use the MLX server in [`duplex/`](../duplex/README.md). Both use port 4100, so run one at a time.
 
 ## Requirements
 
-- NVIDIA GPU with 6 GB and a driver
-- CUDA toolkit (`nvcc` on `PATH`)
 - Rust 1.88 or newer ([rustup](https://rustup.rs))
 - `curl`, `sha256sum`
-- PipeWire with `pactl`, `parec` and `pacat`, for `talk` only
+- Linux: NVIDIA GPU with 6 GB and a driver, and the CUDA toolkit (`nvcc` on `PATH`)
+- Linux, for `talk` only: PipeWire with `pactl`, `parec` and `pacat`
+- macOS: Apple Silicon
 
 ## Setup
 
 ```bash
 # from the server-duplex-rust/ directory
 cp .env.example .env       # optional
-scripts/setup-duplex.sh
+scripts/setup.sh
 ```
 
-- It builds the server into `target/`.
+- It checks the OS and runs `setup-linux.sh` (CUDA) or `setup-macos.sh` (Metal), which builds the server into `target/`.
 - It downloads about 5 GB of pinned model files and checks each against a pinned sha256.
 - The weights are under the NVIDIA Open Model License. This repo does not redistribute them.
-- The build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
+- On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
 
 ## Run
 
 ```bash
 # from the server-duplex-rust/ directory
-scripts/run-duplex.sh
+scripts/start.sh
 ```
 
 The server holds one conversation at a time.
@@ -39,8 +39,11 @@ The server holds one conversation at a time.
 
 ```bash
 # from the server-duplex-rust/ directory; Ctrl-C hangs up
-scripts/run-duplex.sh talk
+scripts/start.sh talk
 ```
+
+On a Mac, start this server, then run `venv/bin/python scripts/talk.py` in [`duplex/`](../duplex/README.md) (needs its setup).
+The rest of this section is for Linux.
 
 - It uses the running server. If none is up, it starts one and stops it after the call.
 - PipeWire's echo canceller runs during the call, so the model does not hear itself on speakers.
@@ -65,6 +68,7 @@ ssh -L 4100:127.0.0.1:4100 user@gpu-box
 ```bash
 # from the server-duplex-rust/ directory; no GPU or weights needed
 cargo test --no-default-features
+cargo test --no-default-features --features metal   # on a Mac: also checks Metal against the CPU
 ```
 
 Two tests skip unless these point at real files:

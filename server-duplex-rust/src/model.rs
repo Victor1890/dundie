@@ -599,4 +599,49 @@ mod tests {
         }
         assert!(pick(&[0.0, f32::NAN], 1.0, 2, 0.5).is_err());
     }
+
+    /// Same layer, same full ring, on both devices. The CPU also rounds its inputs to 8 bits, hence the 3%.
+    #[cfg(feature = "metal")]
+    #[test]
+    fn metal_matches_the_cpu() {
+        const W: usize = 1024;
+        let random = |shape: (usize, usize)| Tensor::randn(0f32, 0.03f32, shape, &Device::Cpu).unwrap();
+        let weights = [(3 * W, W), (W, W), (2 * W, W), (W, W)].map(random);
+        let frames: Vec<Tensor> = (0..12).map(|_| random((1, W)).unsqueeze(0).unwrap()).collect();
+        let run = |d: &Device| -> Vec<f32> {
+            let [qkv, out, gate_in, gate_out] = weights
+                .each_ref()
+                .map(|w| QTensor::quantize_onto(w, GgmlDType::Q4_0, d).unwrap());
+            let norm = Tensor::ones(W, DType::F32, d).unwrap();
+            let layer = Layer {
+                norm1: norm.clone(),
+                norm2: norm,
+                blocks: vec![Block {
+                    qkv,
+                    out,
+                    gate_in,
+                    gate_out,
+                }],
+            };
+            let cache = Cache::new(16, 8, 64, d).unwrap();
+            let step = |(f, x): (usize, &Tensor)| {
+                let rope = rope_at(f, 1, 64, d).unwrap();
+                let x = x.to_device(d).unwrap();
+                let y = layer.forward(
+                    &x,
+                    0,
+                    &cache,
+                    ring_slot(f, 8, 3),
+                    (0, (f + 1).min(8)),
+                    Some(&rope),
+                );
+                y.unwrap().flatten_all().unwrap().to_vec1::<f32>().unwrap()
+            };
+            frames.iter().enumerate().flat_map(step).collect()
+        };
+        let (cpu, gpu) = (run(&Device::Cpu), run(&Device::new_metal(0).unwrap()));
+        let sum = |v: &mut dyn Iterator<Item = f32>| v.map(|x| x * x).sum::<f32>();
+        let off = sum(&mut cpu.iter().zip(&gpu).map(|(a, b)| a - b)) / sum(&mut cpu.iter().copied());
+        assert!(off.sqrt() < 0.03, "{}", off.sqrt());
+    }
 }

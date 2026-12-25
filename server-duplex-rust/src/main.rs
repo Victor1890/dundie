@@ -40,7 +40,13 @@ fn main() -> Result<()> {
         seed,
     };
     let listener = TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("port {port}"))?;
-    let engine = model::PersonaPlex::load(&options, &Device::new_cuda(0)?)?;
+    let device = if cfg!(target_os = "macos") {
+        Device::new_metal(0)?
+    } else {
+        Device::new_cuda(0)?
+    };
+
+    let engine = model::PersonaPlex::load(&options, &device)?;
     println!("listening on {}", listener.local_addr()?);
     server::serve(engine, listener)
 }

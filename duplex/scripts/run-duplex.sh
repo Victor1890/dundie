@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start the model server on 127.0.0.1:$DUPLEX_PORT (default 4100). Run setup-duplex.sh first.
-# macOS only. Linux uses server-duplex-rust/scripts/run-duplex.sh instead.
+# macOS only. Linux uses server-duplex-rust/scripts/start.sh instead.
 # Spec: docs/specs/personaplex-integration.md section 4.
 set -euo pipefail
 
@@ -14,7 +14,7 @@ DUPLEX_PORT="${DUPLEX_PORT:-4100}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-[[ "$(uname)" == Darwin ]] || die "this server needs macOS. On Linux run server-duplex-rust/scripts/run-duplex.sh."
+[[ "$(uname)" == Darwin ]] || die "this server needs macOS. On Linux run server-duplex-rust/scripts/start.sh."
 mlx="$DUPLEX_HOME/mlx"
 python="$MLX_VENV/bin/python"
 [[ -x "$python" ]] || die "$python is missing. Run duplex/scripts/setup-duplex.sh first."

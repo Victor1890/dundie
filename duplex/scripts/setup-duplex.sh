@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # macOS (Apple Silicon): set up the pinned personaplex-mlx in a Python 3.12 venv
 # and download the PersonaPlex weights. Runs under /bin/bash 3.2.
-# Linux uses server-duplex-rust/scripts/setup-duplex.sh instead.
+# Linux uses server-duplex-rust/scripts/setup.sh instead.
 # Everything goes to $DUPLEX_HOME (default: duplex/.cache/dundie-duplex),
 # except the venv: $DUPLEX_MLX_VENV (default: duplex/venv).
 # Spec: docs/specs/personaplex-integration.md section 3.
@@ -82,7 +82,7 @@ hf_curl() {
 }
 
 check_env() {
-    [[ "$(uname)" == Darwin ]] || die "this server needs macOS. On Linux run server-duplex-rust/scripts/setup-duplex.sh."
+    [[ "$(uname)" == Darwin ]] || die "this server needs macOS. On Linux run server-duplex-rust/scripts/setup.sh."
     [[ "$(uname -m)" == arm64 ]] || die "Apple Silicon (arm64) is required."
     command -v git >/dev/null || die "git not found."
     command -v curl >/dev/null || die "curl not found."

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Rust model server with CUDA and download the pinned PersonaPlex model files.
+# Build the Rust model server (setup-linux.sh or setup-macos.sh) and download the pinned PersonaPlex model files.
 # The build goes to target/, the models to $DUPLEX_HOME (default: .cache/dundie-duplex).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
@@ -9,7 +9,6 @@ SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
 DUPLEX_HOME="${DUPLEX_HOME:-$SERVER_DIR/.cache/dundie-duplex}"
-MIN_GPU_MIB=5500 # a "6 GB" card reports 6075 to 6144 MiB
 
 # Pinned model files: "<repo> <revision> <path> <sha256>".
 PERSONA="Codes4Fun/personaplex-7b-v1-q4_k-GGUF 1685c70257e525bc6c72470eee1ab2cacff3f709"
@@ -24,18 +23,19 @@ MODEL_FILES=(
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-check_env() {
-    [[ "$(uname)" == Linux ]] || die "this server needs Linux. On a Mac run duplex/scripts/setup-duplex.sh."
-    command -v nvidia-smi >/dev/null || die "nvidia-smi not found. An NVIDIA GPU with a driver is required."
-    local mem tool
-    mem="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9)"
-    [[ -n "$mem" ]] || die "nvidia-smi found no NVIDIA GPU."
-    ((mem >= MIN_GPU_MIB)) || die "GPU has $mem MiB; at least 6 GB is required."
-    command -v nvcc >/dev/null || die "nvcc not found. Install the CUDA toolkit and put nvcc on PATH."
+check_tools() {
     command -v cargo >/dev/null || die "cargo not found. Install Rust: https://rustup.rs"
-    for tool in curl sha256sum; do
-        command -v "$tool" >/dev/null || die "$tool not found."
-    done
+    command -v curl >/dev/null || die "curl not found."
+    command -v sha256sum >/dev/null || command -v shasum >/dev/null || die "sha256sum not found."
+}
+
+# build_server: the platform script checks the GPU and builds.
+build_server() {
+    case "$(uname)" in
+    Linux) "$BASH" "$SERVER_DIR/scripts/setup-linux.sh" ;;
+    Darwin) "$BASH" "$SERVER_DIR/scripts/setup-macos.sh" ;;
+    *) die "this server needs Linux or macOS." ;;
+    esac
 }
 
 print_license_notice() {
@@ -52,7 +52,11 @@ NOTICE
 # verify_sha256 <file> <expected>; deletes the file on mismatch.
 verify_sha256() {
     local file=$1 want=$2 got
-    got="$(sha256sum "$file" | cut -d' ' -f1)"
+    if command -v sha256sum >/dev/null; then
+        got="$(sha256sum "$file" | cut -d' ' -f1)"
+    else # older macOS
+        got="$(shasum -a 256 "$file" | cut -d' ' -f1)"
+    fi
     if [[ "$got" != "$want" ]]; then
         rm -f "$file"
         echo "ERROR: checksum mismatch for $file (wanted $want, got $got). File removed." >&2
@@ -82,19 +86,19 @@ download_models() {
         mkdir -p "$(dirname "$dest")"
         url="https://huggingface.co/$repo/resolve/$rev/$path"
         echo "get $path"
-        hf_curl -fL --retry 3 -C - "${progress[@]}" -o "$dest.part" "$url" || die "download failed: $url"
+        hf_curl -fL --retry 3 -C - ${progress[@]+"${progress[@]}"} -o "$dest.part" "$url" || die "download failed: $url"
         mv "$dest.part" "$dest"
         verify_sha256 "$dest" "$sha" || exit 1
     done
 }
 
 main() {
-    check_env
+    check_tools
     print_license_notice
     echo "== model server"
-    (cd "$SERVER_DIR" && cargo build --release --locked) || die "the build failed."
+    build_server
     download_models
-    echo "Done. Models are in $DUPLEX_HOME/models. Start the server with scripts/run-duplex.sh"
+    echo "Done. Models are in $DUPLEX_HOME/models. Start the server with scripts/start.sh"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

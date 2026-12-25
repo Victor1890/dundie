@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Start the model server on 127.0.0.1:$DUPLEX_PORT (default 4100). Run setup-duplex.sh first.
-#   run-duplex.sh        the server
-#   run-duplex.sh talk   a call from the terminal; starts a server when none is up
+# Start the model server on 127.0.0.1:$DUPLEX_PORT (default 4100). Run setup.sh first.
+#   start.sh        the server
+#   start.sh talk   a call from the terminal; starts a server when none is up (Linux only)
 # Spec: docs/specs/personaplex-integration.md section 4.
 set -euo pipefail
 
@@ -16,10 +16,14 @@ VOICE="${DUPLEX_VOICE:-VARF0}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 || die "no NVIDIA GPU found. The model server needs one."
+if [[ "$(uname)" == Darwin ]]; then
+    [[ "${1:-}" != talk ]] || die "talk needs PipeWire. On a Mac start this server, then run duplex/scripts/talk.py."
+else
+    command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 || die "no NVIDIA GPU found. The model server needs one."
+fi
 for f in "$SERVER" "$CODEC" "$MODELS/personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf" \
     "$MODELS/personaplex-7b-v1-q4_k-GGUF/voices/$VOICE.gguf" "$MODELS/moshi-common/tokenizer_spm_32k_3.model"; do
-    [[ -f "$f" ]] || die "$f is missing. Run server-duplex-rust/scripts/setup-duplex.sh first."
+    [[ -f "$f" ]] || die "$f is missing. Run server-duplex-rust/scripts/setup.sh first."
 done
 
 args=(--model-dir "$MODELS" --codec "$CODEC" --port "${DUPLEX_PORT:-4100}")

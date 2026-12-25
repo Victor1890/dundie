@@ -54,7 +54,7 @@ def _install_mlx(
 def test_linux_is_sent_to_the_rust_server(tmp_path):
     _install_mlx(tmp_path / "home")
     r = _run(tmp_path, "Linux")
-    assert r.returncode != 0 and "server-duplex-rust/scripts/run-duplex.sh" in r.stderr
+    assert r.returncode != 0 and "server-duplex-rust/scripts/start.sh" in r.stderr
 
 
 def test_darwin_missing_venv_names_setup_command(tmp_path):

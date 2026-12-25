@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const TOKEN: &str = "hf_secret_token_123";
-const TOOLS: [(&str, &str); 4] = [
+/// `uname` on an Apple Silicon Mac.
+const MAC: &str = "[ \"$1\" = -m ] && echo arm64 || echo Darwin";
+const TOOLS: [(&str, &str); 5] = [
+    ("uname", "echo Linux"),
     ("nvidia-smi", "echo 6144"),
     ("nvcc", ""),
     ("cargo", ""),
@@ -34,8 +37,10 @@ impl Sandbox {
         let dir = std::env::temp_dir().join(format!("server-duplex-rust-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("bin")).unwrap();
-        for tool in "uname dirname head tr cat cut rm mv mkdir sha256sum".split(' ') {
-            symlink(Path::new("/usr/bin").join(tool), dir.join("bin").join(tool)).unwrap();
+        for tool in "dirname head tr cat cut rm mv mkdir sha256sum".split(' ') {
+            let real = ["/usr/bin", "/bin", "/sbin"].map(|d| Path::new(d).join(tool));
+            let real = real.iter().find(|p| p.exists()).expect(tool);
+            symlink(real, dir.join("bin").join(tool)).unwrap();
         }
         let s = Self(dir);
         for (tool, body) in TOOLS {
@@ -75,10 +80,7 @@ impl Sandbox {
 
     fn setup(&self) -> Output {
         let home = self.path("home");
-        self.bash(
-            &[&script("setup-duplex.sh")],
-            &[("DUPLEX_HOME", home.to_str().unwrap())],
-        )
+        self.bash(&[&script("setup.sh")], &[("DUPLEX_HOME", home.to_str().unwrap())])
     }
 
     /// A finished setup whose server prints its arguments.
@@ -105,18 +107,51 @@ fn script(name: &str) -> String {
 fn setup_names_what_is_missing() {
     let s = Sandbox::new("missing");
     for (tool, message) in [
-        ("cargo", "rustup.rs"),
         ("nvcc", "nvcc not found"),
         ("nvidia-smi", "nvidia-smi not found"),
+        ("cargo", "rustup.rs"),
     ] {
         s.without(tool);
         let (ok, _, err) = s.setup();
         assert!(!ok && err.contains(message), "{tool}: {err}");
     }
+    s.stub("cargo", "");
     s.stub("nvidia-smi", "echo 4096");
     assert!(s.setup().2.contains("6 GB"));
-    s.stub("uname", "echo Darwin");
-    assert!(s.setup().2.contains("On a Mac run duplex/scripts"));
+    s.stub("uname", "echo x86_64"); // no such OS
+    assert!(s.setup().2.contains("needs Linux or macOS"));
+    s.stub("uname", "[ \"$1\" = -m ] && echo x86_64 || echo Darwin");
+    assert!(s.setup().2.contains("Apple Silicon"));
+}
+
+#[test]
+fn a_mac_needs_no_nvidia_tools_and_builds_with_metal() {
+    let s = Sandbox::new("mac");
+    s.stub("uname", MAC);
+    s.without("nvidia-smi");
+    s.without("nvcc");
+    s.stub("cargo", "echo \"cargo $*\"");
+    let (_, out, err) = s.setup();
+    assert!(
+        out.contains("cargo build --release --locked --no-default-features --features metal\n"),
+        "{out}{err}"
+    );
+    assert!(err.contains("download failed"), "{err}"); // the shared part ran
+    s.stub("cargo", "exit 1");
+    let (ok, out, err) = s.setup();
+    assert!(
+        !ok && err.contains("the build failed") && !out.contains("get "),
+        "{out}{err}"
+    );
+
+    s.install();
+    let home = s.path("home");
+    let home = ("DUPLEX_HOME", home.to_str().unwrap());
+    let run = script("start.sh");
+    let (ok, out, err) = s.bash(&[&run], &[home]);
+    assert!(ok && out.ends_with("--port 4100\n"), "{out}{err}");
+    let (ok, _, err) = s.bash(&[&run, "talk"], &[home]);
+    assert!(!ok && err.contains("duplex/scripts/talk.py"), "{err}");
 }
 
 #[test]
@@ -155,10 +190,17 @@ fn a_bad_download_is_removed() {
         "curl",
         "while [ $# -gt 0 ]; do [ \"$1\" = -o ] && echo bad > \"$2\"; shift; done",
     );
-    let (ok, _, err) = s.setup();
-    assert!(!ok && err.contains("checksum mismatch"), "{err}");
-    let dir = s.path("home/models/personaplex-7b-v1-q4_k-GGUF");
-    assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
+    s.stub("shasum", "echo from-shasum");
+    for got in ["got 1d", "got from-shasum"] {
+        let (ok, _, err) = s.setup();
+        assert!(
+            !ok && err.contains("checksum mismatch") && err.contains(got),
+            "{err}"
+        );
+        let dir = s.path("home/models/personaplex-7b-v1-q4_k-GGUF");
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
+        s.without("sha256sum"); // older macOS
+    }
 }
 
 #[test]
@@ -166,10 +208,10 @@ fn run_before_setup_names_the_setup_script() {
     let s = Sandbox::new("no-setup");
     let home = s.path("home");
     let home = ("DUPLEX_HOME", home.to_str().unwrap());
-    let run = script("run-duplex.sh");
+    let run = script("start.sh");
     let (ok, _, err) = s.bash(&[&run], &[home]);
     assert!(
-        !ok && err.contains("server-duplex-rust/scripts/setup-duplex.sh"),
+        !ok && err.contains("server-duplex-rust/scripts/setup.sh"),
         "{err}"
     );
     s.install();
@@ -188,7 +230,7 @@ fn run_reads_the_env_file_and_the_shell_wins() {
     let vars =
         format!("# c\nexport DUPLEX_PORT=\"4123\"\nDUPLEX_VOICE = VARF0 # note\nDUPLEX_HOME='{home}'\n");
     fs::write(s.path("vars"), vars).unwrap();
-    let run = script("run-duplex.sh");
+    let run = script("start.sh");
     let (ok, out, err) = s.bash(&[&run, "--seed", "7"], &[]);
     assert!(ok, "{err}");
     assert!(
@@ -206,14 +248,14 @@ fn run_reads_the_env_file_and_the_shell_wins() {
 fn the_default_env_file_and_models_are_in_the_project_folder() {
     let s = Sandbox::new("default");
     s.install();
-    for name in ["run-duplex.sh", "load-env.sh"] {
+    for name in ["start.sh", "load-env.sh"] {
         fs::create_dir_all(s.path("copy/scripts")).unwrap();
         fs::copy(script(name), s.path("copy/scripts").join(name)).unwrap();
     }
     fs::write(s.path("copy/.env"), "DUPLEX_PORT=4123\n").unwrap();
     fs::create_dir(s.path("copy/.cache")).unwrap();
     fs::rename(s.path("home"), s.path("copy/.cache/dundie-duplex")).unwrap();
-    let run = s.path("copy/scripts/run-duplex.sh");
+    let run = s.path("copy/scripts/start.sh");
     let (ok, out, err) = s.bash(&[run.to_str().unwrap()], &[("DUNDIE_ENV_FILE", "")]);
     assert!(ok && out.ends_with("--port 4123\n"), "{out}{err}");
 }

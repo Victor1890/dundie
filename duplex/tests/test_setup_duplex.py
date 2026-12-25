@@ -25,7 +25,7 @@ def test_linux_is_sent_to_the_rust_server(tmp_path):
         capture_output=True,
         text=True,
     )
-    assert r.returncode != 0 and "server-duplex-rust/scripts/setup-duplex.sh" in r.stderr
+    assert r.returncode != 0 and "server-duplex-rust/scripts/setup.sh" in r.stderr
     assert not (tmp_path / "home").exists()
 
 
