@@ -234,10 +234,12 @@ fn main() -> Result<()> {
 
     let (socket, _server) = connect(port, &model, &stop)?;
     tell.send(socket.try_clone()?)?;
-    let _echo = EchoCancel::load(mic.as_deref(), speaker.as_deref())?;
     println!("Loading the voice and prompt...");
+    let mut echo = None; // dropped after the helpers that use its devices
     let mut helpers = vec![];
     let open = || {
+        // Only once the call is ours: loading it removes the devices of any other talk.
+        echo = Some(EchoCancel::load(mic.as_deref(), speaker.as_deref())?);
         let mut recorder = Process::start(audio("parec", MIC).stdout(Stdio::piped()))?;
         let mut player = Process::start(audio("pacat", SPEAKER).stdin(Stdio::piped()))?;
         let mic = recorder.0.stdout.take().context("no microphone stream")?;
