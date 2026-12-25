@@ -4,8 +4,8 @@
 
 ```bash
 # Clone and install
-git clone https://github.com/Victor1890/dundie-v1.git
-cd dundie-v1/backend
+git clone https://github.com/Victor1890/dundie.git
+cd dundie/backend
 scripts/setup.sh      # Linux/macOS
 
 # Install dev dependencies
@@ -25,7 +25,7 @@ pytest   # mocked, no GPU, no model server
 - **Type checking:** `mypy app`
 - **Docstrings:** Google style (Args/Returns/Yields sections)
 - **Logging:** `logging.getLogger(__name__)` per module, never `print()`
-- **Commit messages:** [Conventional Commits](https://www.conventionalcommits.org/) — `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `build:`, `test:`
+- **Commit messages:** `<emoji> [type] scope: subject`, as in the root [`AGENTS.md`](../AGENTS.md)
 
 ## Pull Request Process
 

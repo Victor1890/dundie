@@ -1,6 +1,6 @@
 # Dundie Backend
 
-Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server ([`server-duplex/`](../server-duplex/README.md), full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
+Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server ([`server-duplex/`](../server-duplex/README.md), full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes down the learner's words and sends them to the browser. Nothing is saved.
 
 ```
 Browser mic ──float32 PCM @24kHz──▶  WebSocket (:4000)  ──▶  relay  ──▶  model server (:4100)
@@ -14,9 +14,8 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 
 - **Full duplex.** Eimy hears and speaks at the same time and stops when interrupted.
 - **One call at a time.** The model server holds one call. A second connection gets an `error` with `busy`.
-- **Learner transcript.** faster-whisper `small.en` on CPU cuts the learner's audio into utterances and saves them.
+- **Learner transcript.** faster-whisper `small.en` on CPU cuts the learner's audio into utterances and sends their text. The model downloads on the first utterance.
 - **Call limits.** A time limit and a silence limit warn one minute early and end the call with a reason.
-- **Microphone warnings.** Clipping and a muted microphone are reported to the client.
 - **Health.** `GET /health` reports the model server as `up`, `busy` or `down`.
 
 ## Quick start
@@ -34,7 +33,7 @@ python -m app                 # backend on http://0.0.0.0:4000
 
 1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
 2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
-3. The backend sends `session_ready` with the `session_id` once the model is ready (about 5 to 6 s).
+3. The backend sends `session_ready` with the `session_id` once the model is ready (a few seconds).
 4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Eimy's audio as binary frames and everything else as JSON.
 
 ### Server to client messages
@@ -54,7 +53,20 @@ python -m app                 # backend on http://0.0.0.0:4000
 
 The models live in [`app/call/messages.py`](app/call/messages.py). The relay only sends the `internal_error` code.
 
-## REST endpoints
+### Inside a call
+
+| Part | What it does |
+| --- | --- |
+| `DuplexRelay` | Cuts browser audio into 80 ms frames and sends one every 80 ms, or silence when none is ready |
+| Input buffer | Holds 400 ms. Older audio is dropped and the browser gets `overloaded` |
+| `UtteranceTracker` | Sends `speaking` from Eimy's loudness, and `full_response` after 1 s without new words |
+| `LearnerTranscript` | An utterance ends after 0.7 s of quiet or at 20 s. One transcription runs and one waits |
+| `CallLimits` | Only the learner's speech resets the silence limit |
+
+- Eimy's prompt: [`app/prompts/teachers/eimy-duplex.txt`](app/prompts/teachers/eimy-duplex.txt).
+- The relay tries to connect 5 times, then waits up to 30 s for the model server to get ready.
+
+## Endpoints
 
 | Method | Path                 | Description                                                    |
 | ------ | -------------------- | -------------------------------------------------------------- |
