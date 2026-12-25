@@ -28,23 +28,6 @@ ruff check . && ruff format .
 mypy app
 ```
 
-## Repo layout
-
-```
-backend/app/
-├── main.py                  FastAPI app, lifespan, CORS, router wiring
-├── config.py                frozen dataclass config tree (AppConfig root)
-├── health/router.py         GET /health
-├── call/
-│   ├── router.py            WS /ws/transcriptions, one-call lock
-│   ├── relay.py             DuplexRelay, UtteranceTracker, probe_model_server
-│   ├── transcript.py        learner transcript: volume utterances, faster-whisper on CPU
-│   ├── limits.py            time and silence limits with warnings
-│   └── messages.py          Pydantic WebSocket message models + ErrorCode
-└── prompts/                 teachers/eimy-duplex.txt
-backend/scripts/             setup.sh, release.py
-```
-
 ## Architecture notes
 
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
