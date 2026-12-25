@@ -1,5 +1,6 @@
-//! What the server runs on and how much memory it holds, for the startup log.
+//! What the server runs on, how much memory it holds and its model, for the startup log.
 //! A value that cannot be read prints as `unknown`: this must never stop the server.
+use crate::model::{AUDIO_SAMPLING, MODEL, TEXT_SAMPLING};
 use candle_core::Device;
 use std::process::Command;
 
@@ -17,8 +18,12 @@ const TOTAL_KB: &str = if cfg!(target_os = "macos") {
 pub fn report(device: &Device) -> String {
     let os = sh(OS).unwrap_or("unknown".into());
     let used = kb(&format!("ps -o rss= -p {}", std::process::id()));
+    let ((text_temp, text_k), (audio_temp, audio_k)) = (TEXT_SAMPLING, AUDIO_SAMPLING);
     format!(
-        "os       {os} ({})\n{}\nmemory   {} used by the server, {} total",
+        "OS       {os} ({})\n{}\nMemory   {} used by the server, {} total\n\
+         Model    {MODEL}\n\
+         Text     temperature {text_temp}, top_k {text_k}\n\
+         Audio    temperature {audio_temp}, top_k {audio_k}",
         std::env::consts::ARCH,
         gpu(device),
         gb(used),
@@ -36,7 +41,7 @@ fn gpu(device: &Device) -> String {
     let name = context.as_ref().and_then(|c| c.name().ok());
     let memory = context.and_then(|c| c.mem_get_info().ok());
     format!(
-        "gpu      {} (CUDA)\nvram     {} used on the card, {} total",
+        "GPU      {} (CUDA)\nVRAM     {} used on the card, {} total",
         name.unwrap_or("unknown".into()),
         gb(memory.map(|(free, total)| total - free)),
         gb(memory.map(|(_, total)| total)),
@@ -52,7 +57,7 @@ fn gpu(device: &Device) -> String {
     #[cfg(not(feature = "metal"))]
     let memory: Option<(usize, usize)> = metal.and(None);
     format!(
-        "gpu      {} (Metal)\nunified  {} of the server's memory is on the GPU, {} usable by the GPU",
+        "GPU      {} (Metal)\nUnified  {} of the server's memory is on the GPU, {} usable by the GPU",
         sh("sysctl -n machdep.cpu.brand_string").unwrap_or("unknown".into()),
         gb(memory.map(|(used, _)| used)),
         gb(memory.map(|(_, usable)| usable)),
