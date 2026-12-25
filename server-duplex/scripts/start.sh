@@ -10,7 +10,7 @@ SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
 MODELS="${DUPLEX_HOME:-$SERVER_DIR/.cache/dundie-duplex}/models"
-SERVER="${CARGO_TARGET_DIR:-$SERVER_DIR/target}/release/server-duplex-rust"
+SERVER="${CARGO_TARGET_DIR:-$SERVER_DIR/target}/release/server-duplex"
 CODEC="$MODELS/personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors"
 VOICE="${DUPLEX_VOICE:-VARF0}"
 
@@ -23,7 +23,7 @@ else
 fi
 for f in "$SERVER" "$CODEC" "$MODELS/personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf" \
     "$MODELS/personaplex-7b-v1-q4_k-GGUF/voices/$VOICE.gguf" "$MODELS/moshi-common/tokenizer_spm_32k_3.model"; do
-    [[ -f "$f" ]] || die "$f is missing. Run server-duplex-rust/scripts/setup.sh first."
+    [[ -f "$f" ]] || die "$f is missing. Run server-duplex/scripts/setup.sh first."
 done
 
 args=(--model-dir "$MODELS" --codec "$CODEC" --port "${DUPLEX_PORT:-4100}")

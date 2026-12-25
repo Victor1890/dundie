@@ -34,7 +34,7 @@ fn executable(path: &Path, body: &str) {
 
 impl Sandbox {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("server-duplex-rust-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("server-duplex-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("bin")).unwrap();
         for tool in "dirname head tr cat cut rm mv mkdir sha256sum".split(' ') {
@@ -85,7 +85,7 @@ impl Sandbox {
 
     /// A finished setup whose server prints its arguments.
     fn install(&self) {
-        executable(&self.path("target/release/server-duplex-rust"), "echo \"$@\"");
+        executable(&self.path("target/release/server-duplex"), "echo \"$@\"");
         for f in [
             "personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors",
             "personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf",
@@ -237,7 +237,7 @@ fn a_finished_setup_starts_and_downloads_nothing_again() {
         assert!(revision.len() == 40, "not a pinned revision: {url}");
     }
 
-    executable(&s.path("target/release/server-duplex-rust"), "echo \"$@\"");
+    executable(&s.path("target/release/server-duplex"), "echo \"$@\"");
     let home = s.path("home");
     let (ok, out, err) = s.bash(&[&script("start.sh")], &[("DUPLEX_HOME", home.to_str().unwrap())]);
     assert!(ok, "{out}{err}");
@@ -254,10 +254,7 @@ fn run_before_setup_names_the_setup_script() {
     let home = ("DUPLEX_HOME", home.to_str().unwrap());
     let run = script("start.sh");
     let (ok, _, err) = s.bash(&[&run], &[home]);
-    assert!(
-        !ok && err.contains("server-duplex-rust/scripts/setup.sh"),
-        "{err}"
-    );
+    assert!(!ok && err.contains("server-duplex/scripts/setup.sh"), "{err}");
     s.install();
     let (ok, _, err) = s.bash(&[&run], &[home, ("DUPLEX_VOICE", "NATM1")]);
     assert!(!ok && err.contains("voices/NATM1.gguf is missing"), "{err}");

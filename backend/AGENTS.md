@@ -4,13 +4,13 @@ Context for AI coding agents working in `backend/`. Verify against the code: thi
 
 ## Project overview
 
-`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (full duplex), which lives in `server-duplex-rust/`. The backend is a relay:
+`dundie-backend` is a self-hosted real-time voice backend, not a library. The call runs on the **PersonaPlex** model server (full duplex), which lives in `server-duplex/`. The backend is a relay:
 
 browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Eimy's audio and words back to the browser.
 
 Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and `docs/adr/0004-rust-model-server-on-linux.md`.
 
-Model server rules, setup and the env/port/voice contract: `server-duplex-rust/AGENTS.md` and `server-duplex-rust/README.md`.
+Model server rules, setup and the env/port/voice contract: `server-duplex/AGENTS.md` and `server-duplex/README.md`.
 
 NEVER read `.env`; key names live in `.env.example`.
 

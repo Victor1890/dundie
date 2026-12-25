@@ -22,15 +22,15 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 
 | Part | Location | Job |
 |---|---|---|
-| Model server | `server-duplex-rust/` | Rust program, holds the model, localhost TCP, own scripts |
+| Model server | `server-duplex/` | Rust program, holds the model, localhost TCP, own scripts |
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
-| Scripts | `server-duplex-rust/scripts/setup.sh`, `start.sh` | build and start |
+| Scripts | `server-duplex/scripts/setup.sh`, `start.sh` | build and start |
 | Client | `frontend/src/modules/voice-avatar/` | new messages and warnings |
 
 ## 3. Build and setup (#19)
 
-- `setup.sh` builds `server-duplex-rust/` with Cargo: CUDA on Linux, Metal on macOS. `Cargo.lock` pins every dependency.
+- `setup.sh` builds `server-duplex/` with Cargo: CUDA on Linux, Metal on macOS. `Cargo.lock` pins every dependency.
 - Models go to `.cache/dundie-duplex/` in the server's folder (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
 - The server keeps the voice and persona prompt when the context wraps (#18, resolution comment).
 - It also moves them forward every 40 s, because the model breaks down once they are about 4,000 frames away.

@@ -53,7 +53,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (about 5 GB of model files)
-cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex-rust/scripts/setup.sh
+cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local
@@ -61,7 +61,7 @@ cd frontend && pnpm install && cp .env.example .env.local
 
 #### Model downloads and `HF_TOKEN`
 
-`server-duplex-rust/scripts/setup.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
+`server-duplex/scripts/setup.sh` downloads the model files from Hugging Face on both Linux and macOS and checks every file against a pinned sha256.
 
 | Variable | Platform | Needed? | Effect |
 |---|---|---|---|
@@ -69,16 +69,16 @@ cd frontend && pnpm install && cp .env.example .env.local
 
 ```bash
 export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
-server-duplex-rust/scripts/setup.sh
+server-duplex/scripts/setup.sh
 ```
 
-Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the ungated mirror `kp-forks/personaplex-7b-v1`. No Mac or GPU here? See [`server-duplex-rust/README.md`](server-duplex-rust/README.md) for a remote model server.
+Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the ungated mirror `kp-forks/personaplex-7b-v1`. No Mac or GPU here? See [`server-duplex/README.md`](server-duplex/README.md) for a remote model server.
 
 ### Run
 
 ```bash
 # Terminal 1 — model server (port 4100)
-server-duplex-rust/scripts/start.sh
+server-duplex/scripts/start.sh
 
 # Terminal 2 — backend (port 4000)
 cd backend && python -m app
@@ -101,7 +101,7 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ## Architecture
 
-Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them in `server-duplex-rust/`. No monorepo tooling; each app is installed and run from its own directory.
+Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them in `server-duplex/`. No monorepo tooling; each app is installed and run from its own directory.
 
 ```
 dundie/
@@ -114,7 +114,7 @@ dundie/
 │   │   └── prompts/         teachers/eimy-duplex.txt (persona)
 │   ├── tests/               Unit tests (mocked, no GPU)
 │   └── scripts/             setup.sh, release.py
-├── server-duplex-rust/     PersonaPlex model server — :4100
+├── server-duplex/          PersonaPlex model server — :4100
 │   ├── src/                Rust server and terminal client (Candle; CUDA or Metal)
 │   ├── scripts/            setup.sh, start.sh, load-env.sh
 │   └── tests/              script tests

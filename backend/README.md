@@ -1,6 +1,6 @@
 # Dundie Backend
 
-Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server ([`server-duplex-rust/`](../server-duplex-rust/README.md), full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
+Real-time voice backend for Eimy, the English teacher. The browser streams microphone audio over a WebSocket. The backend relays it to the **PersonaPlex** model server ([`server-duplex/`](../server-duplex/README.md), full duplex) and relays Eimy's audio and words back. A CPU faster-whisper pass writes the learner's words to the saved history.
 
 ```
 Browser mic ──float32 PCM @24kHz──▶  WebSocket (:4000)  ──▶  relay  ──▶  model server (:4100)
@@ -21,7 +21,7 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 
 ## Quick start
 
-Set up and start the model server first: [`server-duplex-rust/README.md`](../server-duplex-rust/README.md).
+Set up and start the model server first: [`server-duplex/README.md`](../server-duplex/README.md).
 
 ```bash
 # from the backend/ directory
@@ -68,7 +68,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
 | `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`                            |
-| `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`server-duplex-rust/README.md`](../server-duplex-rust/README.md) |
+| `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`server-duplex/README.md`](../server-duplex/README.md) |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
 
 ## Layout

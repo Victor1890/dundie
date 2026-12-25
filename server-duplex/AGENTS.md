@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Context for AI coding agents working in `server-duplex-rust/`, the PersonaPlex model server for Linux and macOS.
+Context for AI coding agents working in `server-duplex/`, the PersonaPlex model server for Linux and macOS.
 
 Setup, use and the env/port/voice contract: `README.md`. Do not copy them here or to `backend/`.
 
@@ -27,7 +27,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --c
 ## Layout
 
 ```
-server-duplex-rust/
+server-duplex/
 ├── scripts/          setup.sh (runs setup-linux.sh or setup-macos.sh), start.sh, load-env.sh
 ├── src/
 │   ├── main.rs       flags

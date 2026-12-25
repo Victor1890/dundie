@@ -1,6 +1,6 @@
 #!/bin/bash
 # Backend setup: a venv with uv and the Python dependencies.
-# The call itself runs on the PersonaPlex model server: see server-duplex-rust/.
+# The call itself runs on the PersonaPlex model server: see server-duplex/.
 set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,4 +24,4 @@ fi
 echo ""
 echo "=== Setup complete ==="
 echo "Activate the venv: source .venv/bin/activate"
-echo "Set up the model server: cd ../server-duplex-rust && scripts/setup.sh"
+echo "Set up the model server: cd ../server-duplex && scripts/setup.sh"

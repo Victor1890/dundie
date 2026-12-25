@@ -4,7 +4,7 @@ status: accepted
 
 # Run PersonaPlex on Linux through a Rust model server
 
-The Linux model server is now a Rust program on Candle, in `server-duplex-rust/`.
+The Linux model server is now a Rust program on Candle, in `server-duplex/`.
 It replaces the C++ server on patched moshi.cpp from ADR 0001 and speaks the same TCP protocol on `127.0.0.1:4100`.
 We chose it because it is faster, uses less GPU memory, and drops three vendored patches and two C++ forks.
 

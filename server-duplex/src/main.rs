@@ -11,7 +11,7 @@ use candle_core::Device;
 use std::{net::TcpListener, path::PathBuf};
 
 const USAGE: &str =
-    "usage: server-duplex-rust --model-dir DIR --codec FILE [--port 4100] [--context 750] [--codebooks 8] [--seed N]";
+    "usage: server-duplex --model-dir DIR --codec FILE [--port 4100] [--context 750] [--codebooks 8] [--seed N]";
 
 fn main() -> Result<()> {
     let (mut models, mut codec) = (None, None);

@@ -15,7 +15,7 @@ PersonaPlex, full duplex, on `127.0.0.1:4100`. The [backend](../backend/README.m
 ## Setup
 
 ```bash
-# from the server-duplex-rust/ directory
+# from the server-duplex/ directory
 cp .env.example .env       # optional
 scripts/setup.sh
 ```
@@ -28,7 +28,7 @@ scripts/setup.sh
 ## Run
 
 ```bash
-# from the server-duplex-rust/ directory
+# from the server-duplex/ directory
 scripts/start.sh
 ```
 
@@ -37,7 +37,7 @@ The server holds one conversation at a time.
 ## Talk to it without the backend (Linux)
 
 ```bash
-# from the server-duplex-rust/ directory; Ctrl-C hangs up
+# from the server-duplex/ directory; Ctrl-C hangs up
 scripts/start.sh talk
 ```
 
@@ -74,7 +74,7 @@ This table is the only copy of the contract between the server and the backend:
 ## Test
 
 ```bash
-# from the server-duplex-rust/ directory; no GPU or weights needed
+# from the server-duplex/ directory; no GPU or weights needed
 cargo test --no-default-features
 cargo test --no-default-features --features metal   # on a Mac: also checks Metal against the CPU
 ```

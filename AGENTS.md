@@ -10,9 +10,9 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 | Backend run (:4000) | `cd backend && python -m app` |
 | Backend test | `cd backend && uv run pytest` |
 | Backend lint, types | `cd backend && ruff check . && mypy app` |
-| Model server setup | `cd server-duplex-rust && scripts/setup.sh` |
-| Model server run (:4100) | `cd server-duplex-rust && scripts/start.sh` |
-| Model server test | `cd server-duplex-rust && cargo test --no-default-features` |
+| Model server setup | `cd server-duplex && scripts/setup.sh` |
+| Model server run (:4100) | `cd server-duplex && scripts/start.sh` |
+| Model server test | `cd server-duplex && cargo test --no-default-features` |
 | Frontend install | `cd frontend && pnpm install` |
 | Frontend run (:3000) | `cd frontend && pnpm dev` |
 | Frontend test | `cd frontend && pnpm test` |
@@ -25,8 +25,8 @@ Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + T
 |---|---|
 | `backend/app/` | pipeline server |
 | `backend/AGENTS.md` | backend rules; READ before backend work |
-| `server-duplex-rust/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS) |
-| `server-duplex-rust/AGENTS.md` | Rust server rules; READ before Rust server work |
+| `server-duplex/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS) |
+| `server-duplex/AGENTS.md` | Rust server rules; READ before Rust server work |
 | `frontend/src/` | browser client |
 | `frontend/docs/design-system-guide.md` | design system |
 | `docs/super-board/PROJECT.md` | project overview |

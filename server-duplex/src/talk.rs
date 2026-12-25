@@ -16,7 +16,7 @@ const FRAME_MS: u64 = 80;
 const LATE_MS: u64 = 400; // an interruption lands noticeably late
 const MIC: &str = "dundie_mic";
 const SPEAKER: &str = "dundie_speaker";
-const USAGE: &str = "usage: server-duplex-rust talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
+const USAGE: &str = "usage: server-duplex talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
 [--mic SOURCE] [--speaker SINK] [--model-dir DIR --codec FILE]
 The last two start a model server when none is up.";
 

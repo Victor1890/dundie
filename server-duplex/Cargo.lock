@@ -1385,7 +1385,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "server-duplex-rust"
+name = "server-duplex"
 version = "0.1.0"
 dependencies = [
  "anyhow",
