@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Rust model server (setup-linux.sh or setup-macos.sh) and download the pinned PersonaPlex model files.
-# The build goes to target/, the models to $DUPLEX_HOME (default: .cache/dundie-duplex).
+# The build goes to target/, the models to $DUPLEX_HOME (default: .cache).
 # Spec: docs/specs/personaplex-integration.md section 3.
 set -euo pipefail
 
@@ -8,7 +8,7 @@ SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # .env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
 source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
-DUPLEX_HOME="${DUPLEX_HOME:-$SERVER_DIR/.cache/dundie-duplex}"
+DUPLEX_HOME="${DUPLEX_HOME:-$SERVER_DIR/.cache}"
 
 # Pinned model files: "<repo> <revision> <path> <sha256>".
 PERSONA="Codes4Fun/personaplex-7b-v1-q4_k-GGUF 1685c70257e525bc6c72470eee1ab2cacff3f709"

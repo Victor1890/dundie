@@ -67,7 +67,7 @@ This table is the only copy of the contract between the server and the backend:
 | `DUPLEX_PORT` | backend, `start.sh` | `4100` | Server port. Same value on both sides |
 | `DUPLEX_VOICE` | backend, `start.sh` | `VARF0` | Voice name. The backend sends it when a call starts |
 | `DUPLEX_HOST` | backend | `127.0.0.1` | Address the backend connects to |
-| `DUPLEX_HOME` | `setup.sh`, `start.sh` | `.cache/dundie-duplex` in this folder | Model files |
+| `DUPLEX_HOME` | `setup.sh`, `start.sh` | `.cache` in this folder | Model files |
 | `HF_TOKEN` | `setup.sh` | unset | Optional. Helps with Hugging Face rate limits |
 | `DUNDIE_ENV_FILE` | `setup.sh`, `start.sh` | `.env` in this folder | Env file to load |
 

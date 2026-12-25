@@ -31,7 +31,7 @@ Replace the VAD, STT, LLM and TTS pipeline on `staging` with PersonaPlex 7B (q4_
 ## 3. Build and setup (#19)
 
 - `setup.sh` builds `server-duplex/` with Cargo: CUDA on Linux, Metal on macOS. `Cargo.lock` pins every dependency.
-- Models go to `.cache/dundie-duplex/` in the server's folder (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
+- Models go to `.cache/` in the server's folder (git-ignored). Each worktree gets its own copy; set `DUPLEX_HOME` to share one.
 - The server keeps the voice and persona prompt when the context wraps (#18, resolution comment).
 - It also moves them forward every 40 s, because the model breaks down once they are about 4,000 frames away.
 - It never overwrites the learner's audio (#22).

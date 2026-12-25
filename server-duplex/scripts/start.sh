@@ -9,7 +9,7 @@ SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # .env fills in what the shell has not set (DUNDIE_ENV_FILE overrides the path).
 source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
-MODELS="${DUPLEX_HOME:-$SERVER_DIR/.cache/dundie-duplex}/models"
+MODELS="${DUPLEX_HOME:-$SERVER_DIR/.cache}/models"
 SERVER="${CARGO_TARGET_DIR:-$SERVER_DIR/target}/release/server-duplex"
 CODEC="$MODELS/personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors"
 VOICE="${DUPLEX_VOICE:-VARF0}"

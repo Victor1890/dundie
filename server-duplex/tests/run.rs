@@ -57,8 +57,7 @@ fn the_default_env_file_and_models_are_in_the_project_folder() {
         fs::copy(script(name), s.path("copy/scripts").join(name)).unwrap();
     }
     fs::write(s.path("copy/.env"), "DUPLEX_PORT=4123\n").unwrap();
-    fs::create_dir(s.path("copy/.cache")).unwrap();
-    fs::rename(s.path("home"), s.path("copy/.cache/dundie-duplex")).unwrap();
+    fs::rename(s.path("home"), s.path("copy/.cache")).unwrap();
     let run = s.path("copy/scripts/start.sh");
     let (ok, out, err) = s.bash(&[run.to_str().unwrap()], &[("DUNDIE_ENV_FILE", "")]);
     assert!(ok && out.ends_with("--port 4123\n"), "{out}{err}");
