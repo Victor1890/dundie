@@ -17,4 +17,5 @@ fn report_reads_the_machine_and_survives_a_missing_gpu() {
         lines[3].starts_with("memory ") && !lines[3].contains("unknown"),
         "{report}"
     );
+    assert!(!lines[3].contains(", 0.0 GB"), "{report}");
 }
