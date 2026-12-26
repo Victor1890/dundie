@@ -1,5 +1,5 @@
 import { Phone } from "lucide-react";
-import { Button } from "@/shared/components/button";
+import { Button } from "@/shared/components/common/button";
 import type { Turn } from "../store/call.store";
 import { formatDuration } from "../utils/format";
 import { Notice } from "./Notice";

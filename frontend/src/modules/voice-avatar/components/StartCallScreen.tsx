@@ -1,5 +1,5 @@
 import { Clock, Headphones, Lock, Phone } from "lucide-react";
-import { Button } from "@/shared/components/button";
+import { Button } from "@/shared/components/common/button";
 import { Sphere } from "@/shared/components/sphere";
 import { Notice } from "./Notice";
 

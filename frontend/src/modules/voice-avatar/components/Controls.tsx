@@ -1,5 +1,5 @@
 import { Mic, MicOff, PhoneOff } from "lucide-react";
-import { Button } from "@/shared/components/button";
+import { Button } from "@/shared/components/common/button";
 
 interface CallControlsProps {
 	isMuted: boolean;
