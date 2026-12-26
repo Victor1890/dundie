@@ -18,12 +18,12 @@ export const call = createCallSession(browserPorts, {
 });
 
 export function startCall() {
-	useCallStore.getState().begin(Date.now());
+	useCallStore.getState().begin();
 	call.start();
 }
 
-/** Hang up. Pass a `notice` to explain why on the start screen. */
+/** Hang up. Pass a `notice` to explain why on the next screen. */
 export function endCall(notice: string | null = null) {
 	call.stop();
-	useCallStore.getState().end(notice);
+	useCallStore.getState().end(notice, Date.now());
 }

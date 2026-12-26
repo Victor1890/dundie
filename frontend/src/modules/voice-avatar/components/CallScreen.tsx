@@ -1,71 +1,60 @@
-import { cn } from "@/shared/utils";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { activityOf } from "../libs/activity";
+import { warningText } from "../libs/call-limits";
+import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
 import { CallControls } from "./Controls";
-import { HeroWaveCanvas } from "./HeroWaveCanvas"
-
-const NOTICE =
-	"absolute inset-x-6 mx-auto max-w-md rounded-md border border-hairline bg-card px-3 py-2 text-center text-xs text-foreground";
+import { HeroWaveCanvas } from "./HeroWaveCanvas";
+import { Notice } from "./Notice";
 
 const STATUS_TEXT = {
 	connecting: "Connecting to Eimy...",
-	listening: "Listening intently...",
-	thinking: "Thinking...",
-	speaking: "Speaking gracefully...",
+	listening: "Eimy is listening",
+	speaking: "Eimy is speaking",
 	ready: "",
 } as const;
 
 export function CallScreen() {
 	const { status, muted, micWarning } = useCallSnapshot();
 	const speaking = useCallStore((s) => s.speaking);
-	const thinking = useCallStore((s) => s.thinking);
 	const startedAt = useCallStore((s) => s.startedAt);
-	const latency = useCallStore((s) => s.latency);
 	const warning = useCallStore((s) => s.warning);
 	const overload = useCallStore((s) => s.overload);
 
-	const activity = activityOf(status, speaking, thinking);
+	const activity = activityOf(status, speaking);
+	const statusText = isSilenced(activity, muted) ? "You are muted. Unmute to talk." : STATUS_TEXT[activity];
 
 	return (
-		<div className="h-full bg-background text-foreground flex flex-col lg:flex-row w-full overflow-hidden min-h-0">
-			<div className="flex-1 flex flex-col items-center justify-between p-6 md:p-8 relative border-b lg:border-b-0 lg:border-r border-hairline bg-background min-h-0">
-				<CallStatusHud activity={activity} startedAt={startedAt} latency={latency} paused={muted} />
-
-				{micWarning && (
-					<p role="status" className={cn(NOTICE, "top-16")}>
-						{micWarning}
-					</p>
-				)}
-				{warning && (
-					<p role="alert" className={cn(NOTICE, "top-28")}>
-						{warning}
-					</p>
-				)}
-				{overload && (
-					<p role="status" className={cn(NOTICE, "top-40")}>
-						{overload}
-					</p>
-				)}
-
-				<div className="flex flex-col items-center justify-center my-auto gap-6">
-  				<HeroWaveCanvas
-  					volumeRef={call.level}
-  					outputLevelRef={call.outputLevel}
-  					activity={activity}
-  					muted={muted}
-  					label={`Dundie avatar — ${activity}`}
-  				/>
-					<p className="text-center text-xs font-medium text-muted-foreground">{STATUS_TEXT[activity]}</p>
-				</div>
-
-				<div className="w-full max-w-lg">
-					<CallControls isMuted={muted} onMute={call.toggleMute} onEndCall={() => endCall()} />
-				</div>
+		<div className="flex min-h-full flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_minmax(0,1fr)]">
+			{/* Sticky, so a warning stays in view when a small screen scrolls. */}
+			<div className="sticky top-0 z-1 flex flex-col items-center gap-2 px-gutter not-empty:pt-4 lg:static">
+				{micWarning && <Notice>{micWarning}</Notice>}
+				{warning && <Notice role="alert">{warningText(warning.reason, warning.secondsLeft, muted)}</Notice>}
+				{overload && <Notice>{overload}</Notice>}
 			</div>
+
+			<section
+				aria-label="Call"
+				className="flex shrink-0 flex-col items-center gap-5 px-gutter py-5 lg:col-start-1 lg:row-start-2 lg:overflow-y-auto lg:py-8"
+			>
+				<CallStatusHud live={status === "live"} startedAt={startedAt} paused={muted} />
+
+				<div className="my-auto flex flex-col items-center gap-4 lg:gap-6">
+					<HeroWaveCanvas
+						volumeRef={call.level}
+						outputLevelRef={call.outputLevel}
+						activity={activity}
+						muted={muted}
+						label={`Eimy and you, shown as two spheres. ${statusText}`}
+					/>
+					<p className="m-0 text-center text-xl tracking-snug lg:text-subheading lg:tracking-title">{statusText}</p>
+				</div>
+
+				<CallControls isMuted={muted} onMute={call.toggleMute} onEndCall={() => endCall()} />
+			</section>
 
 			<CallSidebar />
 		</div>

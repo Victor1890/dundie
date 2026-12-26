@@ -45,11 +45,16 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 }
 
 async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPort> {
-	const stream = await navigator.mediaDevices.getUserMedia({
-		// Auto gain stays off: it can move the system mic level during a call.
-		audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-		video: false,
-	});
+	const stream = await navigator.mediaDevices
+		.getUserMedia({
+			// Auto gain stays off: it can move the system mic level during a call.
+			audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+			video: false,
+		})
+		.catch((err: DOMException) => {
+			// The name says what the learner must fix. The message differs per browser.
+			throw new Error(err.name, { cause: err });
+		});
 	const context = new AudioContext({ sampleRate: SAMPLE_RATE });
 	const release = () => {
 		for (const track of stream.getTracks()) track.stop();

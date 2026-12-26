@@ -4,38 +4,28 @@ import { Slot } from "radix-ui";
 import { cn } from "@/shared/utils";
 
 const buttonVariants = cva(
-	"cursor-pointer inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium leading-none transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+	"inline-flex shrink-0 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-full transition hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
 	{
 		variants: {
 			variant: {
-				default: "bg-primary text-primary-foreground hover:bg-primary-active",
-				destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-				outline: "bg-card text-foreground border border-hairline hover:bg-muted",
-				secondary: "bg-card text-foreground border border-hairline-strong hover:bg-muted",
-				ghost: "text-foreground hover:bg-muted",
-				link: "text-foreground underline-offset-4 hover:underline",
+				dark: "border border-ink bg-ink text-white",
+				light: "border border-line bg-white text-ink hover:bg-warm",
 			},
 			size: {
-				default: "h-10 px-[18px] py-[10px] has-[>svg]:px-3",
-				xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-				lg: "h-11 rounded-md px-5 py-3 has-[>svg]:px-4",
-				icon: "size-10",
-				"icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-				"icon-sm": "size-8",
-				"icon-lg": "size-10",
+				md: "h-12 px-6 text-base",
+				lg: "h-14 px-8 text-lead",
 			},
 		},
 		defaultVariants: {
-			variant: "default",
-			size: "default",
+			variant: "dark",
+			size: "md",
 		},
 	},
 );
 
 type ButtonProps = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean };
 
-function Button({ className, variant = "default", size = "default", asChild = false, ...props }: ButtonProps) {
+function Button({ className, variant = "dark", size = "md", asChild = false, ...props }: ButtonProps) {
 	const Comp = asChild ? Slot.Root : "button";
 
 	return (

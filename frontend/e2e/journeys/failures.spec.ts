@@ -3,13 +3,14 @@ import { resetFake, setScenario } from "../support/scenario";
 import { expect, test } from "../support/test";
 
 const START_FAILED = "The call could not start. Try again in a moment.";
+const MIC_BLOCKED = /^Dundie needs your microphone\./;
 const BUSY = "Eimy is on another call. Try again in a moment.";
 const DROPPED = "The call ended unexpectedly.";
 
 test.beforeEach(resetFake);
 test.afterEach(resetFake);
 
-test("mic denied: the call does not start and the learner is told to try again", async ({ browser }) => {
+test("mic denied: the call does not start and the learner is told to allow it", async ({ browser }) => {
 	const context = await browser.newContext({ permissions: [] });
 	const call = new CallScreen(await context.newPage());
 	await call.open();
@@ -17,7 +18,7 @@ test("mic denied: the call does not start and the learner is told to try again",
 	// Retry the click: the dev server may serve the button before React hydrates.
 	await expect(async () => {
 		await call.startButton.click({ timeout: 1000 });
-		await expect(call.page.getByText(START_FAILED)).toBeVisible({ timeout: 2000 });
+		await expect(call.page.getByText(MIC_BLOCKED)).toBeVisible({ timeout: 2000 });
 	}).toPass({ timeout: 20_000 });
 	await expect(call.startButton).toBeVisible();
 	await context.close();
