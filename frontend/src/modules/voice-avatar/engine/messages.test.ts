@@ -15,11 +15,11 @@ beforeEach(() => {
 });
 
 describe("applyMessage", () => {
-	it("a user sentence adds a turn, records latency and starts thinking", () => {
+	it("a late learner transcript adds a turn and leaves Eimy speaking", () => {
 		state().setSpeaking(true);
 		send({ type: "full_transcription", text: "I goed home", confidence: 1, latency_ms: 120 });
 		expect(state().turns).toMatchObject([{ speaker: "you", text: "I goed home" }]);
-		expect(state()).toMatchObject({ latency: 120, thinking: true, speaking: false });
+		expect(state().speaking).toBe(true);
 	});
 
 	it("streams Eimy's words as live text, then replaces them with one turn", () => {
@@ -31,13 +31,13 @@ describe("applyMessage", () => {
 		send({ type: "full_response", text: "Nice try!", done: true, latency_ms: 90 });
 		expect(state().liveText).toBe("");
 		expect(state().turns).toMatchObject([{ speaker: "eimy", text: "Nice try!" }]);
-		expect(state().latency).toBe(90);
 	});
 
-	it("speaking ends the thinking phase", () => {
-		send({ type: "full_transcription", text: "hi", confidence: 1, latency_ms: 1 });
-		send({ type: "speaking", speaking: true });
-		expect(state()).toMatchObject({ speaking: true, thinking: false });
+	it("starts the call clock when the model is ready, not at the click", () => {
+		state().begin();
+		expect(state().startedAt).toBeNull();
+		send({ type: "session_ready", session_id: "s", latency_ms: 1 });
+		expect(state().startedAt).not.toBeNull();
 	});
 
 	it("stores grammar insights", () => {
@@ -46,8 +46,10 @@ describe("applyMessage", () => {
 	});
 
 	it("sets and clears the limit warning", () => {
+		const before = Date.now();
 		send({ type: "call_warning", reason: "silence", seconds_left: 30 });
-		expect(state().warning).toContain("30 seconds");
+		expect(state().warning?.reason).toBe("silence");
+		expect(state().warning?.endsAt).toBeGreaterThanOrEqual(before + 30_000);
 		send({ type: "call_warning_cleared" });
 		expect(state().warning).toBeNull();
 	});
@@ -77,11 +79,28 @@ describe("applyMessage", () => {
 });
 
 describe("call store", () => {
-	it("begin clears the previous call, end keeps only the reason", () => {
-		state().addTurn("you", "old");
-		state().end("bye");
-		expect(state()).toMatchObject({ turns: [], ended: "bye", startedAt: null });
-		state().begin(1000);
-		expect(state()).toMatchObject({ ended: null, startedAt: 1000 });
+	it("end keeps the transcript, the reply in progress and the call length; begin clears them", () => {
+		state().goLive(1000);
+		state().addTurn("you", "hello");
+		state().appendLive(" Hi there");
+		state().end("bye", 66_500);
+		expect(state()).toMatchObject({
+			turns: [
+				{ speaker: "you", text: "hello" },
+				{ speaker: "eimy", text: "Hi there" },
+			],
+			liveText: "",
+			ended: "bye",
+			endedAfter: 65,
+			startedAt: null,
+		});
+		state().begin();
+		expect(state()).toMatchObject({ turns: [], ended: null, endedAfter: null });
+	});
+
+	it("a call that never went live has no length", () => {
+		state().begin();
+		state().end("failed", 5000);
+		expect(state()).toMatchObject({ ended: "failed", endedAfter: null });
 	});
 });

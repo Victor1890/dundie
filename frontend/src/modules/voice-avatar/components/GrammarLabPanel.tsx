@@ -1,11 +1,5 @@
-import { ArrowRight, BookOpen, Lightbulb, Pencil } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { GrammarInsight } from "../store/call.store";
-
-const suggestionIcon = {
-	correction: Pencil,
-	vocabulary: BookOpen,
-	tip: Lightbulb,
-} as const;
 
 const suggestionLabel = {
 	correction: "Correction",
@@ -19,71 +13,47 @@ interface GrammarLabPanelProps {
 
 export function GrammarLabPanel({ insights }: GrammarLabPanelProps) {
 	return (
-		<div role="tabpanel" id="panel-insights" className="h-full overflow-y-auto p-5 space-y-4 bg-card">
-			<div className="space-y-1.5 border-b border-hairline pb-3">
-				<h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-					<BookOpen className="w-4 h-4 text-muted-foreground" />
-					Grammar insights
-				</h4>
-				<p className="text-xs text-muted-foreground">
-					Corrections and vocabulary suggestions from your live conversation.
-				</p>
-			</div>
+		<div
+			role="tabpanel"
+			id="panel-insights"
+			aria-label="Grammar Lab"
+			className="absolute inset-0 overflow-y-auto px-gutter py-6 split:px-4 lg:px-6"
+		>
+			<h2 className="m-0 text-card-title font-medium tracking-snug">Grammar insights</h2>
+			<p className="m-0 mt-1.5 text-ui text-muted">
+				Corrections and vocabulary suggestions from your live conversation.
+			</p>
 
 			{!insights.length && (
-				<div className="flex flex-col items-center justify-center py-16 text-center space-y-3 bg-card border border-hairline rounded-lg px-4">
-					<BookOpen className="w-8 h-8 text-muted-foreground/60" />
-					<div className="space-y-1">
-						<p className="text-sm font-medium text-foreground">No insights yet</p>
-						<p className="text-xs text-muted-foreground">Start speaking to see personalized feedback.</p>
-					</div>
-				</div>
+				<p className="m-0 mt-6 border-t border-dotted border-rule pt-6 text-ui text-muted">
+					No insights yet. Start speaking to see personalized feedback.
+				</p>
 			)}
 
-			<div className="space-y-3">
-				{insights.map((insight) => (
-					<div key={insight.id} className="border border-hairline rounded-lg p-3 space-y-2">
-						<div className="flex items-start gap-2">
-							<span className="text-xs font-mono text-muted-foreground shrink-0 mt-0.5">You said</span>
-							<p className="text-sm text-foreground">{insight.original}</p>
+			{insights.map((insight) => (
+				<div key={insight.id} className="mt-6 border-t border-dotted border-rule pt-6">
+					<div className="mb-2 text-xs font-medium tracking-label text-muted uppercase">You said</div>
+					<p className="m-0 text-xl leading-normal tracking-snug">{insight.original}</p>
+					{insight.corrected !== insight.original && (
+						<p className="m-0 mt-2 w-fit rounded-lg bg-accent-wash px-1.5 text-xl leading-normal font-semibold tracking-snug">
+							{insight.corrected}
+						</p>
+					)}
+
+					{insight.suggestions.map((sug) => (
+						<div key={`${sug.type}:${sug.original}:${sug.replacement}`} className="mt-4.5">
+							<span className="inline-flex min-h-8.5 flex-wrap items-center gap-x-2.5 rounded-full border border-accent-soft bg-white px-3.5 py-1 text-sm">
+								<s className="text-muted">{sug.original}</s>
+								<ArrowRight aria-hidden="true" className="size-3.5 text-accent-deep" />
+								<strong className="font-semibold">{sug.replacement}</strong>
+							</span>
+							<p className="m-0 mt-2 text-sm text-muted">
+								{suggestionLabel[sug.type]}: {sug.explanation}
+							</p>
 						</div>
-
-						{insight.corrected !== insight.original && (
-							<div className="flex items-start gap-2">
-								<ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-								<p className="text-sm text-foreground font-medium">{insight.corrected}</p>
-							</div>
-						)}
-
-						{insight.suggestions.length > 0 && (
-							<div className="space-y-1.5 pt-1">
-								{insight.suggestions.map((sug) => {
-									const Icon = suggestionIcon[sug.type];
-									return (
-										<div
-											key={`${sug.type}:${sug.original}:${sug.replacement}`}
-											className="flex items-start gap-2 text-xs"
-										>
-											<Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-											<div className="space-y-0.5">
-												<div className="flex items-center gap-1.5">
-													<span className="text-muted-foreground">{sug.original}</span>
-													<ArrowRight className="w-3 h-3 text-muted-foreground" />
-													<span className="font-medium text-foreground">{sug.replacement}</span>
-													<span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] font-medium uppercase">
-														{suggestionLabel[sug.type]}
-													</span>
-												</div>
-												<p className="text-muted-foreground">{sug.explanation}</p>
-											</div>
-										</div>
-									);
-								})}
-							</div>
-						)}
-					</div>
-				))}
-			</div>
+					))}
+				</div>
+			))}
 		</div>
 	);
 }

@@ -7,11 +7,11 @@ Browser client for the Dundie voice assistant. Talk to Eimy, your AI English tea
 - **Real-time bidirectional audio.** Mic captured at 24 kHz float32 via `AudioWorklet`, sent as binary WS frames. Eimy's audio arrives as binary frames and plays through `AudioPlaybackService` with gapless scheduling.
 - **Call engine.** `engine/` owns the call lifecycle (socket, mic, player) as plain TypeScript behind ports, so it is tested without a browser. React reads it through `useCallSnapshot`.
 - **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, an outbound queue and pluggable parsers. Reconnect is available but off for the call: a dropped call ends and the learner starts a new one.
-- **Live avatar.** `HeroWaveCanvas` is a glowing orb ringed by Canvas2D waves. The rings follow mic volume while you talk and pulse while Eimy speaks.
+- **Live avatar.** `HeroWaveCanvas` shows Eimy as an apricot sphere ringed by Canvas2D waves, and the learner as a small sage sphere. The rings and the sage sphere follow the mic while you talk; the rings swell while Eimy speaks.
 - **Live transcript.** `Transcript` lists the turns of the call (`You` and `Eimy`). Eimy's words appear as they arrive.
 - **Grammar Lab panel.** Sidebar tab with grammar and vocabulary suggestions from `grammar_insight` messages. The backend does not send them now (Grammar Lab was removed from it), so the tab stays empty.
 - **Call limits.** Warnings and end-of-call notices for the time and silence limits (`call_warning`, `call_ended`), plus a mic warning when no sound arrives.
-- **Dark Spotify-inspired design system.** Tailwind CSS v4 + shadcn/ui (new-york, neutral baseColor) with semantic `oklch` tokens. No light theme. Full reference in [`docs/design-system-guide.md`](docs/design-system-guide.md).
+- **Dundie design system.** Cream paper, ink type and one apricot sphere, on Tailwind CSS v4. Light theme only. Full reference in [`DESIGN.md`](DESIGN.md).
 - **React Compiler.** `babel-plugin-react-compiler` enabled via Vite plugin for automatic memoization.
 
 ## Quick Start
@@ -51,10 +51,14 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell: `<html className="dark">`, hardcoded dark mode, TanStack Devtools panel.
 - **Config** (`src/shared/config.ts`) reads `DD_BACKEND_URL` and `DD_WS_BASE_URL` once and builds the WebSocket base URL.
 - **Call engine** (`src/modules/voice-avatar/engine/`):
-  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `connecting` → `live`), mute and mic warning. No browser APIs.
+  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `connecting` → `live`, with `permission` while the browser asks for the mic), mute and mic warning. No browser APIs.
   - `runtime.ts`: `browserPorts`, the real WebSocket, mic (`getUserMedia` + `AudioWorklet`) and player.
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
+- **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. While the browser asks, the call screen shows "Allow your microphone".
+- **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
+- **What to expect.** The start screen says the call uses the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
+- **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
 - **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio. It waits 150 ms before the first chunk, so a late one does not cut the sound.
 - **Mic warnings.** `libs/mic-monitor.ts` runs in the browser only. It warns after 20 s without speech, or when the mic is too loud. It never ends a call.
@@ -71,7 +75,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 
 ### State
 
-One Zustand store, `call.store.ts`, holds what the server told us: `turns`, `liveText`, `insights`, `latency`, `speaking`, `thinking`, `warning`, `overload`, `ended`, `startedAt`. Call status, mute and mic warning live in the engine.
+One Zustand store, `call.store.ts`, holds what the server told us: `turns`, `liveText`, `insights`, `speaking`, `warning`, `overload`, `startedAt`, and `ended` and `endedAfter` once a call is over. `turns` stay after the call so the learner can review them; the next call clears them. Call status, mute and mic warning live in the engine.
 
 ## WebSocket Protocol
 
@@ -85,11 +89,11 @@ Binary `ArrayBuffer` frames: `Float32Array` PCM, **24 kHz**, mono, 4096-sample c
 
 | `type`                 | Store action                                                 |
 | ---------------------- | ------------------------------------------------------------ |
-| `session_ready`        | _(none)_, the call goes `live`                                |
-| `full_transcription`   | add a `you` turn, set latency, `thinking`                    |
+| `session_ready`        | the call goes `live` and its clock starts                     |
+| `full_transcription`   | add a `you` turn                                             |
 | `assistant_text`       | append to Eimy's live text                                   |
 | `speaking`             | set `speaking`                                               |
-| `full_response`        | add an `eimy` turn, clear live text, set latency             |
+| `full_response`        | add an `eimy` turn, clear live text                          |
 | `grammar_insight`      | add an insight                                               |
 | `overloaded`           | flash an overload notice                                     |
 | `call_warning`         | show the warning; `call_warning_cleared` hides it            |
@@ -131,15 +135,14 @@ pnpm e2e          # Playwright journeys in e2e/, local only
 
 ## Design System
 
-Dark, Spotify-inspired. Documented in [`docs/design-system-guide.md`](docs/design-system-guide.md).
+Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`](DESIGN.md); read it before UI work.
 
-- **Tailwind CSS v4** via `@tailwindcss/vite` (no `tailwind.config.js` — CSS-first config in `src/shared/styles/globals.css`).
-- **shadcn/ui** (new-york style, `neutral` baseColor, `cssVariables: true`). `components.json` points at `@/shared/components`.
-- **Radix UI** primitives via the `radix-ui` umbrella package.
-- **Semantic tokens**: `--background`, `--card`, `--muted`, `--foreground`, `--primary`, `--destructive`, etc. — all `oklch`. Light values exist but the root is dark by default and `<html className="dark">` in `RootDocument`.
+- **Tokens** live in `src/shared/styles/globals.css` (Tailwind CSS v4, no `tailwind.config.js`). The top part is the same theme as the website; app-only styles go below the marker comment. Use the token classes: `bg-cream`, `text-ink`, `border-line`, `rounded-card`.
+- **Two columns**: use the `split:` variant, not `lg:`. It also matches landscape windows from 40rem wide, such as a phone on its side or a zoomed laptop.
+- **New type size?** Add its name to `src/shared/utils/functions/cn.ts` too, or `cn()` reads it as a color.
+- **Font**: Inter Variable, self-hosted from `src/shared/styles/fonts/` and preloaded in `src/routes/__root.tsx`.
+- **Shared parts**: `Button` (`dark`, `light`) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.
 - **Icons**: `lucide-react`.
-
-The design-system guide has token tables, dark-mode notes, layout patterns, and a migration table from the old `--player-*` custom variables.
 
 ## Known Limitations
 

@@ -1,34 +1,25 @@
 import { cn } from "@/shared/utils";
 import { useActiveSeconds } from "../hooks/useCall";
-import { ACTIVITY_STYLE, type Activity } from "../libs/activity";
-import { formatDuration, formatLatency } from "../utils/format";
-import { ConversationActivity } from "./ConversationActivity";
+import { formatDuration } from "../utils/format";
 
 interface CallStatusHudProps {
-	activity: Activity;
+	/** The model answered and the call is running. */
+	live: boolean;
 	startedAt: number | null;
-	latency: number;
 	/** The call clock stops while the user is muted. */
 	paused: boolean;
 }
 
-export function CallStatusHud({ activity, startedAt, latency, paused }: CallStatusHudProps) {
-	const { label, cssVar, bgColor } = ACTIVITY_STYLE[activity];
+export function CallStatusHud({ live, startedAt, paused }: CallStatusHudProps) {
 	const seconds = useActiveSeconds(startedAt, paused);
 
 	return (
-		<div className="w-full flex items-center justify-between">
-			<ConversationActivity label={label} color={`var(${cssVar})`} bgColor={bgColor} />
-
-			<div className="flex items-center gap-4 text-xs font-mono text-muted-foreground">
-				<span
-					className={cn(paused ? "text-muted-foreground" : "text-foreground")}
-					title={paused ? "Paused while muted" : undefined}
-				>
-					{formatDuration(seconds)}
-				</span>
-				<span>Latency: {formatLatency(latency)}ms</span>
-			</div>
+		<div className="flex w-full items-center gap-2 text-sm text-muted tabular-nums">
+			<span aria-hidden="true" className={cn("size-2 rounded-full", live && !paused ? "bg-accent" : "bg-taupe")} />
+			<span className={cn(!paused && "text-ink")} title={paused ? "Paused while muted" : undefined}>
+				{formatDuration(seconds)}
+			</span>
+			{paused && <span>Paused while muted</span>}
 		</div>
 	);
 }

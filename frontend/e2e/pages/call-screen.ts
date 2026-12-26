@@ -24,7 +24,7 @@ export class CallScreen {
 		this.startButton = page.getByRole("button", { name: "Start Call" });
 		this.muteButton = page.getByRole("button", { name: "Mute" });
 		this.endButton = page.getByRole("button", { name: "End call" });
-		this.speakingText = page.getByText("Speaking gracefully...");
+		this.speakingText = page.getByText("Eimy is speaking", { exact: true });
 	}
 
 	/** Install the audio spy, then open the call page. */
