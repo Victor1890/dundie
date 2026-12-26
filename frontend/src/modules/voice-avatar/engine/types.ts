@@ -1,7 +1,10 @@
 import type { MicWarning } from "../libs/mic-monitor";
 
-/** `connecting` lasts until the server sends `session_ready` (the model takes a few seconds). */
-export type CallStatus = "idle" | "connecting" | "live";
+/**
+ * `connecting` lasts until the server sends `session_ready` (the model takes a few seconds).
+ * `permission` interrupts it while the browser asks for the mic.
+ */
+export type CallStatus = "idle" | "connecting" | "permission" | "live";
 
 export interface Suggestion {
 	type: "correction" | "vocabulary" | "tip";
@@ -54,8 +57,11 @@ export interface MicPort {
 /** The only doors to the real runtime. The engine never touches a browser API. */
 export interface CallPorts {
 	openSocket: (handlers: SocketHandlers) => SocketPort;
-	/** Resolves once the mic is live. `onChunk` gets each block of 24 kHz samples. */
-	openMic: (onChunk: (samples: Float32Array) => void) => Promise<MicPort>;
+	/**
+	 * Resolves once the mic is live. `onChunk` gets each block of 24 kHz samples.
+	 * `onAsk` runs if the browser has to ask the learner first.
+	 */
+	openMic: (onChunk: (samples: Float32Array) => void, onAsk: () => void) => Promise<MicPort>;
 	/** Starts reply playback. Called from the user's click, so the browser allows audio. */
 	openPlayer: () => PlayerPort;
 	now: () => number;

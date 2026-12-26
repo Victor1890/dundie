@@ -123,10 +123,12 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 ## 8. Client
 
 - Handles the messages in section 5 (`engine/messages.ts`).
+- Open the microphone before the socket, so an unanswered permission prompt does not hold the one call.
 - Show a connecting state until `session_ready`.
 - Keep `echoCancellation` on for microphone capture (#20).
 - The Grammar Lab tab stays, and stays empty.
-- Call warnings: show on screen 1 minute before an ending, then show the reason after it.
+- Call warnings: count down on screen from 1 minute before an ending, then show the reason after it.
+- One notice at a time: a call warning first, then the microphone warning, then overload.
 
 Microphone warnings (#25), detected in the browser only, never ending a call:
 

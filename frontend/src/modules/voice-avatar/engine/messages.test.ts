@@ -46,8 +46,10 @@ describe("applyMessage", () => {
 	});
 
 	it("sets and clears the limit warning", () => {
+		const before = Date.now();
 		send({ type: "call_warning", reason: "silence", seconds_left: 30 });
-		expect(state().warning).toEqual({ reason: "silence", secondsLeft: 30 });
+		expect(state().warning?.reason).toBe("silence");
+		expect(state().warning?.endsAt).toBeGreaterThanOrEqual(before + 30_000);
 		send({ type: "call_warning_cleared" });
 		expect(state().warning).toBeNull();
 	});

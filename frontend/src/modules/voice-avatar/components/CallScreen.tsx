@@ -1,9 +1,9 @@
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { activityOf } from "../libs/activity";
-import { warningText } from "../libs/call-limits";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
+import { CallLimitNotice } from "./CallLimitNotice";
 import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
 import { CallControls } from "./Controls";
@@ -25,15 +25,22 @@ export function CallScreen() {
 	const overload = useCallStore((s) => s.overload);
 
 	const activity = activityOf(status, speaking);
-	const statusText = isSilenced(activity, muted) ? "You are muted. Unmute to talk." : STATUS_TEXT[activity];
+	const askingMic = status === "permission";
+	const statusText = askingMic
+		? "Allow your microphone"
+		: isSilenced(activity, muted)
+			? "You are muted. Unmute to talk."
+			: STATUS_TEXT[activity];
 
 	return (
 		<div className="flex min-h-full flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_minmax(0,1fr)]">
-			{/* Sticky, so a warning stays in view when a small screen scrolls. */}
-			<div className="sticky top-0 z-1 flex flex-col items-center gap-2 px-gutter not-empty:pt-4 lg:static">
-				{micWarning && <Notice>{micWarning}</Notice>}
-				{warning && <Notice role="alert">{warningText(warning.reason, warning.secondsLeft, muted)}</Notice>}
-				{overload && <Notice>{overload}</Notice>}
+			{/* One notice at a time, most urgent first. Sticky, so it stays in view when a small screen scrolls. */}
+			<div className="sticky top-0 z-1 flex flex-col items-center px-gutter not-empty:pt-4 lg:static">
+				{warning ? (
+					<CallLimitNotice key={warning.endsAt} {...warning} muted={muted} />
+				) : (
+					(micWarning || overload) && <Notice>{micWarning ?? overload}</Notice>
+				)}
 			</div>
 
 			<section
@@ -50,7 +57,14 @@ export function CallScreen() {
 						muted={muted}
 						label={`Eimy and you, shown as two spheres. ${statusText}`}
 					/>
-					<p className="m-0 text-center text-xl tracking-snug lg:text-subheading lg:tracking-title">{statusText}</p>
+					<div className="text-center">
+						<p className="m-0 text-xl tracking-snug lg:text-subheading lg:tracking-title">{statusText}</p>
+						{askingMic && (
+							<p role="status" className="m-0 mt-2 max-w-85 text-ui text-muted">
+								Your browser is asking to use it. The call starts when you allow it.
+							</p>
+						)}
+					</div>
 				</div>
 
 				<CallControls isMuted={muted} onMute={call.toggleMute} onEndCall={() => endCall()} />

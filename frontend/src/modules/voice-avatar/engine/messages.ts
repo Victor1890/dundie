@@ -34,7 +34,7 @@ export function applyMessage(message: TextMessage, ctx: MessageContext, store = 
 			store.flashOverload(OVERLOADED_TEXT);
 			break;
 		case "call_warning":
-			store.setWarning({ reason: message.reason, secondsLeft: message.seconds_left });
+			store.setWarning({ reason: message.reason, endsAt: Date.now() + message.seconds_left * 1000 });
 			break;
 		case "call_warning_cleared":
 			store.setWarning(null);

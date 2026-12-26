@@ -44,6 +44,28 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		set({ status: "connecting" });
 		player = ports.openPlayer();
 
+		const onAsk = () => {
+			if (mine === epoch) set({ status: "permission" });
+		};
+		// Mic first: the backend takes one call at a time, so an unanswered prompt must not hold it.
+		ports.openMic(onChunk, onAsk).then(
+			(opened) => {
+				if (mine !== epoch) {
+					opened.close();
+					return;
+				}
+				mic = opened;
+				opened.setEnabled(!snapshot.muted);
+				connect(mine);
+			},
+			(err: unknown) => {
+				if (mine === epoch) events.onError(err instanceof Error ? err.message : "unknown");
+			},
+		);
+	}
+
+	function connect(mine: number) {
+		set({ status: "connecting" });
 		socket = ports.openSocket({
 			onOpen: () => {
 				if (mine === epoch) socketOpen = true;
@@ -66,20 +88,6 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 				if (mine === epoch) events.onError(message);
 			},
 		});
-
-		ports.openMic(onChunk).then(
-			(opened) => {
-				if (mine !== epoch) {
-					opened.close();
-					return;
-				}
-				mic = opened;
-				opened.setEnabled(!snapshot.muted);
-			},
-			(err: unknown) => {
-				if (mine === epoch) events.onError(err instanceof Error ? err.message : "unknown");
-			},
-		);
 	}
 
 	function stop(reason = "Call stopped") {

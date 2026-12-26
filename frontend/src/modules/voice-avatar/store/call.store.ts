@@ -29,7 +29,7 @@ interface CallState {
 	insights: GrammarInsight[];
 	speaking: boolean;
 	/** Heads-up before a call limit. */
-	warning: { reason: CallLimitReason; secondsLeft: number } | null;
+	warning: { reason: CallLimitReason; endsAt: number } | null;
 	overload: string | null;
 	/** Why the last call ended. Null when the learner hung up. */
 	ended: string | null;

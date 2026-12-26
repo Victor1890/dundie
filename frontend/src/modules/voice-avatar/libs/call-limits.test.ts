@@ -12,6 +12,12 @@ describe("call limit messages", () => {
 	it("warns about the time limit", () => {
 		expect(warningText("time_limit", 60)).toContain("time limit");
 	});
+	it("counts down in good English", () => {
+		expect(warningText("time_limit", 60)).toContain("in 1 minute");
+		expect(warningText("time_limit", 2)).toContain("in 2 seconds");
+		expect(warningText("time_limit", 1)).toContain("in 1 second ");
+		expect(warningText("time_limit", 0)).toContain("will end now");
+	});
 	it("names the reason after the call ends", () => {
 		expect(endedText("silence")).toContain("did not hear you");
 		expect(endedText("time_limit")).toContain("time limit");

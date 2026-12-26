@@ -7,7 +7,7 @@ const WHY: Record<CallLimitReason, string> = {
 
 export function warningText(reason: CallLimitReason, secondsLeft: number, muted = false): string {
 	const s = Math.max(Math.round(secondsLeft), 0);
-	const when = s >= 60 ? "in 1 minute" : `in ${s} seconds`;
+	const when = s >= 60 ? "in 1 minute" : s === 0 ? "now" : `in ${s} ${s === 1 ? "second" : "seconds"}`;
 	if (reason === "silence" && muted) return `You are muted. The call will end ${when} unless you unmute and speak.`;
 	return reason === "silence"
 		? `We cannot hear you. The call will end ${when} unless you speak.`

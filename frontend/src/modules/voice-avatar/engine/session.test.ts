@@ -12,6 +12,8 @@ let player: {
 	close: Mock<PlayerPort["close"]>;
 };
 let micOpens: number;
+let socketOpens: number;
+let askMic: () => void;
 let resolveMic: (mic: MicPort) => void;
 let rejectMic: (err: Error) => void;
 let onChunk: (samples: Float32Array) => void;
@@ -25,10 +27,12 @@ function make() {
 		now: () => clock,
 		openPlayer: () => player,
 		openSocket: (h) => {
+			socketOpens++;
 			handlers = h;
 			return socket;
 		},
-		openMic: (cb) => {
+		openMic: (cb, onAsk) => {
+			askMic = onAsk;
 			micOpens++;
 			onChunk = cb;
 			return new Promise<MicPort>((res, rej) => {
@@ -42,9 +46,20 @@ function make() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+/** Start a call and allow the mic, so the socket opens. */
+async function dial() {
+	const s = make();
+	s.start();
+	const mic = fakeMic();
+	resolveMic(mic);
+	await flush();
+	return { s, mic };
+}
+
 beforeEach(() => {
 	clock = 0;
 	micOpens = 0;
+	socketOpens = 0;
 	socket = { send: vi.fn<SocketPort["send"]>(), close: vi.fn<SocketPort["close"]>() };
 	player = {
 		enqueue: vi.fn<PlayerPort["enqueue"]>(),
@@ -55,10 +70,15 @@ beforeEach(() => {
 });
 
 describe("call session: lifecycle", () => {
-	it("goes idle, connecting, live on session_ready, idle", () => {
+	it("goes idle, connecting, permission, connecting, live on session_ready, idle", async () => {
 		const s = make();
 		expect(s.getSnapshot().status).toBe("idle");
 		s.start();
+		expect(s.getSnapshot().status).toBe("connecting");
+		askMic();
+		expect(s.getSnapshot().status).toBe("permission");
+		resolveMic(fakeMic());
+		await flush();
 		expect(s.getSnapshot().status).toBe("connecting");
 		handlers.onOpen();
 		expect(s.getSnapshot().status).toBe("connecting");
@@ -70,17 +90,15 @@ describe("call session: lifecycle", () => {
 		expect(player.close).toHaveBeenCalledTimes(1);
 	});
 
-	it("reports a socket close before session_ready as a failed start", () => {
-		const s = make();
-		s.start();
+	it("reports a socket close before session_ready as a failed start", async () => {
+		await dial();
 		handlers.onClose();
 		expect(events.onError).toHaveBeenCalledTimes(1);
 		expect(errorText(events.onError.mock.calls[0][0], false)).toBe("The call could not start. Try again in a moment.");
 	});
 
-	it("reports a socket close mid-call as an unexpected end", () => {
-		const s = make();
-		s.start();
+	it("reports a socket close mid-call as an unexpected end", async () => {
+		const { s } = await dial();
 		handlers.onOpen();
 		handlers.onMessage(ready);
 		handlers.onClose();
@@ -90,20 +108,22 @@ describe("call session: lifecycle", () => {
 		);
 	});
 
-	it("ignores a socket close after stop", () => {
-		const s = make();
-		s.start();
+	it("ignores a socket close after stop", async () => {
+		const { s } = await dial();
 		handlers.onOpen();
 		s.stop();
 		handlers.onClose();
 		expect(events.onError).not.toHaveBeenCalled();
 	});
 
-	it("opens one mic and one socket when start is called twice", () => {
+	it("opens one mic and one socket when start is called twice", async () => {
 		const s = make();
 		s.start();
 		s.start();
+		resolveMic(fakeMic());
+		await flush();
 		expect(micOpens).toBe(1);
+		expect(socketOpens).toBe(1);
 	});
 
 	it("notifies subscribers on change and stops after unsubscribe", () => {
@@ -120,6 +140,14 @@ describe("call session: lifecycle", () => {
 });
 
 describe("call session: late results from a cancelled call", () => {
+	it("ignores a late mic prompt after stop", () => {
+		const s = make();
+		s.start();
+		s.stop();
+		askMic();
+		expect(s.getSnapshot().status).toBe("idle");
+	});
+
 	it("closes a mic that finishes opening after stop", async () => {
 		const s = make();
 		s.start();
@@ -146,18 +174,35 @@ describe("call session: late results from a cancelled call", () => {
 		expect(current.close).not.toHaveBeenCalled();
 	});
 
-	it("drops a mic error and socket events that arrive after stop", async () => {
+	it("drops a mic error that arrives after stop", async () => {
 		const s = make();
 		s.start();
-		const old = handlers;
 		const reject = rejectMic;
 		s.stop();
 		reject(new Error("denied"));
-		old.onMessage(ready);
-		old.onMessage({ type: "speaking", speaking: true });
 		await flush();
 		expect(events.onError).not.toHaveBeenCalled();
+		expect(s.getSnapshot().status).toBe("idle");
+	});
+
+	it("drops socket events that arrive after stop", async () => {
+		const { s } = await dial();
+		s.stop();
+		handlers.onMessage(ready);
+		handlers.onMessage({ type: "speaking", speaking: true });
 		expect(events.onMessage).not.toHaveBeenCalled();
+		expect(s.getSnapshot().status).toBe("idle");
+	});
+
+	it("does not connect until the mic is allowed, or when the learner gives up first", async () => {
+		const s = make();
+		s.start();
+		await flush();
+		expect(socketOpens).toBe(0);
+		s.stop();
+		resolveMic(fakeMic());
+		await flush();
+		expect(socketOpens).toBe(0);
 		expect(s.getSnapshot().status).toBe("idle");
 	});
 
@@ -172,13 +217,9 @@ describe("call session: late results from a cancelled call", () => {
 
 describe("call session: audio path", () => {
 	async function live() {
-		const s = make();
-		s.start();
+		const call = await dial();
 		handlers.onOpen();
-		const mic = fakeMic();
-		resolveMic(mic);
-		await flush();
-		return { s, mic };
+		return call;
 	}
 
 	it("reads the reply level from the player, and 0 with no call", async () => {
@@ -195,9 +236,8 @@ describe("call session: audio path", () => {
 		expect(s.level.current).toBeCloseTo(0.4, 5);
 	});
 
-	it("does not send before the socket opens", () => {
-		const s = make();
-		s.start();
+	it("does not send before the socket opens", async () => {
+		await dial();
 		onChunk(new Float32Array(64).fill(0.1));
 		expect(socket.send).not.toHaveBeenCalled();
 	});
@@ -234,9 +274,8 @@ describe("call session: audio path", () => {
 		expect(s.level.current).toBe(0);
 	});
 
-	it("plays audio frames itself and does not forward them", () => {
-		const s = make();
-		s.start();
+	it("plays audio frames itself and does not forward them", async () => {
+		await dial();
 		const audio = new ArrayBuffer(8);
 		handlers.onMessage({ type: "audio", audio });
 		expect(player.enqueue).toHaveBeenCalledWith(audio);
@@ -245,17 +284,15 @@ describe("call session: audio path", () => {
 });
 
 describe("call session: messages and mic warning", () => {
-	it("forwards text messages", () => {
-		const s = make();
-		s.start();
+	it("forwards text messages", async () => {
+		await dial();
 		const msg: ServerMessage = { type: "assistant_text", text: "hi" };
 		handlers.onMessage(msg);
 		expect(events.onMessage).toHaveBeenCalledWith(msg);
 	});
 
-	it("warns about a silent mic only after session_ready, using the injected clock", () => {
-		const s = make();
-		s.start();
+	it("warns about a silent mic only after session_ready, using the injected clock", async () => {
+		const { s } = await dial();
 		handlers.onOpen();
 		clock = 30_000;
 		onChunk(new Float32Array(64));
