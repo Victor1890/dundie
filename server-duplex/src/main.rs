@@ -37,6 +37,6 @@ fn main() -> Result<()> {
 
     let engine = model::PersonaPlex::load(&options, &device)?;
     println!("{}", system::report(&device));
-    println!("listening on {}", listener.local_addr()?);
+    println!("Listening on {}", listener.local_addr()?);
     server::serve(engine, listener)
 }
