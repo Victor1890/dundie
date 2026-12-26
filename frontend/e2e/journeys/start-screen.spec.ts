@@ -1,0 +1,69 @@
+import { CallScreen } from "../pages/call-screen";
+import { expect, test } from "../support/test";
+
+test("waiting for the mic stays on the start screen, and Cancel goes back", async ({ page }) => {
+	// A permission prompt that nobody answers.
+	await page.addInitScript(() => {
+		navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+	});
+	const call = new CallScreen(page);
+	await call.open();
+
+	const waiting = page.getByRole("button", { name: "Waiting for microphone" });
+	// Retry the click: the dev server may serve the button before React hydrates.
+	await expect(async () => {
+		await call.startButton.click({ timeout: 1000 });
+		await expect(waiting).toBeVisible({ timeout: 2000 });
+	}).toPass({ timeout: 20_000 });
+	await expect(waiting).toHaveAttribute("aria-disabled", "true");
+	await expect(call.endButton).toBeHidden();
+
+	await page.getByRole("button", { name: "Cancel" }).click();
+	await expect(call.startButton).toBeFocused();
+	await expect(page.getByRole("button", { name: "Cancel" })).toBeHidden();
+});
+
+test("the example conversations switch and play turn by turn", async ({ page }) => {
+	await new CallScreen(page).open();
+	const play = page.getByRole("button", { name: "Play example" });
+
+	await expect(async () => {
+		await page.getByRole("tab", { name: "Interrupt her" }).click({ timeout: 1000 });
+		await expect(page.getByText("You let it sim")).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
+
+	await play.click();
+	const answer = page.getByText("To cook slowly, just below boiling.");
+	await expect(answer).toHaveCSS("opacity", "0");
+	await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+	await expect(answer).toHaveCSS("opacity", "1", { timeout: 7000 });
+	await expect(play).toBeVisible({ timeout: 5000 });
+});
+
+for (const answer of ["Cancel", "blocked"] as const) {
+	test(`a second call that stops at the mic keeps the last transcript: ${answer}`, async ({ page }) => {
+		const call = new CallScreen(page);
+		await call.open();
+		await call.start();
+		await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
+		await call.endButton.click();
+		await expect(page.getByText("You talked for")).toBeVisible();
+
+		await page.evaluate(() => {
+			navigator.mediaDevices.getUserMedia = () =>
+				new Promise((_, reject) => {
+					window.addEventListener("block-mic", () => reject(new DOMException("", "NotAllowedError")));
+				});
+		});
+		await call.startButton.click();
+		const heading = page.getByRole("heading", { level: 1 });
+		await expect(heading).toBeFocused();
+		await expect(heading).toHaveAccessibleName(/choose Allow/);
+
+		if (answer === "Cancel") await page.getByRole("button", { name: "Cancel" }).click();
+		else await page.evaluate(() => window.dispatchEvent(new Event("block-mic")));
+		await expect(page.getByText("You talked for")).toBeVisible();
+		await expect(call.turn("Eimy")).toContainText("Hello I am Eimy");
+		await expect(page.getByText(/^Dundie needs your microphone/)).toBeVisible({ visible: answer === "blocked" });
+	});
+}

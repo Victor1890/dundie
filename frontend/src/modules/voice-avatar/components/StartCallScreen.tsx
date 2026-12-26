@@ -1,67 +1,92 @@
-import { Clock, Headphones, Lock, Phone } from "lucide-react";
+import { useRef, useState } from "react";
 import { Button } from "@/shared/components/common/button";
-import { Sphere } from "@/shared/components/sphere";
-import { Notice } from "./Notice";
+import { TextButton } from "@/shared/components/common/text-button";
+import { cn } from "@/shared/utils";
+import { ExampleConversation } from "./ExampleConversation";
 
-const EXPECT = [
-	{ icon: Headphones, text: "Dundie uses your microphone. Headphones and a quiet room help." },
-	// shortcut: the backend's default limits, copied. Read them from the server if anyone changes CALL_*_LIMIT_S.
-	{ icon: Clock, text: "A call lasts up to 15 minutes. It ends sooner if you are silent for 3 minutes." },
-	{ icon: Lock, text: "Calls are not saved." },
+const IDEAS = [
+	"Hi Eimy! Can I tell you about my day?",
+	"Hi Eimy! Can we practice an interview?",
+	"Hi Eimy! Ask me about my hobbies.",
+	"Hi Eimy! Let me describe a movie.",
 ];
 
 interface StartCallScreenProps {
-	onStartCall: () => void;
+	/** The browser is opening the mic, and may be asking the learner to allow it. */
+	waiting: boolean;
+	/** Why the last call did not start. */
 	notice?: string | null;
+	onStartCall: () => void;
+	onCancel: () => void;
 }
 
-export function StartCallScreen({ onStartCall, notice }: StartCallScreenProps) {
-	return (
-		<div className="flex min-h-full flex-col justify-center gap-[clamp(1.25rem,6vh,3.5rem)] px-gutter py-[clamp(1rem,5vh,2.5rem)]">
-			<div
-				aria-hidden="true"
-				className="flex items-center justify-between text-[min(17.5vw,22vh,var(--text-display))] leading-none font-light tracking-huge text-line select-none"
-			>
-				<div className="flex items-center">
-					Eimy
-					<Sphere variant="apricot" pulse className="ml-[-0.2em] size-[1em]" />
-				</div>
-				<div className="ml-auto flex items-center">
-					<Sphere variant="sage" className="z-1 mr-[-0.2em] size-[.46em]" />
-					You
-				</div>
-			</div>
+export function StartCallScreen({ waiting, notice, onStartCall, onCancel }: StartCallScreenProps) {
+	const [idea, setIdea] = useState(0);
+	const startRef = useRef<HTMLButtonElement>(null);
 
-			<div className="flex flex-wrap items-start justify-between gap-x-14 split:flex-nowrap gap-y-6">
-				<div className="min-w-0 shrink grow basis-80">
-					<h1
-						id="start-title"
-						tabIndex={-1}
-						aria-labelledby={notice ? "start-title start-notice" : undefined}
-						className="m-0 outline-none text-headline leading-[1.02] font-normal tracking-display"
+	return (
+		<div className="@container px-gutter py-[clamp(.75rem,2.6vh,1.5rem)]">
+			{/* Wide: the example fills the page, and the call button sits in the empty space under its first line. */}
+			<div className="flex flex-col lg:grid lg:grid-cols-[35cqw_1fr] lg:grid-rows-[auto_calc(3.875rem+234*100cqw/1200)_auto_1fr]">
+				<h1
+					id="start-title"
+					tabIndex={-1}
+					aria-labelledby={waiting || notice ? "start-title start-note" : undefined}
+					className="col-span-full m-0 mb-2 text-lead font-normal tracking-[-0.01em] outline-none"
+				>
+					Talk with Eimy, your AI English teacher. She fixes your English as you speak.
+				</h1>
+
+				<ExampleConversation className="lg:col-span-full lg:row-span-3 lg:row-start-2" />
+
+				{/* Sticky, so starting a call never scrolls out of reach on a small screen. */}
+				<div className="sticky bottom-0 z-2 -mx-1 flex flex-col items-start bg-cream px-1 pt-3 pb-2 lg:static lg:col-start-1 lg:row-start-3 lg:bg-transparent lg:pt-0">
+					<Button
+						ref={startRef}
+						size="lg"
+						aria-disabled={waiting}
+						onClick={() => {
+							if (!waiting) onStartCall();
+						}}
+						className="font-medium aria-disabled:translate-y-0 aria-disabled:cursor-default aria-disabled:border-sand aria-disabled:bg-sand aria-disabled:text-muted sm:h-16 sm:px-10 sm:text-xl sm:tracking-[-0.01em]"
 					>
-						Start a call
-						<span className="block text-stone">with Eimy.</span>
-					</h1>
-				</div>
-				<div className="flex min-w-0 shrink basis-lead flex-col items-start gap-6">
-					<p className="m-0 mt-2 text-lead leading-[1.6] text-muted">
-						Eimy is your AI English teacher. Say hello to start, and she answers you in real time. You can interrupt her
-						at any moment.
-					</p>
-					{notice && <Notice id="start-notice">{notice}</Notice>}
-					<Button onClick={onStartCall} size="lg">
-						<Phone className="size-5" />
-						Start call
+						{waiting ? "Waiting for microphone…" : "Start call"}
 					</Button>
-					<ul aria-label="What to expect" className="m-0 flex list-none flex-col gap-2 p-0 text-ui text-muted">
-						{EXPECT.map(({ icon: Icon, text }) => (
-							<li key={text} className="flex items-start gap-2.5">
-								<Icon aria-hidden="true" strokeWidth={1.8} className="mt-0.5 size-4.5 shrink-0" />
-								{text}
-							</li>
-						))}
-					</ul>
+					<div className="flex flex-wrap items-center gap-x-5 lg:flex-col lg:items-start">
+						<p
+							id="start-note"
+							role="status"
+							className={cn("m-0 mt-2 lg:mt-3", waiting || notice ? "text-ink" : "text-muted")}
+						>
+							{waiting
+								? "If asked, choose Allow, so Eimy can hear you."
+								: (notice ?? "Your browser may ask to use your microphone.")}
+						</p>
+						{waiting && (
+							<TextButton
+								onClick={() => {
+									onCancel();
+									startRef.current?.focus();
+								}}
+							>
+								Cancel
+							</TextButton>
+						)}
+					</div>
+				</div>
+
+				{/* `z-1` keeps it clickable: the example's empty space covers it. */}
+				<div className="flex flex-col items-start pt-4 lg:z-1 lg:col-start-1 lg:row-start-4">
+					<p className="m-0 text-muted">Not sure how to begin? Say this:</p>
+					<p aria-live="polite" className="m-0 text-[1.1875rem] tracking-[-0.015em]">
+						“{IDEAS[idea]}”
+					</p>
+					<TextButton onClick={() => setIdea((idea + 1) % IDEAS.length)}>Another idea</TextButton>
+					{/* shortcut: the backend's default limits, copied. Read them from the server if anyone changes CALL_*_LIMIT_S. */}
+					<p className="m-0 mt-3 text-ui text-muted">
+						A call lasts up to 15 minutes, ends after 3 minutes of silence, is not saved, and works best with headphones
+						in a quiet room.
+					</p>
 				</div>
 			</div>
 		</div>

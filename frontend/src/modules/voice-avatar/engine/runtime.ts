@@ -46,17 +46,9 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 	};
 }
 
-/** Runs `onAsk` if the browser is about to ask for the mic. Browsers that cannot tell stay quiet. */
-async function watchPrompt(onAsk: () => void, isWaiting: () => boolean) {
-	const permission = await navigator.permissions?.query({ name: "microphone" }).catch(() => null);
-	if (permission?.state === "prompt" && isWaiting()) onAsk();
-}
-
-async function openMic({ onChunk, onAsk, onLost, onPaused }: MicHandlers): Promise<MicPort> {
+async function openMic({ onChunk, onLost, onPaused }: MicHandlers): Promise<MicPort> {
 	// Browsers hide the mic on a plain http:// page. Some in-app browsers never have it.
 	if (!navigator.mediaDevices) throw new Error(window.isSecureContext ? "NoMicSupport" : "InsecurePage");
-	let waiting = true;
-	void watchPrompt(onAsk, () => waiting);
 	const stream = await navigator.mediaDevices
 		.getUserMedia({
 			// Auto gain stays off: it can move the system mic level during a call.
@@ -66,9 +58,6 @@ async function openMic({ onChunk, onAsk, onLost, onPaused }: MicHandlers): Promi
 		.catch((err: DOMException) => {
 			// The name says what the learner must fix. The message differs per browser.
 			throw new Error(err.name, { cause: err });
-		})
-		.finally(() => {
-			waiting = false;
 		});
 	const context = new AudioContext({ sampleRate: SAMPLE_RATE });
 	const stopWatching = keepRunning(context, onPaused);

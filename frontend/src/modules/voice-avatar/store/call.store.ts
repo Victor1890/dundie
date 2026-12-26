@@ -22,7 +22,7 @@ let overloadTimer: ReturnType<typeof setTimeout> | undefined;
 interface CallState {
 	/** When the model was ready, so the clock matches the server's limits. */
 	startedAt: number | null;
-	/** Kept after the call for review, until the next one starts. */
+	/** Kept after the call for review, until the next one connects. */
 	turns: Turn[];
 	/** Eimy's words for the reply in progress. */
 	liveText: string;
@@ -33,7 +33,7 @@ interface CallState {
 	overload: string | null;
 	/** Why the last call ended. Null when the learner hung up. */
 	ended: string | null;
-	/** Length of the last call in seconds. Null when it never went live. */
+	/** Length of the last call in seconds. Null when it never went live. A new call that stops before its mic opens leaves it as it was. */
 	endedAfter: number | null;
 
 	begin: () => void;
@@ -77,7 +77,7 @@ export const useCallStore = create<CallState>((set) => ({
 			...INITIAL,
 			turns: s.liveText ? [...s.turns, { id: crypto.randomUUID(), speaker: "eimy", text: s.liveText }] : s.turns,
 			ended: notice,
-			endedAfter: s.startedAt === null ? null : Math.max(0, Math.floor((now - s.startedAt) / 1000)),
+			endedAfter: s.startedAt === null ? s.endedAfter : Math.max(0, Math.floor((now - s.startedAt) / 1000)),
 		}));
 	},
 

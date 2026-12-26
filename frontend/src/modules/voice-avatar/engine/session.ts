@@ -43,7 +43,7 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 	function start() {
 		if (snapshot.status !== "idle") return;
 		const mine = ++epoch;
-		set({ status: "connecting" });
+		set({ status: "permission" });
 		allowSleep = ports.keepAwake();
 		player = ports.openPlayer((paused) => {
 			if (mine === epoch) setPaused("player", paused);
@@ -58,9 +58,6 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 				monitor.push(samples, ports.now());
 				level.current = snapshot.muted ? 0 : micLevel(samples);
 				if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
-			},
-			onAsk: () => {
-				if (mine === epoch && !socket) set({ status: "permission" });
 			},
 			// Unplugged headset: go on with the mic the system picks next. With none left, this ends the call.
 			onLost: () => {
@@ -92,6 +89,7 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 	}
 
 	function connect(mine: number) {
+		events.onConnect();
 		set({ status: "connecting" });
 		socket = ports.openSocket({
 			onOpen: () => {

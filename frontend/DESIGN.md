@@ -106,7 +106,7 @@ Dundie looks like a printed page with one warm light on it. The page is cream, t
 | Lines | `line` solid borders, `rule` dotted separators, `umber` borders on ink |
 | On ink | `white` headings, `cream` body, `line` lead text, `taupe` second heading line and labels |
 | Accent | `accent` live dots, bars, cursor line; `accent-soft` chip border; `accent-tint` and `accent-peach` highlights; `accent-wash` corrected word; `accent-deep` links in long text and small arrows; `accent-orb` gradient highlight |
-| Second voice | `sage-pale`, `sage`, `sage-deep`: the user's sphere only |
+| Second voice | `sage-pale`, `sage`, `sage-deep`: the user's sphere, and `sage-deep` for the user's words beside it |
 
 `primary` is an alias of `ink`, included because the format requires it. It has no CSS variable.
 

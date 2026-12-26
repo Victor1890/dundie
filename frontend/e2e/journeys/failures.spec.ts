@@ -4,7 +4,7 @@ import { expect, test } from "../support/test";
 
 const START_FAILED = "The call could not start. Try again in a moment.";
 const MIC_BLOCKED = /^Dundie needs your microphone\./;
-const BUSY = "Eimy is on another call. Try again in a moment.";
+const BUSY = "Eimy is on another call. Try again in a moment, or try an example while you wait.";
 const DROPPED = "The call ended unexpectedly.";
 
 test.beforeEach(resetFake);
@@ -29,9 +29,11 @@ test("backend busy: the learner is told Eimy is on another call", async ({ page 
 	const call = new CallScreen(page);
 	await call.open();
 
-	await call.start();
-
-	await expect(call.page.getByText(BUSY)).toBeVisible({ timeout: 10_000 });
+	// Not `call.start()`: the answer comes so fast that the call screen may never be seen.
+	await expect(async () => {
+		await call.startButton.click({ timeout: 1000 });
+		await expect(call.page.getByText(BUSY)).toBeVisible({ timeout: 2000 });
+	}).toPass({ timeout: 20_000 });
 	await expect(call.startButton).toBeVisible();
 });
 

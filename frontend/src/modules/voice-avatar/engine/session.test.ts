@@ -25,11 +25,14 @@ let socketOpens: number;
 let micHandlers: MicHandlers;
 let pausePlayer: (paused: boolean) => void;
 let allowSleep: Mock<() => void>;
-let askMic: () => void;
 let resolveMic: (mic: MicPort) => void;
 let rejectMic: (err: Error) => void;
 let onChunk: (samples: Float32Array) => void;
-let events: { onMessage: Mock<CallEvents["onMessage"]>; onError: Mock<CallEvents["onError"]> };
+let events: {
+	onConnect: Mock<CallEvents["onConnect"]>;
+	onMessage: Mock<CallEvents["onMessage"]>;
+	onError: Mock<CallEvents["onError"]>;
+};
 
 const fakeMic = () => ({ setEnabled: vi.fn<MicPort["setEnabled"]>(), close: vi.fn<MicPort["close"]>() });
 const ready: ServerMessage = { type: "session_ready", session_id: "x", latency_ms: 1 };
@@ -49,7 +52,6 @@ function make() {
 		},
 		openMic: (h) => {
 			micHandlers = h;
-			askMic = h.onAsk;
 			micOpens++;
 			onChunk = h.onChunk;
 			return new Promise<MicPort>((res, rej) => {
@@ -84,19 +86,23 @@ beforeEach(() => {
 		level: vi.fn<PlayerPort["level"]>(() => 0.6),
 		close: vi.fn<PlayerPort["close"]>(),
 	};
-	events = { onMessage: vi.fn<CallEvents["onMessage"]>(), onError: vi.fn<CallEvents["onError"]>() };
+	events = {
+		onConnect: vi.fn<CallEvents["onConnect"]>(),
+		onMessage: vi.fn<CallEvents["onMessage"]>(),
+		onError: vi.fn<CallEvents["onError"]>(),
+	};
 });
 
 describe("call session: lifecycle", () => {
-	it("goes idle, connecting, permission, connecting, live on session_ready, idle", async () => {
+	it("goes idle, permission, connecting, live on session_ready, idle", async () => {
 		const s = make();
 		expect(s.getSnapshot().status).toBe("idle");
 		s.start();
-		expect(s.getSnapshot().status).toBe("connecting");
-		askMic();
 		expect(s.getSnapshot().status).toBe("permission");
+		expect(events.onConnect).not.toHaveBeenCalled();
 		resolveMic(fakeMic());
 		await flush();
+		expect(events.onConnect).toHaveBeenCalledTimes(1);
 		expect(s.getSnapshot().status).toBe("connecting");
 		handlers.onOpen();
 		expect(s.getSnapshot().status).toBe("connecting");
@@ -158,14 +164,6 @@ describe("call session: lifecycle", () => {
 });
 
 describe("call session: late results from a cancelled call", () => {
-	it("ignores a late mic prompt after stop", () => {
-		const s = make();
-		s.start();
-		s.stop();
-		askMic();
-		expect(s.getSnapshot().status).toBe("idle");
-	});
-
 	it("closes a mic that finishes opening after stop", async () => {
 		const s = make();
 		s.start();
@@ -309,7 +307,6 @@ describe("call session: interruptions", () => {
 		s.toggleMute();
 		micHandlers.onLost();
 		expect(mic.close).toHaveBeenCalledTimes(1);
-		askMic();
 		expect(s.getSnapshot().status).toBe("live");
 		const next = fakeMic();
 		resolveMic(next);

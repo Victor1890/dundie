@@ -3,7 +3,7 @@ import { CallAnnouncer } from "../components/CallAnnouncer";
 import { CallEndedScreen } from "../components/CallEndedScreen";
 import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
-import { call, startCall } from "../engine";
+import { call, endCall, startCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { useCallStore } from "../store/call.store";
 
@@ -13,7 +13,8 @@ export function VoiceAvatarPage() {
 	const endedAfter = useCallStore((s) => s.endedAfter);
 	const turns = useCallStore((s) => s.turns);
 
-	const screen = status !== "idle" ? "call" : endedAfter === null ? "start" : "ended";
+	const waiting = status === "permission";
+	const screen = waiting ? "start" : status !== "idle" ? "call" : endedAfter === null ? "start" : "ended";
 
 	const screenRef = useRef<HTMLDivElement>(null);
 	const lastScreen = useRef(screen);
@@ -34,7 +35,9 @@ export function VoiceAvatarPage() {
 			{/* A new key per screen, so each one opens scrolled to the top. */}
 			<div key={screen} ref={screenRef} className="h-full overflow-x-hidden overflow-y-auto">
 				{screen === "call" && <CallScreen />}
-				{screen === "start" && <StartCallScreen onStartCall={startCall} notice={ended} />}
+				{screen === "start" && (
+					<StartCallScreen waiting={waiting} notice={ended} onStartCall={startCall} onCancel={() => endCall()} />
+				)}
 				{screen === "ended" && (
 					<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />
 				)}

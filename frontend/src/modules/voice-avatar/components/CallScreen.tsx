@@ -31,14 +31,11 @@ export function CallScreen() {
 	const live = status === "live";
 	const soundPaused = live && audioPaused;
 	const hint = soundPaused ? SOUND_PAUSED.hint : callHint(status, silenced, started);
-	const statusText =
-		status === "permission"
-			? "Allow your microphone"
-			: soundPaused
-				? SOUND_PAUSED.status
-				: silenced
-					? "You are muted. Unmute to talk."
-					: STATUS_TEXT[activity];
+	const statusText = soundPaused
+		? SOUND_PAUSED.status
+		: silenced
+			? "You are muted. Unmute to talk."
+			: STATUS_TEXT[activity];
 
 	// Leaving the page ends the call for good. Let the browser ask first.
 	useEffect(() => {

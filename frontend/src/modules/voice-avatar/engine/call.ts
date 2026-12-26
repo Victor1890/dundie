@@ -6,6 +6,8 @@ import { createCallSession } from "./session";
 
 /** The one call of this tab. */
 export const call = createCallSession(browserPorts, {
+	// Not on the click: until the mic is open, the learner can still go back to the last call.
+	onConnect: () => useCallStore.getState().begin(),
 	onMessage: (message) =>
 		applyMessage(message, {
 			wasLive: () => call.getSnapshot().status === "live",
@@ -18,7 +20,6 @@ export const call = createCallSession(browserPorts, {
 });
 
 export function startCall() {
-	useCallStore.getState().begin();
 	call.start();
 }
 

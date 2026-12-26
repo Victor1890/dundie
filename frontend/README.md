@@ -51,13 +51,14 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell: the grain filter for the spheres, and TanStack Devtools in dev only. Page title, description and link preview are in `src/routes/__root.tsx`.
 - **Config** (`src/shared/config.ts`) reads `DD_BACKEND_URL` and `DD_WS_BASE_URL` once and builds the WebSocket base URL.
 - **Call engine** (`src/modules/voice-avatar/engine/`):
-  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `connecting` → `live`, with `permission` while the browser asks for the mic), mute and mic warning. No browser APIs.
+  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `permission` until the mic is open → `connecting` → `live`), mute and mic warning. No browser APIs.
   - `runtime.ts`: `browserPorts`, the real WebSocket, mic (`getUserMedia` + `AudioWorklet`) and player.
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
-- **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. While the browser asks, the call screen shows "Allow your microphone".
+- **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. The start screen stays until the mic is open, and says "Waiting for microphone…" with a Cancel button.
 - **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
-- **What to expect.** The start screen says the call uses the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
+- **Example conversations.** `ExampleConversation` shows three short exchanges on the start screen, and plays them turn by turn. They are fixed text, not a real call.
+- **What to expect.** The start screen says the call may ask for the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
 - **Call clock.** It keeps running while the learner is muted, because the server's time limit does too.
 - **Transcript scrolling.** The list follows new words, until the learner scrolls up to reread. It follows again once they are back at the end.
 - **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
@@ -145,7 +146,7 @@ Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`
 - **Two columns**: use the `split:` variant, not `lg:`. It also matches landscape windows from 40rem wide, such as a phone on its side or a zoomed laptop.
 - **New type size?** Add its name to `src/shared/utils/functions/cn.ts` too, or `cn()` reads it as a color.
 - **Font**: Inter Variable, self-hosted from `src/shared/styles/fonts/` and preloaded in `src/routes/__root.tsx`.
-- **Shared parts**: `Button` (`dark`, `light`) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.
+- **Shared parts**: `Button` (`dark`, `light`), `TextButton` (underlined text, for actions beside the main one) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.
 - **Error pages**: `NotFoundPage` and `ErrorPage` in `src/shared/components/message-page.tsx`, set as router defaults.
 - **Icons**: `lucide-react`.
 

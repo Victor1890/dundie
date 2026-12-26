@@ -13,7 +13,7 @@ const MIC_ERRORS = new Map([
 export function errorText(message: string, started = false): string {
 	const mic = MIC_ERRORS.get(message);
 	if (mic) return mic;
-	if (message === "busy") return "Eimy is on another call. Try again in a moment.";
+	if (message === "busy") return "Eimy is on another call. Try again in a moment, or try an example while you wait.";
 	return started ? "The call ended unexpectedly." : "The call could not start. Try again in a moment.";
 }
 

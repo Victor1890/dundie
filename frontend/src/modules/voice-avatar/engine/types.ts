@@ -1,10 +1,10 @@
 import type { MicWarning } from "../libs/mic-monitor";
 
 /**
- * `connecting` lasts until the server sends `session_ready` (the model takes a few seconds).
- * `permission` interrupts it while the browser asks for the mic.
+ * `permission` lasts until the mic is open: the browser may have to ask the learner first.
+ * `connecting` then lasts until the server sends `session_ready` (the model takes a few seconds).
  */
-export type CallStatus = "idle" | "connecting" | "permission" | "live";
+export type CallStatus = "idle" | "permission" | "connecting" | "live";
 
 export interface Suggestion {
 	type: "correction" | "vocabulary" | "tip";
@@ -52,8 +52,6 @@ export interface PlayerPort {
 export interface MicHandlers {
 	/** Each block of 24 kHz samples. */
 	onChunk: (samples: Float32Array) => void;
-	/** The browser has to ask the learner first. */
-	onAsk: () => void;
 	/** The mic stopped for good: unplugged, or no longer allowed. */
 	onLost: () => void;
 	onPaused: (paused: boolean) => void;
@@ -77,6 +75,8 @@ export interface CallPorts {
 }
 
 export interface CallEvents {
+	/** The mic is open and the call starts connecting. */
+	onConnect: () => void;
 	/** Every message except `audio`, which the engine plays itself. */
 	onMessage: (message: TextMessage) => void;
 	onError: (message: string) => void;

@@ -16,9 +16,8 @@ export const SOUND_PAUSED = { status: "The sound is paused", hint: "Tap anywhere
 export function statusAnnouncement(status: CallStatus, muted: boolean): string {
 	switch (status) {
 		case "idle":
+		case "permission": // The start screen says this itself.
 			return "";
-		case "permission":
-			return "Allow your microphone. The call starts when you allow it.";
 		case "connecting":
 			return "Connecting to Eimy...";
 		case "live":
@@ -29,8 +28,6 @@ export function statusAnnouncement(status: CallStatus, muted: boolean): string {
 /** What to do next, under the status. Gone once anyone has spoken: nothing decides who goes first, so we ask the learner to. */
 export function callHint(status: CallStatus, silenced: boolean, started: boolean): string | null {
 	switch (status) {
-		case "permission":
-			return "Your browser is asking to use it. The call starts when you allow it.";
 		case "connecting":
 			return "This takes a few seconds. Then say hello.";
 		case "live":
