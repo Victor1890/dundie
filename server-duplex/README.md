@@ -96,7 +96,8 @@ Once the model is loaded, it prints the OS, the GPU, the memory in use and the m
 - `Memory`: main memory held by the server, and the machine's total.
 - `VRAM` (NVIDIA): memory in use on the whole card, other programs included.
 - `Unified` (macOS): the part of `Memory` that the GPU uses. Do not add the two: Apple Silicon has no separate VRAM.
-- A call can use more than these startup numbers. A value that cannot be read shows as `unknown`.
+- `Now`: the last line updates every 2 s with the server's memory and the GPU memory (`VRAM` or `Unified` above). It shows in a terminal only, never in a log file.
+- A value that cannot be read shows as `unknown`.
 - `Text` and `Audio`: how the model picks its words and its voice. The values are constants in `src/model.rs`.
 
 ## Talk to it without the backend (Linux)

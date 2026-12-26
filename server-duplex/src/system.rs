@@ -1,8 +1,10 @@
-//! What the server runs on, how much memory it holds and its model, for the startup log.
+//! What the server runs on, how much memory it holds and its model, for the startup log and the live line.
 //! A value that cannot be read prints as `unknown`: this must never stop the server.
 use crate::model::{AUDIO_SAMPLING, MODEL, TEXT_SAMPLING};
 use candle_core::Device;
+use std::io::{stdout, IsTerminal, Write};
 use std::process::Command;
+use std::time::Duration;
 
 const OS: &str = if cfg!(target_os = "macos") {
     r#"echo "macOS $(sw_vers -productVersion)""#
@@ -37,31 +39,70 @@ pub fn report(device: &Device) -> String {
     )
 }
 
-/// CUDA counts the whole card, so other programs are in the number too.
+/// Keeps one terminal line with the memory in use. Prints nothing when the output is not a terminal.
+pub fn watch(device: Device) {
+    if !stdout().is_terminal() {
+        return;
+    }
+    std::thread::spawn(move || loop {
+        // The cursor waits on the empty line above the numbers, so an error message does not mix with them.
+        // Line wrap is off while they print: a wrapped line would not be erased.
+        let line = format!("\r\x1b[J\n\x1b[?7l{}\x1b[?7h\x1b[A\r", live(&device));
+        let mut out = stdout();
+        if out.write_all(line.as_bytes()).and_then(|_| out.flush()).is_err() {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    });
+}
+
+pub fn live(device: &Device) -> String {
+    let place = if cfg!(feature = "cuda") { "card" } else { "GPU" };
+    format!(
+        "Now      {} used by the server, {} on the {place}",
+        gb(kb(USED_KB)),
+        gb(gpu_memory(device).map(|(used, _)| used)),
+    )
+}
+
+/// Used and total bytes. CUDA counts the whole card, so other programs are in the number too.
+#[cfg(feature = "cuda")]
+fn gpu_memory(device: &Device) -> Option<(usize, usize)> {
+    let stream = device.as_cuda_device().ok()?.cuda_stream();
+    let (free, total) = stream.context().mem_get_info().ok()?;
+    Some((total - free, total))
+}
+
+/// Used and usable bytes. Apple Silicon has no VRAM: the GPU takes its share of the main memory.
+#[cfg(all(feature = "metal", not(feature = "cuda")))]
+fn gpu_memory(device: &Device) -> Option<(usize, usize)> {
+    let d = device.as_metal_device().ok()?;
+    Some((d.current_allocated_size(), d.recommended_max_working_set_size()))
+}
+
+#[cfg(not(any(feature = "cuda", feature = "metal")))]
+fn gpu_memory(_: &Device) -> Option<(usize, usize)> {
+    None
+}
+
 #[cfg(feature = "cuda")]
 fn gpu(device: &Device) -> String {
-    let context = device
+    let name = device
         .as_cuda_device()
         .ok()
-        .map(|d| d.cuda_stream().context().clone());
-    let name = context.as_ref().and_then(|c| c.name().ok());
-    let memory = context.and_then(|c| c.mem_get_info().ok());
+        .and_then(|d| d.cuda_stream().context().name().ok());
+    let memory = gpu_memory(device);
     format!(
         "GPU      {} (CUDA)\nVRAM     {} used on the card, {} total",
         name.unwrap_or("unknown".into()),
-        gb(memory.map(|(free, total)| total - free)),
+        gb(memory.map(|(used, _)| used)),
         gb(memory.map(|(_, total)| total)),
     )
 }
 
-/// Apple Silicon has no VRAM: the GPU takes its share of the main memory.
 #[cfg(not(feature = "cuda"))]
 fn gpu(device: &Device) -> String {
-    let metal = device.as_metal_device().ok();
-    #[cfg(feature = "metal")]
-    let memory = metal.map(|d| (d.current_allocated_size(), d.recommended_max_working_set_size()));
-    #[cfg(not(feature = "metal"))]
-    let memory: Option<(usize, usize)> = metal.and(None);
+    let memory = gpu_memory(device);
     format!(
         "GPU      {} (Metal)\nUnified  {} of the server's memory is on the GPU, {} usable by the GPU",
         sh("sysctl -n machdep.cpu.brand_string").unwrap_or("unknown".into()),
