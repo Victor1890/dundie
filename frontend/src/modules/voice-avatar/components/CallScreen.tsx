@@ -63,7 +63,8 @@ export function CallScreen() {
 						muted={muted}
 						label={`Eimy and you, shown as two spheres. ${statusText}`}
 					/>
-					<div className="text-center">
+					{/* Room for a hint, so the sphere stays put when the hint goes. */}
+					<div className="text-center lg:min-h-23">
 						<p className="m-0 text-xl tracking-snug lg:text-subheading lg:tracking-title">{statusText}</p>
 						{hint && <p className="m-0 mt-2 max-w-85 text-ui text-muted">{hint}</p>}
 					</div>

@@ -55,7 +55,7 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 
 - `uv run ruff check .`: 2 E402 errors in `backend/tests/test_relay.py`.
 - `uv run mypy app`: 16 errors, 13 of them imports it cannot find.
-- `pnpm check`: 2 format errors, in `CallScreen.tsx` and `engine/messages.test.ts`. It also reports files in `playwright-report/` after an e2e run; `pnpm exec biome check src e2e` skips those.
+- `pnpm check`: clean, except for files in `playwright-report/` after an e2e run; `pnpm exec biome check src e2e` skips those.
 
 ## Where things live
 

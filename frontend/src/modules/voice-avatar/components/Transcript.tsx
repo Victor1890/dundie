@@ -16,19 +16,28 @@ export function Transcript({ turns, liveText = "", ended = false }: TranscriptPr
 	const scrollRef = useRef<HTMLElement>(null);
 	const shown = liveText ? [...turns, { id: "live", speaker: "eimy" as const, text: liveText }] : turns;
 
-	// New words are what moves the list.
+	// Follow new words, until the learner scrolls up to reread. Back at the end, follow again.
+	const following = useRef(true);
+	const lastTop = useRef(0);
+	const trackScroll = (el: HTMLElement) => {
+		if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) following.current = true;
+		else if (el.scrollTop < lastTop.current) following.current = false;
+		lastTop.current = el.scrollTop;
+	};
+
 	useEffect(() => {
 		const el = scrollRef.current;
-		if (el && !ended) el.scrollTop = el.scrollHeight;
+		if (el && !ended && following.current) el.scrollTop = el.scrollHeight;
 	}, [turns, liveText, ended]);
 
 	return (
 		<section
 			ref={scrollRef}
+			onScroll={(e) => trackScroll(e.currentTarget)}
 			aria-label="Transcript"
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scroll area must be reachable by keyboard
 			tabIndex={0}
-			className="absolute inset-0 scroll-smooth overflow-y-auto px-gutter py-[clamp(.75rem,3vh,1.5rem)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink motion-reduce:scroll-auto split:px-4 lg:px-6"
+			className="absolute inset-0 scroll-smooth overflow-y-auto px-gutter py-[clamp(.75rem,3vh,1.5rem)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink motion-reduce:scroll-auto split:px-[clamp(1rem,1.7vw,1.5rem)]"
 		>
 			{!shown.length && <p className="m-0 max-w-70 text-ui text-muted">What you and Eimy say shows up here.</p>}
 			{/* Not a live region: a screen reader would talk over Eimy. */}

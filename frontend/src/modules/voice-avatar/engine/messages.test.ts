@@ -23,9 +23,9 @@ describe("applyMessage", () => {
 	});
 
 	it("streams Eimy's words as live text, then replaces them with one turn", () => {
-    for (const text of [" N", "ice", " try", "!"]) {
-      send({ type: "assistant_text", text });
-    }
+		for (const text of [" N", "ice", " try", "!"]) {
+			send({ type: "assistant_text", text });
+		}
 
 		expect(state().liveText).toBe("Nice try!");
 		send({ type: "full_response", text: "Nice try!", done: true, latency_ms: 90 });

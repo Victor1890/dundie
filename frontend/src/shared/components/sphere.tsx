@@ -18,7 +18,7 @@ export function Sphere({ variant, pulse = false, className }: SphereProps) {
 			className={cn(
 				"relative rounded-full",
 				VARIANT[variant],
-				pulse && "animate-sphere motion-reduce:animate-none",
+				pulse && "animate-sphere [animation-iteration-count:1] motion-reduce:animate-none",
 				className,
 			)}
 		>
