@@ -35,7 +35,7 @@ test("backend busy: the learner is told Eimy is on another call", async ({ page 
 	await expect(call.startButton).toBeVisible();
 });
 
-test("mute pauses the call clock and unmute resumes it", async ({ page }) => {
+test("the call clock keeps running while muted, like the server limit", async ({ page }) => {
 	const call = new CallScreen(page);
 	await call.open();
 	await call.start();
@@ -48,16 +48,10 @@ test("mute pauses the call clock and unmute resumes it", async ({ page }) => {
 	await expect(clock).not.toHaveText("00:00");
 
 	await call.muteButton.click();
-	await expect(clock).toHaveAttribute("title", "Paused while muted");
-	await page.waitForTimeout(250); // let React flush the effect that stops the interval
-	await page.clock.runFor(1000);
-	const frozen = await clock.textContent();
+	await expect(page.getByRole("button", { name: "Unmute" })).toBeVisible();
+	const atMute = await clock.textContent();
 	await page.clock.runFor(5000);
-	await expect(clock).toHaveText(frozen ?? "");
-
-	await page.getByRole("button", { name: "Unmute" }).click();
-	await page.clock.runFor(3000);
-	await expect(clock).not.toHaveText(frozen ?? "");
+	await expect(clock).not.toHaveText(atMute ?? "");
 });
 
 test("model server ERROR mid-call: the call ends with an unexpected-end notice", async ({ page }) => {

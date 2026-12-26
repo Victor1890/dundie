@@ -58,6 +58,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. While the browser asks, the call screen shows "Allow your microphone".
 - **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
 - **What to expect.** The start screen says the call uses the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
+- **Call clock.** It keeps running while the learner is muted, because the server's time limit does too.
 - **Transcript scrolling.** The list follows new words, until the learner scrolls up to reread. It follows again once they are back at the end.
 - **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).

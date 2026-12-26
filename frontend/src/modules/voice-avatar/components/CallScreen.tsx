@@ -66,7 +66,7 @@ export function CallScreen() {
 				<h1 tabIndex={-1} className="sr-only">
 					Call with Eimy
 				</h1>
-				<CallStatusHud live={live} startedAt={startedAt} paused={muted} />
+				<CallStatusHud live={live} startedAt={startedAt} />
 
 				<div className="my-auto flex flex-col items-center gap-[clamp(.5rem,2.4vh,1.5rem)]">
 					<HeroWaveCanvas
