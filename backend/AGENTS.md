@@ -10,7 +10,7 @@ browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model serve
 
 Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and `docs/adr/0004-rust-model-server-on-linux.md`.
 
-Model server rules, setup and the env/port/voice contract: `server-duplex/AGENTS.md` and `server-duplex/README.md`.
+Model server rules: root `AGENTS.md`. Its setup, models, protocol and the env/port/voice contract: `server-duplex/README.md`.
 
 NEVER read `.env`; key names live in `.env.example`.
 
@@ -22,10 +22,10 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 
 ```bash
 scripts/setup.sh         # venv and Python dependencies via uv
-python -m app              # backend on :4000, from backend/
+uv run app                 # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
-ruff check . && ruff format .
-mypy app
+uv run ruff check . && uv run ruff format .
+uv run mypy app
 ```
 
 ## Architecture notes
@@ -33,6 +33,8 @@ mypy app
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
 - The backend is stateless: no database, no `POST /sessions`. The WebSocket generates the `session_id`.
+- `messages.py` still defines `partial_transcription`, `chunk_response`, `interrupted` and four error codes from the old pipeline. Nothing sends them.
+- `AudioConfig` and `CORS_ORIGINS` are in the config, but nothing uses them.
 - The learner transcript is a separate CPU path (`call/transcript.py`). It never blocks the audio relay.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 
@@ -58,4 +60,4 @@ All tests are hermetic: no GPU, no model server, no live LLM. `test_relay.py` us
 
 ## Documentation hygiene
 
-If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change. `CHANGELOG.md`, `TODO.md` and `diagnostic.md` are historical and describe the removed pipeline.
+If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change. `CHANGELOG.md` is historical and describes the removed pipeline.

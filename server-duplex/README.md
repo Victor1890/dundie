@@ -4,6 +4,63 @@ PersonaPlex, full duplex, on `127.0.0.1:4100`. The [backend](../backend/README.m
 
 - It is a Rust program on Candle, with CUDA on Linux ([ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md)) and Metal on macOS.
 
+## How it works
+
+One frame is 80 ms: 1,920 float32 samples at 24 kHz. For each frame the server does this:
+
+1. The Mimi codec turns the learner's audio into 8 tokens.
+2. The main transformer (32 layers) reads them with Eimy's own last tokens, and picks one text token.
+3. A small second transformer (6 layers) picks 8 audio tokens for Eimy's voice.
+4. The codec turns those back into sound. The text goes out too when it is part of a word.
+
+- **Start of a call:** the server reads the voice file, then the prompt wrapped in `<system>` tags. Then it answers `ready`.
+- **Memory:** the model remembers the last 750 frames (60 s) of the call, plus the voice and prompt, which are never overwritten.
+- **Long calls:** the voice and prompt move forward every 40 s. Without that, the model talks nonsense after about 5 minutes.
+- **Longest call:** the codec has room for 43 minutes. The backend ends a call at 15 by default.
+
+## Models
+
+| Model | File | Hugging Face repo |
+| --- | --- | --- |
+| PersonaPlex 7B, 4-bit (`q4_k`) | `model-q4_k.gguf` (4.4 GB) | `Codes4Fun/personaplex-7b-v1-q4_k-GGUF` |
+| Voice `VARF0` | `voices/VARF0.gguf` | same repo |
+| Text tokenizer (32k, SentencePiece) | `tokenizer_spm_32k_3.model` | `Codes4Fun/moshi-common` |
+| Mimi audio codec | `tokenizer-e351c8d8-checkpoint125.safetensors` (367 MB) | `kp-forks/personaplex-7b-v1` |
+
+`scripts/setup.sh` holds the pinned revision and sha256 of each file.
+
+How the model picks its next token. Both rows are fixed in `src/model.rs`:
+
+| Output | Temperature | Top-k |
+| --- | --- | --- |
+| Text (Eimy's words) | 0.7 | 25 |
+| Audio (Eimy's voice) | 0.8 | 250 |
+
+Measured speed. A frame must take less than 80 ms:
+
+| Machine | Time per frame | Call start | Memory in a call |
+| --- | --- | --- | --- |
+| Apple M4 Pro, Metal | 36 ms | 3.2 s | 6.0 GB, shared by CPU and GPU |
+| RTX 3060 Laptop, CUDA | 29 ms | 2.3 s | 4.8 GB on the GPU |
+
+## Protocol
+
+Plain TCP. Each message is 1 byte type, 4 bytes big-endian length, then the payload (64 KB at most).
+
+| Type | Name | Sent by | Payload |
+| --- | --- | --- | --- |
+| 1 | `start` | client | JSON: `voice`, `prompt` |
+| 2 | `audio` | both | one frame, 7,680 bytes of float32 little-endian |
+| 3 | `end` | client | empty |
+| 4 | `ready` | server | empty |
+| 5 | `text` | server | a piece of a word; a leading space starts a new word |
+| 6 | `busy` | server | empty; another call is running |
+| 7 | `error` | server | the message |
+
+- An audio message of the wrong size is skipped.
+- A client that sends nothing for 10 s is dropped.
+- Code: `src/server.rs` here, `backend/app/call/relay.py` on the other side.
+
 ## Requirements
 
 - Rust 1.88 or newer ([rustup](https://rustup.rs))
