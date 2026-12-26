@@ -1,4 +1,4 @@
-/** Microphone failures, by DOMException name. Trying again alone never fixes these. */
+/** Microphone failures, by DOMException name or our own. Trying again alone never fixes these. */
 const MIC_ERRORS = new Map([
 	[
 		"NotAllowedError",
@@ -6,6 +6,8 @@ const MIC_ERRORS = new Map([
 	],
 	["NotFoundError", "We cannot find a microphone. Connect one, then start again."],
 	["NotReadableError", "We cannot use your microphone. Close other apps that use it, then start again."],
+	["InsecurePage", "Your browser only allows the microphone on a secure page. Open Dundie at its https:// address."],
+	["NoMicSupport", "This browser cannot use your microphone. Open Dundie in Chrome or Safari."],
 ]);
 
 export function errorText(message: string, started = false): string {

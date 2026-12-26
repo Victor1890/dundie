@@ -127,6 +127,9 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 - Show a connecting state until `session_ready`.
 - Ask the learner to say hello until someone has spoken. Nothing tells Eimy to speak first.
 - Keep `echoCancellation` on for microphone capture (#20).
+- Restart audio that the system paused. If that needs a tap, say "The sound is paused".
+- When the microphone is lost, go on with the next one. With none left, end the call and say why.
+- Keep the screen on during a call. Ask before a live call is closed or reloaded.
 - The Grammar Lab tab stays, and stays empty.
 - Call warnings: count down on screen from 1 minute before an ending, then show the reason after it.
 - One notice at a time: a call warning first, then the microphone warning, then overload.

@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { errorText } from "../libs/call-errors";
 import { createCallSession } from "./session";
-import type { CallEvents, CallPorts, MicPort, PlayerPort, ServerMessage, SocketHandlers, SocketPort } from "./types";
+import type {
+	CallEvents,
+	CallPorts,
+	MicHandlers,
+	MicPort,
+	PlayerPort,
+	ServerMessage,
+	SocketHandlers,
+	SocketPort,
+} from "./types";
 
 let clock: number;
 let handlers: SocketHandlers;
@@ -13,6 +22,9 @@ let player: {
 };
 let micOpens: number;
 let socketOpens: number;
+let micHandlers: MicHandlers;
+let pausePlayer: (paused: boolean) => void;
+let allowSleep: Mock<() => void>;
 let askMic: () => void;
 let resolveMic: (mic: MicPort) => void;
 let rejectMic: (err: Error) => void;
@@ -25,16 +37,21 @@ const ready: ServerMessage = { type: "session_ready", session_id: "x", latency_m
 function make() {
 	const ports: CallPorts = {
 		now: () => clock,
-		openPlayer: () => player,
+		keepAwake: () => allowSleep,
+		openPlayer: (onPaused) => {
+			pausePlayer = onPaused;
+			return player;
+		},
 		openSocket: (h) => {
 			socketOpens++;
 			handlers = h;
 			return socket;
 		},
-		openMic: (cb, onAsk) => {
-			askMic = onAsk;
+		openMic: (h) => {
+			micHandlers = h;
+			askMic = h.onAsk;
 			micOpens++;
-			onChunk = cb;
+			onChunk = h.onChunk;
 			return new Promise<MicPort>((res, rej) => {
 				resolveMic = res;
 				rejectMic = rej;
@@ -60,6 +77,7 @@ beforeEach(() => {
 	clock = 0;
 	micOpens = 0;
 	socketOpens = 0;
+	allowSleep = vi.fn();
 	socket = { send: vi.fn<SocketPort["send"]>(), close: vi.fn<SocketPort["close"]>() };
 	player = {
 		enqueue: vi.fn<PlayerPort["enqueue"]>(),
@@ -280,6 +298,62 @@ describe("call session: audio path", () => {
 		handlers.onMessage({ type: "audio", audio });
 		expect(player.enqueue).toHaveBeenCalledWith(audio);
 		expect(events.onMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe("call session: interruptions", () => {
+	it("goes on with another mic when the current one is lost, in the same call", async () => {
+		const { s, mic } = await dial();
+		handlers.onOpen();
+		handlers.onMessage(ready);
+		s.toggleMute();
+		micHandlers.onLost();
+		expect(mic.close).toHaveBeenCalledTimes(1);
+		askMic();
+		expect(s.getSnapshot().status).toBe("live");
+		const next = fakeMic();
+		resolveMic(next);
+		await flush();
+		expect(next.setEnabled).toHaveBeenCalledWith(false);
+		expect(micOpens).toBe(2);
+		expect(socketOpens).toBe(1);
+	});
+
+	it("reports why when no other mic can be opened", async () => {
+		await dial();
+		micHandlers.onLost();
+		rejectMic(new Error("NotFoundError"));
+		await flush();
+		expect(events.onError).toHaveBeenCalledWith("NotFoundError");
+	});
+
+	it("does not reopen a mic lost after stop", async () => {
+		const { s } = await dial();
+		s.stop();
+		micHandlers.onLost();
+		expect(micOpens).toBe(1);
+	});
+
+	it("is paused until both the mic and the player run again, and never after stop", async () => {
+		const { s } = await dial();
+		pausePlayer(true);
+		micHandlers.onPaused(true);
+		pausePlayer(false);
+		expect(s.getSnapshot().audioPaused).toBe(true);
+		micHandlers.onPaused(false);
+		expect(s.getSnapshot().audioPaused).toBe(false);
+		pausePlayer(true);
+		s.stop();
+		expect(s.getSnapshot().audioPaused).toBe(false);
+		pausePlayer(true);
+		expect(s.getSnapshot().audioPaused).toBe(false);
+	});
+
+	it("lets the screen sleep again when the call stops", async () => {
+		const { s } = await dial();
+		expect(allowSleep).not.toHaveBeenCalled();
+		s.stop();
+		expect(allowSleep).toHaveBeenCalledTimes(1);
 	});
 });
 

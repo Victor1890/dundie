@@ -49,6 +49,16 @@ export interface PlayerPort {
 	close: () => void;
 }
 
+export interface MicHandlers {
+	/** Each block of 24 kHz samples. */
+	onChunk: (samples: Float32Array) => void;
+	/** The browser has to ask the learner first. */
+	onAsk: () => void;
+	/** The mic stopped for good: unplugged, or no longer allowed. */
+	onLost: () => void;
+	onPaused: (paused: boolean) => void;
+}
+
 export interface MicPort {
 	setEnabled: (enabled: boolean) => void;
 	close: () => void;
@@ -57,13 +67,12 @@ export interface MicPort {
 /** The only doors to the real runtime. The engine never touches a browser API. */
 export interface CallPorts {
 	openSocket: (handlers: SocketHandlers) => SocketPort;
-	/**
-	 * Resolves once the mic is live. `onChunk` gets each block of 24 kHz samples.
-	 * `onAsk` runs if the browser has to ask the learner first.
-	 */
-	openMic: (onChunk: (samples: Float32Array) => void, onAsk: () => void) => Promise<MicPort>;
+	/** Resolves once the mic is live. */
+	openMic: (handlers: MicHandlers) => Promise<MicPort>;
 	/** Starts reply playback. Called from the user's click, so the browser allows audio. */
-	openPlayer: () => PlayerPort;
+	openPlayer: (onPaused: (paused: boolean) => void) => PlayerPort;
+	/** Keeps the screen on. Returns a function that lets it sleep again. */
+	keepAwake: () => () => void;
 	now: () => number;
 }
 
@@ -77,4 +86,6 @@ export interface CallSnapshot {
 	status: CallStatus;
 	micWarning: MicWarning;
 	muted: boolean;
+	/** The system paused the sound, such as for a phone call, and it has not come back yet. */
+	audioPaused: boolean;
 }

@@ -3,7 +3,7 @@ import { CallAnnouncer } from "../components/CallAnnouncer";
 import { CallEndedScreen } from "../components/CallEndedScreen";
 import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
-import { startCall } from "../engine";
+import { call, startCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { useCallStore } from "../store/call.store";
 
@@ -24,6 +24,9 @@ export function VoiceAvatarPage() {
 		lastScreen.current = screen;
 		screenRef.current?.querySelector("h1")?.focus({ preventScroll: true });
 	}, [screen]);
+
+	// The engine outlives React. If the page crashes, hang up instead of leaving the mic on.
+	useEffect(() => () => call.stop("Page closed"), []);
 
 	return (
 		<>

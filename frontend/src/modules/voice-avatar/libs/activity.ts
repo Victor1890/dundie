@@ -9,6 +9,9 @@ export function activityOf(status: CallStatus, speaking: boolean): Activity {
 	return speaking ? "speaking" : "listening";
 }
 
+/** The system paused the call's sound, and the browser needs a tap to start it again. */
+export const SOUND_PAUSED = { status: "The sound is paused", hint: "Tap anywhere or press a key to continue." };
+
 /** What a screen reader says when the call changes. Not who is speaking: the learner hears that. */
 export function statusAnnouncement(status: CallStatus, muted: boolean): string {
 	switch (status) {

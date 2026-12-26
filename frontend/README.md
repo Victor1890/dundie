@@ -41,7 +41,7 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts` `envPrefix`). C
 | `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin; the WebSocket base derives from it |
 | `DD_WS_BASE_URL`     | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                                            |
 
-All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build must set `DD_BACKEND_URL`, or it throws at startup.
+All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build fails without `DD_BACKEND_URL`. Do not set `NODE_ENV` in an env file: it turns the build into a development one.
 
 ## Architecture Overview
 
@@ -63,6 +63,8 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
 - **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio. It waits 150 ms before the first chunk, so a late one does not cut the sound.
 - **Mic warnings.** `libs/mic-monitor.ts` runs in the browser only. It warns after 20 s without speech, or when the mic is too loud. It never ends a call.
+- **Interruptions.** `libs/keep-running.ts` restarts audio that the system paused, such as for a phone call. If the browser needs a tap first, the call screen says "The sound is paused". Eimy's audio is dropped meanwhile, so she is not late afterwards. A lost mic is replaced by the next one the system offers; with none left, the call ends and says why.
+- **Leaving by accident.** `libs/keep-awake.ts` keeps the screen on during a call. Pull-to-refresh is off, and the browser asks before a live call is closed or reloaded.
 - **Endpoint.** The socket connects to `{wsUrl}/transcriptions`. The backend generates the `session_id` and sends it in `session_ready`.
 
 ### WebSocket layer
@@ -143,6 +145,7 @@ Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`
 - **New type size?** Add its name to `src/shared/utils/functions/cn.ts` too, or `cn()` reads it as a color.
 - **Font**: Inter Variable, self-hosted from `src/shared/styles/fonts/` and preloaded in `src/routes/__root.tsx`.
 - **Shared parts**: `Button` (`dark`, `light`) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.
+- **Error pages**: `NotFoundPage` and `ErrorPage` in `src/shared/components/message-page.tsx`, set as router defaults.
 - **Icons**: `lucide-react`.
 
 ## Known Limitations

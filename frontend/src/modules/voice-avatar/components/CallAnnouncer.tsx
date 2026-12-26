@@ -1,5 +1,5 @@
 import { useCallSnapshot } from "../hooks/useCall";
-import { statusAnnouncement } from "../libs/activity";
+import { SOUND_PAUSED, statusAnnouncement } from "../libs/activity";
 import { useCallStore } from "../store/call.store";
 
 /**
@@ -7,14 +7,16 @@ import { useCallStore } from "../store/call.store";
  * with its text is often not read. A call limit has its own alert, in `CallLimitNotice`.
  */
 export function CallAnnouncer() {
-	const { status, muted, micWarning } = useCallSnapshot();
+	const { status, muted, micWarning, audioPaused } = useCallSnapshot();
 	const overload = useCallStore((s) => s.overload);
 	const warning = useCallStore((s) => s.warning);
 
 	return (
 		<>
 			<p role="status" className="sr-only">
-				{statusAnnouncement(status, muted)}
+				{status === "live" && audioPaused
+					? `${SOUND_PAUSED.status}. ${SOUND_PAUSED.hint}`
+					: statusAnnouncement(status, muted)}
 			</p>
 			<p role="status" className="sr-only">
 				{warning ? null : (micWarning ?? overload)}

@@ -164,6 +164,8 @@
 @layer base {
   html {
     scrollbar-color: var(--color-rule) transparent;
+    /* Pulling down on a phone must not reload the page: it would end the call. */
+    overscroll-behavior-y: none;
   }
   ::selection {
     background: var(--color-accent-peach);

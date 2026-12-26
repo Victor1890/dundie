@@ -6,7 +6,7 @@ const BYTES_PER_SAMPLE = 4;
 const CUSHION_S = 0.15;
 
 export class AudioPlaybackService {
-	private context: AudioContext;
+	readonly context: AudioContext;
 	private bufferQueue: Float32Array[] = [];
 	private isPlaying = false;
 	private nextPlayTime = 0;
@@ -29,18 +29,10 @@ export class AudioPlaybackService {
 		return micLevel(this.samples);
 	}
 
-	get state(): AudioContextState {
-		return this.context.state;
-	}
-
-	async resume(): Promise<void> {
-		if (this.context.state === "suspended") {
-			await this.context.resume();
-		}
-	}
-
 	enqueueChunk(rawAudio: ArrayBuffer): void {
 		if (rawAudio.byteLength < BYTES_PER_SAMPLE) return;
+		// Paused: drop it. Saved up, it would leave Eimy late for the rest of the call.
+		if (this.context.state !== "running") return;
 
 		const float32Data = new Float32Array(rawAudio);
 		this.bufferQueue.push(float32Data);

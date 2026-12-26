@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { activityOf, callHint } from "../libs/activity";
+import { activityOf, callHint, SOUND_PAUSED } from "../libs/activity";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallLimitNotice } from "./CallLimitNotice";
@@ -18,7 +19,7 @@ const STATUS_TEXT = {
 } as const;
 
 export function CallScreen() {
-	const { status, muted, micWarning } = useCallSnapshot();
+	const { status, muted, micWarning, audioPaused } = useCallSnapshot();
 	const speaking = useCallStore((s) => s.speaking);
 	const startedAt = useCallStore((s) => s.startedAt);
 	const warning = useCallStore((s) => s.warning);
@@ -27,13 +28,25 @@ export function CallScreen() {
 
 	const activity = activityOf(status, speaking);
 	const silenced = isSilenced(activity, muted);
-	const hint = callHint(status, silenced, started);
+	const live = status === "live";
+	const soundPaused = live && audioPaused;
+	const hint = soundPaused ? SOUND_PAUSED.hint : callHint(status, silenced, started);
 	const statusText =
 		status === "permission"
 			? "Allow your microphone"
-			: silenced
-				? "You are muted. Unmute to talk."
-				: STATUS_TEXT[activity];
+			: soundPaused
+				? SOUND_PAUSED.status
+				: silenced
+					? "You are muted. Unmute to talk."
+					: STATUS_TEXT[activity];
+
+	// Leaving the page ends the call for good. Let the browser ask first.
+	useEffect(() => {
+		if (!live) return;
+		const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+		window.addEventListener("beforeunload", ask);
+		return () => window.removeEventListener("beforeunload", ask);
+	}, [live]);
 
 	return (
 		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto] split:grid-rows-[auto_minmax(0,1fr)]">
@@ -53,7 +66,7 @@ export function CallScreen() {
 				<h1 tabIndex={-1} className="sr-only">
 					Call with Eimy
 				</h1>
-				<CallStatusHud live={status === "live"} startedAt={startedAt} paused={muted} />
+				<CallStatusHud live={live} startedAt={startedAt} paused={muted} />
 
 				<div className="my-auto flex flex-col items-center gap-[clamp(.5rem,2.4vh,1.5rem)]">
 					<HeroWaveCanvas
