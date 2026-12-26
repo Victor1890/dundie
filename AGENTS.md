@@ -38,9 +38,9 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 | Task | Command |
 |---|---|
 | Backend setup | `cd backend && scripts/setup.sh` |
-| Backend run (:4000) | `cd backend && python -m app` |
+| Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
-| Backend lint, types | `cd backend && ruff check . && mypy app` |
+| Backend lint, types | `cd backend && uv run ruff check . && uv run mypy app` |
 | Model server setup | `cd server-duplex && scripts/setup.sh` |
 | Model server run (:4100) | `cd server-duplex && scripts/start.sh` |
 | Model server test | `cd server-duplex && cargo test --no-default-features` |
@@ -53,8 +53,8 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 Checks that already fail on `main`. Do not blame your change for them, and add no new ones:
 
-- `ruff check .`: 2 E402 errors in `backend/tests/test_relay.py`.
-- `mypy app`: 16 errors, 13 of them imports it cannot find.
+- `uv run ruff check .`: 2 E402 errors in `backend/tests/test_relay.py`.
+- `uv run mypy app`: 16 errors, 13 of them imports it cannot find.
 - `pnpm check`: 2 format errors, in `CallScreen.tsx` and `engine/messages.test.ts`. It also reports files in `playwright-report/` after an e2e run; `pnpm exec biome check src e2e` skips those.
 
 ## Where things live
@@ -76,7 +76,7 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 ## Conventions
 
 - No monorepo tooling. Run each app from its own directory.
-- Python tools via `uv`. JS via `pnpm`.
+- Python runs through `uv run`: `uv run app`, `uv run pytest`. NEVER `python -m app` or an activated venv. JS via `pnpm`.
 - Frontend: a `className` that depends on a condition goes through `cn()` from `@/shared/utils`. NEVER a bare ternary, template literal or string concat: `className={cn(paused ? "text-muted-foreground" : "text-foreground")}`.
 - Changed documented behaviour? Update its doc in the same change.
 

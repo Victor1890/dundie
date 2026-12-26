@@ -52,7 +52,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (about 5 GB of model files)
-cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex/scripts/setup.sh
+cd backend && scripts/setup.sh && cd .. && server-duplex/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local
@@ -80,7 +80,7 @@ Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the un
 server-duplex/scripts/start.sh
 
 # Terminal 2 — backend (port 4000)
-cd backend && python -m app
+cd backend && uv run app
 
 # Terminal 3 — frontend (port 3000)
 cd frontend && pnpm dev

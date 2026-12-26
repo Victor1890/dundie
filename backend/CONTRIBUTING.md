@@ -16,13 +16,13 @@ pre-commit install
 ## Running Tests
 
 ```bash
-pytest   # mocked, no GPU, no model server
+uv run pytest   # mocked, no GPU, no model server
 ```
 
 ## Code Style
 
-- **Linting:** `ruff check . && ruff format .`
-- **Type checking:** `mypy app`
+- **Linting:** `uv run ruff check . && uv run ruff format .`
+- **Type checking:** `uv run mypy app`
 - **Docstrings:** Google style (Args/Returns/Yields sections)
 - **Logging:** `logging.getLogger(__name__)` per module, never `print()`
 - **Commit messages:** `<emoji> [type] scope: subject`, as in the root [`AGENTS.md`](../AGENTS.md)
@@ -31,7 +31,7 @@ pytest   # mocked, no GPU, no model server
 
 1. Branch from `main`
 2. Keep PRs focused — one logical change per PR
-3. Run `ruff check . && ruff format . && mypy app` before pushing
+3. Run `uv run ruff check . && uv run ruff format . && uv run mypy app` before pushing
 4. Add tests for new features (mocked unit tests preferred)
 5. Update `AGENTS.md` if your change affects architecture or conventions
 

@@ -25,8 +25,7 @@ Set up and start the model server first: [`server-duplex/README.md`](../server-d
 ```bash
 # from the backend/ directory
 scripts/setup.sh              # venv and Python dependencies (no PyTorch)
-source .venv/bin/activate
-python -m app                 # backend on http://0.0.0.0:4000
+uv run app                    # backend on http://0.0.0.0:4000
 ```
 
 ## Call flow
@@ -106,9 +105,9 @@ backend/
 
 ```bash
 uv sync --extra dev
-pytest                        # hermetic: a fake model server stands in for PersonaPlex
-ruff check . && ruff format .
-mypy app
+uv run pytest                 # hermetic: a fake model server stands in for PersonaPlex
+uv run ruff check . && uv run ruff format .
+uv run mypy app
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
