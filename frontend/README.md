@@ -47,8 +47,8 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 
 ### How the pieces fit
 
-- **Router** (`src/router.tsx`) creates a TanStack Router from the generated file-based route tree with SSR+Query integration. Default preload on `intent`.
-- **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell: `<html className="dark">`, hardcoded dark mode, TanStack Devtools panel.
+- **Router** (`src/router.tsx`) creates a TanStack Router from the generated file-based route tree. Default preload on `intent`.
+- **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell: the grain filter for the spheres, and TanStack Devtools in dev only. Page title, description and link preview are in `src/routes/__root.tsx`.
 - **Config** (`src/shared/config.ts`) reads `DD_BACKEND_URL` and `DD_WS_BASE_URL` once and builds the WebSocket base URL.
 - **Call engine** (`src/modules/voice-avatar/engine/`):
   - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `connecting` → `live`, with `permission` while the browser asks for the mic), mute and mic warning. No browser APIs.

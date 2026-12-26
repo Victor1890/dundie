@@ -1,5 +1,4 @@
-import { createRootRouteWithContext } from "@tanstack/react-router";
-import type { RouterContext } from "@/router";
+import { createRootRoute } from "@tanstack/react-router";
 import { RootDocument } from "@/shared/root-document";
 import interLatin from "@/shared/styles/fonts/inter-latin-wght-normal.woff2?url";
 import "@/shared/styles/globals.css";
@@ -8,7 +7,7 @@ const TITLE = "Dundie - Your AI Teacher for Learning English";
 const DESCRIPTION =
 	"Eimy is your AI English teacher. Say hello to start, and she answers you in real time. You can interrupt her at any moment.";
 
-export const Route = createRootRouteWithContext<RouterContext>()({
+export const Route = createRootRoute({
 	head: () => ({
 		meta: [
 			{
