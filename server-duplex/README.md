@@ -82,6 +82,26 @@ scripts/setup.sh
 - The weights are under the NVIDIA Open Model License. This repo does not redistribute them.
 - On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
 
+## Rebuild
+
+First time on a machine: run `scripts/setup.sh` above. It builds the server and downloads the models.
+
+After a code change, build only:
+
+```bash
+# from the server-duplex/ directory
+
+# macOS (Apple Silicon, Metal)
+cargo build --release --locked --no-default-features --features metal
+
+# Linux (NVIDIA, CUDA)
+cargo build --release --locked
+```
+
+- CUDA is the default feature, so a Mac build needs both extra flags.
+- The program goes to `target/release/server-duplex`, which `scripts/start.sh` runs.
+- A running server keeps the old build until you restart it.
+
 ## Run
 
 ```bash
