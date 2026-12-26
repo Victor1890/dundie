@@ -76,7 +76,7 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 ## Conventions
 
 - No monorepo tooling. Run each app from its own directory.
-- Python runs through `uv run`: `uv run app`, `uv run pytest`. NEVER `python -m app` or an activated venv. JS via `pnpm`.
+- Python runs through `uv run`: `uv run app`, `uv run pytest`. NEVER `python -m app`. Activating the venv is optional. JS via `pnpm`.
 - Frontend: a `className` that depends on a condition goes through `cn()` from `@/shared/utils`. NEVER a bare ternary, template literal or string concat: `className={cn(paused ? "text-muted-foreground" : "text-foreground")}`.
 - Changed documented behaviour? Update its doc in the same change.
 
