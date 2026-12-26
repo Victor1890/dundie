@@ -17,7 +17,7 @@ export function GrammarLabPanel({ insights }: GrammarLabPanelProps) {
 			role="tabpanel"
 			id="panel-insights"
 			aria-label="Grammar Lab"
-			className="absolute inset-0 overflow-y-auto px-gutter py-6 lg:px-6"
+			className="absolute inset-0 overflow-y-auto px-gutter py-6 split:px-4 lg:px-6"
 		>
 			<h2 className="m-0 text-card-title font-medium tracking-snug">Grammar insights</h2>
 			<p className="m-0 mt-1.5 text-ui text-muted">

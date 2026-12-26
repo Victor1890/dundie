@@ -42,21 +42,21 @@
   --radius-tile: 14px;
   --radius-chip: 10px;
 
-  --text-small: 13px;
-  --text-ui: 15px;
-  --text-lead: 17px;
-  --text-card-title: 22px;
-  --text-heading: clamp(34px, 4.4vw, 56px);
-  --text-headline: clamp(40px, 5.2vw, 68px);
-  --text-subheading: 28px;
-  --text-giant: clamp(88px, 22vw, 280px);
-  --text-display: clamp(72px, 13.5vw, 176px);
-  --text-page-title: clamp(44px, 6.4vw, 88px);
-  --text-cta: clamp(42px, 6.4vw, 88px);
-  --text-accordion: clamp(24px, 2.6vw, 32px);
-  --text-quote: clamp(22px, 3vw, 30px);
-  --text-reply: clamp(20px, 2.6vw, 26px);
-  --text-reply-sm: clamp(20px, 2.4vw, 24px);
+  --text-small: 0.8125rem;
+  --text-ui: 0.9375rem;
+  --text-lead: 1.0625rem;
+  --text-card-title: 1.375rem;
+  --text-heading: clamp(2.125rem, 4.4vw, 3.5rem);
+  --text-headline: clamp(2.5rem, 5.2vw, 4.25rem);
+  --text-subheading: 1.75rem;
+  --text-giant: clamp(5.5rem, 22vw, 17.5rem);
+  --text-display: clamp(4.5rem, 13.5vw, 11rem);
+  --text-page-title: clamp(2.75rem, 6.4vw, 5.5rem);
+  --text-cta: clamp(2.625rem, 6.4vw, 5.5rem);
+  --text-accordion: clamp(1.5rem, 2.6vw, 2rem);
+  --text-quote: clamp(1.375rem, 3vw, 1.875rem);
+  --text-reply: clamp(1.25rem, 2.6vw, 1.625rem);
+  --text-reply-sm: clamp(1.25rem, 2.4vw, 1.5rem);
 
   --tracking-huge: -0.05em;
   --tracking-display: -0.04em;
@@ -153,6 +153,14 @@
 }
 
 /* App additions. Everything above matches "Theme CSS" in DESIGN.md, except the font import. */
+
+/* Room for two columns: a wide window, or a short one such as a phone on its side or a laptop zoomed to 200%. */
+@custom-variant split {
+  @media (width >= 64rem), (width >= 40rem) and (height < 32rem) {
+    @slot;
+  }
+}
+
 @layer base {
   html {
     scrollbar-color: var(--color-rule) transparent;

@@ -10,10 +10,10 @@ interface StartCallScreenProps {
 
 export function StartCallScreen({ onStartCall, notice }: StartCallScreenProps) {
 	return (
-		<div className="flex min-h-full flex-col justify-center gap-10 px-gutter py-10 md:gap-14">
+		<div className="flex min-h-full flex-col justify-center gap-[clamp(1.25rem,6vh,3.5rem)] px-gutter py-[clamp(1rem,5vh,2.5rem)]">
 			<div
 				aria-hidden="true"
-				className="flex flex-wrap items-center justify-between gap-2 text-display leading-none font-light tracking-huge text-line select-none"
+				className="flex items-center justify-between text-[min(17.5vw,22vh,var(--text-display))] leading-none font-light tracking-huge text-line select-none"
 			>
 				<div className="flex items-center">
 					Eimy
@@ -25,7 +25,7 @@ export function StartCallScreen({ onStartCall, notice }: StartCallScreenProps) {
 				</div>
 			</div>
 
-			<div className="flex flex-wrap items-start justify-between gap-x-14 gap-y-6">
+			<div className="flex flex-wrap items-start justify-between gap-x-14 split:flex-nowrap gap-y-6">
 				<div className="min-w-0 shrink grow basis-80">
 					<h1 className="m-0 text-headline leading-[1.02] font-normal tracking-display">
 						Start a call

@@ -33,9 +33,9 @@ export function CallScreen() {
 			: STATUS_TEXT[activity];
 
 	return (
-		<div className="flex min-h-full flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_minmax(0,1fr)]">
+		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto] split:grid-rows-[auto_minmax(0,1fr)]">
 			{/* One notice at a time, most urgent first. Sticky, so it stays in view when a small screen scrolls. */}
-			<div className="sticky top-0 z-1 flex flex-col items-center px-gutter not-empty:pt-4 lg:static">
+			<div className="sticky top-0 z-1 flex flex-col items-center px-gutter not-empty:pt-[clamp(.5rem,2vh,1rem)] split:static">
 				{warning ? (
 					<CallLimitNotice key={warning.endsAt} {...warning} muted={muted} />
 				) : (
@@ -45,11 +45,11 @@ export function CallScreen() {
 
 			<section
 				aria-label="Call"
-				className="flex shrink-0 flex-col items-center gap-5 px-gutter py-5 lg:col-start-1 lg:row-start-2 lg:overflow-y-auto lg:py-8"
+				className="flex shrink-0 flex-col items-center gap-[clamp(.75rem,2.4vh,1.25rem)] px-gutter pt-[clamp(.75rem,3vh,2rem)] split:col-start-1 split:row-start-2 split:overflow-y-auto"
 			>
 				<CallStatusHud live={status === "live"} startedAt={startedAt} paused={muted} />
 
-				<div className="my-auto flex flex-col items-center gap-4 lg:gap-6">
+				<div className="my-auto flex flex-col items-center gap-[clamp(.5rem,2.4vh,1.5rem)]">
 					<HeroWaveCanvas
 						volumeRef={call.level}
 						outputLevelRef={call.outputLevel}

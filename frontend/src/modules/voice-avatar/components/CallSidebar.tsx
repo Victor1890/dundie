@@ -7,7 +7,7 @@ import { Transcript } from "./Transcript";
 type Tab = "transcript" | "insights";
 
 const TAB =
-	"inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-ui whitespace-nowrap sm:px-5 text-muted transition-colors enabled:hover:text-ink aria-selected:bg-ink aria-selected:text-white enabled:aria-selected:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-default motion-reduce:transition-none";
+	"inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-ui lg:px-5 text-muted transition-colors enabled:hover:text-ink aria-selected:bg-ink aria-selected:text-white enabled:aria-selected:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-default motion-reduce:transition-none";
 
 export function CallSidebar() {
 	const [tab, setTab] = useState<Tab>("transcript");
@@ -32,7 +32,7 @@ export function CallSidebar() {
 				<div
 					role="tablist"
 					aria-label="Conversation"
-					className="inline-flex rounded-full bg-sand p-1"
+					className="inline-flex flex-wrap rounded-[1.625rem] bg-sand p-1"
 					onKeyDown={(e) => {
 						if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 							e.preventDefault();

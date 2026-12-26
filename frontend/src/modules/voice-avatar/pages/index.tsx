@@ -11,7 +11,16 @@ export function VoiceAvatarPage() {
 	const endedAfter = useCallStore((s) => s.endedAfter);
 	const turns = useCallStore((s) => s.turns);
 
-	if (status !== "idle") return <CallScreen />;
-	if (endedAfter === null) return <StartCallScreen onStartCall={startCall} notice={ended} />;
-	return <CallEndedScreen seconds={endedAfter} turns={turns} notice={ended} onStartCall={startCall} />;
+	const screen = status !== "idle" ? "call" : endedAfter === null ? "start" : "ended";
+
+	return (
+		// A new key per screen, so each one opens scrolled to the top.
+		<div key={screen} className="h-full overflow-x-hidden overflow-y-auto">
+			{screen === "call" && <CallScreen />}
+			{screen === "start" && <StartCallScreen onStartCall={startCall} notice={ended} />}
+			{screen === "ended" && (
+				<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />
+			)}
+		</div>
+	);
 }

@@ -28,7 +28,7 @@ export function Transcript({ turns, liveText = "", ended = false }: TranscriptPr
 			aria-label="Transcript"
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scroll area must be reachable by keyboard
 			tabIndex={0}
-			className="absolute inset-0 scroll-smooth overflow-y-auto px-gutter py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink motion-reduce:scroll-auto lg:px-6"
+			className="absolute inset-0 scroll-smooth overflow-y-auto px-gutter py-[clamp(.75rem,3vh,1.5rem)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink motion-reduce:scroll-auto split:px-4 lg:px-6"
 		>
 			{!shown.length && <p className="m-0 max-w-70 text-ui text-muted">What you and Eimy say shows up here.</p>}
 			<ol className="m-0 flex list-none flex-col gap-6 p-0" aria-live="polite">

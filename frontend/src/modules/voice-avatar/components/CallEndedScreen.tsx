@@ -17,10 +17,10 @@ interface CallEndedScreenProps {
 
 export function CallEndedScreen({ seconds, turns, notice, onStartCall }: CallEndedScreenProps) {
 	return (
-		<div className="flex min-h-full flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_auto]">
+		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto]">
 			<section
 				aria-label="Call ended"
-				className="flex shrink-0 flex-col items-start justify-center gap-6 px-gutter py-8 max-lg:only:grow lg:overflow-y-auto"
+				className="flex shrink-0 flex-col items-start justify-center gap-6 px-gutter py-[clamp(1rem,4vh,2rem)] only:grow split:overflow-y-auto"
 			>
 				<h1 className="m-0 text-heading leading-[1.05] font-normal tracking-heading">
 					Call ended.

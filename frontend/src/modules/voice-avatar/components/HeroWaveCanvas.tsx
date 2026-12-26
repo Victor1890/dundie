@@ -233,7 +233,7 @@ export function HeroWaveCanvas({
 	return (
 		<div
 			className={cn(
-				"relative flex size-44 items-center justify-center select-none lg:size-[clamp(11rem,38vh,22.5rem)]",
+				"relative flex size-[clamp(6rem,21vh,11rem)] items-center justify-center select-none split:size-[clamp(4rem,50vh-6.5rem,22.5rem)]",
 				className,
 			)}
 			role="img"

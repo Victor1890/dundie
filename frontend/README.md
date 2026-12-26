@@ -136,6 +136,7 @@ pnpm e2e          # Playwright journeys in e2e/, local only
 Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`](DESIGN.md); read it before UI work.
 
 - **Tokens** live in `src/shared/styles/globals.css` (Tailwind CSS v4, no `tailwind.config.js`). The top part is the same theme as the website; app-only styles go below the marker comment. Use the token classes: `bg-cream`, `text-ink`, `border-line`, `rounded-card`.
+- **Two columns**: use the `split:` variant, not `lg:`. It also matches short, wide windows, such as a phone on its side or 200% zoom.
 - **New type size?** Add its name to `src/shared/utils/functions/cn.ts` too, or `cn()` reads it as a color.
 - **Font**: Inter Variable, self-hosted from `src/shared/styles/fonts/` and preloaded in `src/routes/__root.tsx`.
 - **Shared parts**: `Button` (`dark`, `light`) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.

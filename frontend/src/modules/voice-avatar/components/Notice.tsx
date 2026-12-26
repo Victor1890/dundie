@@ -4,7 +4,10 @@ export function Notice({ className, role = "status", ...props }: React.Component
 	return (
 		<p
 			role={role}
-			className={cn("m-0 w-full max-w-130 rounded-card border border-sand-deep bg-warm px-5 py-3.5 text-ui", className)}
+			className={cn(
+				"m-0 w-full max-w-130 rounded-card border border-sand-deep bg-warm px-5 py-[clamp(.375rem,1.6vh,.875rem)] text-ui",
+				className,
+			)}
 			{...props}
 		/>
 	);
