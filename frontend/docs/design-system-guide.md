@@ -1,6 +1,6 @@
 # Design System Guide: Voice Chat Application
 
-A comprehensive guide for styling your Next.js voice chat application using Tailwind CSS v4 and shadcn/ui with standard semantic tokens.
+A comprehensive guide for styling the Dundie browser client (TanStack Start) using Tailwind CSS v4 and shadcn/ui with standard semantic tokens.
 
 ---
 

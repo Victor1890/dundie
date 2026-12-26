@@ -62,7 +62,7 @@ export async function startSupervisor(): Promise<Supervisor> {
 	}
 
 	async function start(next: Limits) {
-		const c = spawn("uv", ["run", "python", "-m", "app"], {
+		const c = spawn("uv", ["run", "app"], {
 			cwd: BACKEND_DIR,
 			detached: true, // own process group so one signal reaches uv's python child
 			stdio: "ignore",

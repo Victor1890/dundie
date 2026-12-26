@@ -24,4 +24,5 @@ fi
 echo ""
 echo "=== Setup complete ==="
 echo "Activate the venv: source .venv/bin/activate"
+echo "Run the backend: uv run app"
 echo "Set up the model server: cd ../server-duplex && scripts/setup.sh"

@@ -15,13 +15,13 @@ https://github.com/Victor1890/dundie
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
 [![Status: Prototype](https://img.shields.io/badge/status-prototype-orange.svg)]()
 
-[Frontend](frontend/) | [Backend](backend/) | [Design System](frontend/docs/design-system-guide.md) | [Contributing](#contributing)
+[Frontend](frontend/) | [Backend](backend/) | [Model server](server-duplex/) | [Design System](frontend/docs/design-system-guide.md) | [Contributing](backend/CONTRIBUTING.md)
 
 </div>
 
 ---
 
-Dundie is a real-time voice assistant for learning English. You speak naturally to **Eimy** — an AI teacher persona — and it transcribes, replies in conversation, corrects your English mid-flow, and talks back. A browser client over WebSocket, a Python relay server in front of the PersonaPlex model server, full duplex end to end.
+Dundie is a real-time voice assistant for learning English. You speak naturally to **Eimy** — an AI teacher — who listens and speaks at the same time, so you can interrupt her. Everything runs on your own machine: a browser client, a Python relay, and a Rust server that holds the PersonaPlex speech model.
 
 ```
 Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶  PersonaPlex model server (:4100)
@@ -31,13 +31,12 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ## Features
 
-- **Full-Duplex Call** — PersonaPlex hears and speaks at the same time; the relay forwards audio both ways, so Eimy can be interrupted
-- **Learner Transcript** — faster-whisper `small.en` on CPU transcribes the learner; the text shows in the call
-- **Call Limits** — time and silence limits warn one minute early and end the call with a reason
-- **One Call at a Time** — The model server holds one call; a second connection gets `busy`
-- **Typed WebSocket Transport** — Per-endpoint config, outbound queue with drop strategy, pluggable parsers; a dropped call ends and the learner starts a new one
-- **Browser Avatar** — `AudioWorklet` captures 24kHz float32 audio; a Canvas2D orb reacts to mic volume; live transcript
-- **Frozen Config** — Backend settings are immutable dataclasses; client state in Zustand stores
+- **Full-duplex call** — Eimy hears and speaks at the same time, and stops when interrupted
+- **Learner transcript** — your words show on screen shortly after you say them
+- **Call limits** — time and silence limits warn one minute early and end the call with a reason
+- **Microphone warnings** — the browser tells you when it hears nothing or the mic is too loud
+- **Live orb** — Eimy's avatar moves with your voice and hers
+- **Local** — the models run on your machine and no call is saved
 
 ## Quick Start
 
@@ -53,7 +52,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (about 5 GB of model files)
-cd backend && scripts/setup.sh && source .venv/bin/activate && cd .. && server-duplex/scripts/setup.sh
+cd backend && scripts/setup.sh && cd .. && server-duplex/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local
@@ -81,7 +80,7 @@ Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the un
 server-duplex/scripts/start.sh
 
 # Terminal 2 — backend (port 4000)
-cd backend && python -m app
+cd backend && uv run app
 
 # Terminal 3 — frontend (port 3000)
 cd frontend && pnpm dev
@@ -101,180 +100,50 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ## Architecture
 
-Dundie is a two-app repository — a Python FastAPI relay backend and a TanStack Start React frontend. The PersonaPlex model server lives beside them in `server-duplex/`. No monorepo tooling; each app is installed and run from its own directory.
+Three programs, each installed and run from its own directory. There is no monorepo tooling.
 
-```
-dundie/
-├── backend/                Python FastAPI relay — :4000
-│   ├── app/
-│   │   ├── main.py         FastAPI app, WS endpoint, lifespan
-│   │   ├── config.py        Frozen dataclass config tree
-│   │   ├── health/          GET /health
-│   │   ├── call/            router, relay, transcript, limits, messages
-│   │   └── prompts/         teachers/eimy-duplex.txt (persona)
-│   ├── tests/               Unit tests (mocked, no GPU)
-│   └── scripts/             setup.sh, release.py
-├── server-duplex/          PersonaPlex model server — :4100
-│   ├── src/                Rust server (Candle; CUDA or Metal)
-│   ├── scripts/            setup.sh, start.sh, load-env.sh, talk.rs (terminal call)
-│   └── tests/              unit and script tests
-└── frontend/               TanStack Start + React 19 browser client — :3000
-    ├── src/
-    │   ├── routes/          File-based router ("/" redirects to "/session")
-    │   ├── router.tsx       TanStack Router + SSR/Query integration
-    │   └── modules/
-    │   ├── modules/voice-avatar/  pages, components, engine, hooks, libs/websocket, store
-    │   └── shared/           shadcn/ui primitives, layout, styles, config, root-document, utils
-    ├── public/worklets/audio-processor.js  24kHz float32 AudioWorklet
-    └── docs/design-system-guide.md         Tailwind v4 + shadcn token reference
-```
+| Program | Port | Stack | Job |
+| --- | --- | --- | --- |
+| [`frontend/`](frontend/README.md) | 3000 | TanStack Start, React 19, Tailwind CSS v4, Zustand | Captures the microphone, plays Eimy, shows the call |
+| [`backend/`](backend/README.md) | 4000 | Python 3.10+, FastAPI | Relays audio both ways, transcribes the learner, enforces limits |
+| [`server-duplex/`](server-duplex/README.md) | 4100 | Rust, Candle (CUDA or Metal) | Runs the speech model |
 
-### Tech Stack
+### A call, step by step
 
-| Layer          | Technology                                                |
-| -------------- | --------------------------------------------------------- |
-| Frontend       | TanStack Start / React 19 / Vite 8 / Tailwind CSS v4 / shadcn/ui |
-| State          | Zustand 5                                                  |
-| Visualization  | Canvas2D                                                    |
-| Backend        | FastAPI / Python 3.10+ / Uvicorn                          |
-| Voice Model    | PersonaPlex 7B (Rust and Candle: CUDA on Linux, Metal on macOS) / faster-whisper (learner transcript) |
-| Transport      | WebSocket (binary audio + JSON control messages)           |
-| Tooling        | uv (Python) / pnpm (JS) / Biome (lint+format) / mypy      |
+1. You click **Start Call**. The browser opens a WebSocket to the backend.
+2. The backend sends Eimy's voice and prompt to the model server, which gets ready in a few seconds.
+3. Your microphone streams to the backend, which passes it on in 80 ms frames.
+4. For each frame the model server returns 80 ms of Eimy's audio, and her words as text.
+5. The browser plays the audio and shows the words.
+6. In parallel, the backend transcribes what you said on the CPU.
 
----
+### Models
 
-## Apps
+| Model | Where | Job |
+| --- | --- | --- |
+| PersonaPlex 7B, 4-bit | model server, GPU | Listens, thinks and speaks as Eimy |
+| Mimi codec | model server, GPU | Turns audio into tokens and back |
+| faster-whisper `small.en` | backend, CPU | Writes down what the learner said |
 
-### Backend — `backend/`
-
-FastAPI relay server. Each WebSocket call is relayed to the PersonaPlex model server, with a learner transcript and call limits.
-
-```bash
-cd backend
-source .venv/bin/activate
-python -m app                    # Start server on :4000
-```
-
-<details>
-<summary>Development commands</summary>
-
-```bash
-pytest                                          # Full test suite (mocked, no GPU)
-ruff check . && ruff format .                   # Lint + format
-mypy app                                         # Type check
-```
-
-</details>
-
-<details>
-<summary>WebSocket message types</summary>
-
-The browser sends binary frames: `float32` PCM, 24 kHz, mono. The server sends Eimy's audio as binary frames and everything else as JSON. Every JSON message is a Pydantic model in [`call/messages.py`](backend/app/call/messages.py), identified by `type`:
-
-| `type`                 | Fields                                       | When                                |
-| ---------------------- | -------------------------------------------- | ----------------------------------- |
-| `session_ready`        | `session_id`, `latency_ms`                   | The model is ready                  |
-| `speaking`             | `speaking`                                   | Eimy starts or stops talking        |
-| `assistant_text`       | `text`                                       | A piece of Eimy's words             |
-| `full_response`        | `text`, `latency_ms`, `done`                 | Eimy finished an utterance          |
-| `full_transcription`   | `text`, `confidence`, `latency_ms`           | A learner utterance was transcribed |
-| `call_warning`         | `reason`, `seconds_left`                     | A limit is one minute away          |
-| `call_warning_cleared` |                                              | The learner spoke again             |
-| `call_ended`           | `reason`                                     | A limit ended the call              |
-| `overloaded`           | `latency_ms`                                 | The relay dropped audio under load  |
-| `error`                | `code`, `message`, `retryable`, `latency_ms` | `busy`, model server error          |
-
-`reason` is `time_limit` or `silence`. The relay only sends the `internal_error` code.
-
-</details>
-
-<details>
-<summary>Configuration (frozen dataclasses)</summary>
-
-All settings are `@dataclass(frozen=True)` in [`config.py`](backend/app/config.py). Edit defaults in source or set env vars (see `get_config()`).
-
-| Config Group       | Key Settings                                               |
-| ------------------ | ---------------------------------------------------------- |
-| `AppConfig`        | `host=0.0.0.0`, `port=4000`, `cors_origins` (env: `CORS_ORIGINS`) |
-| `AudioConfig`      | `sample_rate=24000`, `channels=1`, `dtype="float32"`      |
-| `DuplexConfig`     | `host=127.0.0.1`, `port=4100`, `voice="VARF0"`            |
-| `CallLimitsConfig` | `time_limit_s=900`, `silence_limit_s=180`, `warn_s=60`     |
-
-</details>
-
-📖 Full details: [`backend/README.md`](backend/README.md) · [`backend/AGENTS.md`](backend/AGENTS.md)
-
-### Frontend — `frontend/`
-
-TanStack Start + React 19 browser client. Captures mic audio via `AudioWorklet`, streams to the backend over WebSocket, renders a volume-reactive Canvas2D orb avatar, and displays a live transcript.
-
-```bash
-cd frontend
-pnpm dev          # Dev server on :3000
-pnpm build        # Production build → dist/
-pnpm preview      # Preview built bundle
-```
-
-<details>
-<summary>Development commands</summary>
-
-| Script                | Command                                   | Description                                   |
-| --------------------- | ----------------------------------------- | --------------------------------------------- |
-| `dev`                 | `vite dev --port 3000`                    | Dev server with HMR, :3000                    |
-| `build`               | `vite build`                              | Production build → `dist/`                    |
-| `preview`             | `vite preview`                            | Serve built bundle                            |
-| `test`                | `vitest run`                              | Run unit tests once                           |
-| `e2e`                 | `playwright test -c e2e/playwright.config.ts` | Browser journeys; local only, not in CI   |
-| `typecheck`           | `tsc --noEmit && tsc --noEmit -p e2e`     | Type check the app and the e2e suite          |
-| `lint`                | `biome lint`                              | Lint with Biome                               |
-| `format`              | `biome format`                            | Format with Biome                             |
-| `check`               | `biome check`                             | Lint + format + import organize               |
-| `generate:routerTree` | `pnpx @tanstack/router-cli generate`      | Regenerate the TanStack route tree            |
-
-</details>
-
-<details>
-<summary>Environment variables</summary>
-
-Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts`). Copy from [`.env.example`](frontend/.env.example):
-
-| Variable          | Default                    | Description                                                  |
-| ----------------- | -------------------------- | ------------------------------------------------------------ |
-| `DD_BACKEND_URL`  | `http://localhost:4000` (dev only) | Backend origin; WebSocket base derives from it. A production build must set it |
-| `DD_WS_BASE_URL`  | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                         |
-
-</details>
-
-<details>
-<summary>Key components</summary>
-
-| Component          | File                              | What it does                                |
-| ------------------ | --------------------------------- | ------------------------------------------- |
-| `VoiceAvatarPage`  | `modules/voice-avatar/pages/`     | The only page — start screen or call screen |
-| `CallScreen`       | `modules/voice-avatar/components/` | Call UI: orb, transcript, Grammar Lab      |
-| `HeroWaveCanvas`   | `modules/voice-avatar/components/` | Orb with Canvas2D rings, reactive to mic and Eimy |
-| `GrammarLabPanel`  | `modules/voice-avatar/components/` | Grammar/vocab suggestions from live conversation |
-| `CallControls`     | `modules/voice-avatar/components/` | Mute / end-call buttons                    |
-| `call` session     | `modules/voice-avatar/engine/`    | Call lifecycle, mic, socket, playback behind ports |
-| `useCallSnapshot`  | `modules/voice-avatar/hooks/`     | React view of the call session              |
-| `AudioPlaybackService` | `modules/voice-avatar/libs/`  | Eimy audio chunk queue + gapless playback   |
-| `WebSocketConnectionManager` | `modules/voice-avatar/libs/websocket/` | Multi-endpoint WebSocket manager |
-
-</details>
-
-📖 Full details: [`frontend/README.md`](frontend/README.md) · [`frontend/docs/design-system-guide.md`](frontend/docs/design-system-guide.md)
-
----
+Files, sampling values and measured speed: [`server-duplex/README.md`](server-duplex/README.md#models).
 
 ## Known Limitations
 
-- CORS is `allow_origins=["*"]` with `allow_credentials=True` (`backend/app/main.py`). The `CORS_ORIGINS` setting is not wired in yet. Lock it down before production.
-- No rate limiting on new WebSocket connections and no maximum size on incoming audio frames.
+- One call at a time. A second connection gets `busy`.
 - The model remembers about 60 seconds of the call.
-- One call at a time: the model server holds one call, a second connection gets `busy`.
-- Grammar Lab is off. The backend no longer has grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)), so the Grammar Lab tab in the browser stays empty.
+- A dropped call does not reconnect. Start a new one.
+- Eimy rarely corrects grammar out loud, and the transcript can silently fix your mistakes.
+- The Grammar Lab tab is empty: the backend has no grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)).
+- Not ready for production: CORS is open to every origin, `CORS_ORIGINS` has no effect yet, and there is no rate limit or frame size limit.
 
-For the full maintenance context — intentional lazy imports, removed old pipeline, stale docs — see:
+## Documentation
 
-- **Backend**: [`backend/AGENTS.md`](backend/AGENTS.md) (read before editing) · [`backend/README.md`](backend/README.md)
-- **Frontend**: [`frontend/README.md`](frontend/README.md)
+| Topic | File |
+| --- | --- |
+| Backend: messages, settings, tests | [`backend/README.md`](backend/README.md) |
+| Model server: models, protocol, settings | [`server-duplex/README.md`](server-duplex/README.md) |
+| Client: call engine, state, scripts | [`frontend/README.md`](frontend/README.md) |
+| Call behaviour in detail | [`docs/specs/personaplex-integration.md`](docs/specs/personaplex-integration.md) |
+| Design decisions | [`docs/adr/`](docs/adr/) |
+| Project terms | [`GLOSSARY.md`](GLOSSARY.md) |
+| Rules for coding agents | [`AGENTS.md`](AGENTS.md) |

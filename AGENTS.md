@@ -1,41 +1,95 @@
 # AGENTS.md
 
-Dundie: real-time AI English-teacher voice assistant. FastAPI voice pipeline + TanStack Start / React 19 client.
+Dundie: a real-time voice assistant. A learner practises English by talking to Eimy, an AI teacher.
+
+## How a call works
+
+Three programs, started separately:
+
+| Program | Port | Job |
+|---|---|---|
+| `frontend/` | 3000 | Browser client: microphone, playback, call screen |
+| `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, call limits. Stateless |
+| `server-duplex/` | 4100 | Rust model server: runs PersonaPlex, hears and speaks at the same time |
+
+1. The browser opens `ws://localhost:4000/ws/transcriptions` and streams the microphone as float32 PCM, 24 kHz, mono.
+2. The backend connects to the model server over TCP and sends the voice and Eimy's prompt.
+3. The model server loads them and answers `ready`. The browser gets `session_ready` and the call is live.
+4. Every 80 ms the backend sends one frame of 1,920 samples. The model server returns one frame of Eimy's audio, plus text when she says a word.
+5. The backend passes audio on as binary and everything else as JSON.
+6. Separately, the backend transcribes the learner on the CPU. This never slows the audio.
+
+- One call at a time. A second one gets `busy`.
+- Nothing is saved. There is no database and no reconnect: a dropped call is over.
+- Eimy has no separate speech-to-text, LLM or text-to-speech step. PersonaPlex does all three.
+
+## Models
+
+| Model | Runs in | Job |
+|---|---|---|
+| PersonaPlex 7B (`q4_k` GGUF) | `server-duplex/`, GPU | Eimy: listens, thinks and speaks |
+| Mimi codec | `server-duplex/`, GPU | Turns audio into tokens and back |
+| faster-whisper `small.en` (int8) | `backend/`, CPU | Writes down what the learner said |
+
+Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 ## Commands
 
 | Task | Command |
 |---|---|
 | Backend setup | `cd backend && scripts/setup.sh` |
-| Backend run (:4000) | `cd backend && python -m app` |
+| Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
-| Backend lint, types | `cd backend && ruff check . && mypy app` |
+| Backend lint, types | `cd backend && uv run ruff check . && uv run mypy app` |
 | Model server setup | `cd server-duplex && scripts/setup.sh` |
 | Model server run (:4100) | `cd server-duplex && scripts/start.sh` |
 | Model server test | `cd server-duplex && cargo test --no-default-features` |
+| Model server lint | `cd server-duplex && cargo clippy --no-default-features --all-targets -- -D warnings && cargo fmt --check` |
 | Frontend install | `cd frontend && pnpm install` |
 | Frontend run (:3000) | `cd frontend && pnpm dev` |
 | Frontend test | `cd frontend && pnpm test` |
 | Frontend check, build | `cd frontend && pnpm check && pnpm build` |
 | Frontend e2e (local only, not in CI) | `cd frontend && pnpm e2e` |
 
+Checks that already fail on `main`. Do not blame your change for them, and add no new ones:
+
+- `uv run ruff check .`: 2 E402 errors in `backend/tests/test_relay.py`.
+- `uv run mypy app`: 16 errors, 13 of them imports it cannot find.
+- `pnpm check`: 2 format errors, in `CallScreen.tsx` and `engine/messages.test.ts`. It also reports files in `playwright-report/` after an e2e run; `pnpm exec biome check src e2e` skips those.
+
 ## Where things live
 
 | Path | What |
 |---|---|
-| `backend/app/` | pipeline server |
+| `backend/app/` | relay server |
 | `backend/AGENTS.md` | backend rules; READ before backend work |
 | `server-duplex/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS) |
-| `server-duplex/AGENTS.md` | Rust server rules; READ before Rust server work |
+| `server-duplex/README.md` | model server: models, protocol, settings; READ before Rust server work |
 | `frontend/src/` | browser client |
+| `frontend/README.md` | client internals: call engine, WebSocket layer, state |
+| `frontend/docs/architecture.md` | frontend module rules |
 | `frontend/docs/design-system-guide.md` | design system |
+| `docs/specs/personaplex-integration.md` | call behaviour: relay, transcript, limits, warnings |
+| `docs/adr/` | why it is built this way |
 | `docs/super-board/PROJECT.md` | project overview |
 
 ## Conventions
 
 - No monorepo tooling. Run each app from its own directory.
-- Python tools via `uv`. JS via `pnpm`.
+- Python runs through `uv run`: `uv run app`, `uv run pytest`. NEVER `python -m app`. Activating the venv is optional. JS via `pnpm`.
 - Frontend: a `className` that depends on a condition goes through `cn()` from `@/shared/utils`. NEVER a bare ternary, template literal or string concat: `className={cn(paused ? "text-muted-foreground" : "text-foreground")}`.
+- Changed documented behaviour? Update its doc in the same change.
+
+### Model server rules
+
+- The server and `backend/app/call/relay.py` speak one TCP protocol. Change both together.
+- Keep `Cargo.lock`, every model revision and every file sha256 pinned.
+- Run all model work on the thread that loaded the model. A CUDA context belongs to one thread.
+- Keep the voice and prompt close behind the call (`prompt_shift`). Too far away, the model talks nonsense.
+- The scripts parse env files and never source them.
+- Tests live in `tests/`, never in `src/`. Make an item `pub` when a test needs it.
+- Tests need no GPU and no weights. Only the `metal` feature's test uses a GPU.
+- `scripts/talk.rs` is a hand tool without tests.
 
 <!-- super-board:begin v3.1.2 (managed; edits inside are overwritten on upgrade) -->
 ## Super Board

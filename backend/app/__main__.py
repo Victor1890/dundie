@@ -1,4 +1,4 @@
-"""Entry point for `python -m app`."""
+"""Entry point for `uv run app`."""
 
 import uvicorn
 from config import get_config
