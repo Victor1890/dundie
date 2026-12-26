@@ -13,7 +13,7 @@ const buttonVariants = cva(
 			},
 			size: {
 				md: "h-12 px-6 text-base",
-				lg: "h-14 px-8 text-lead",
+				lg: "h-14 px-[min(2rem,10vw)] text-lead",
 			},
 		},
 		defaultVariants: {

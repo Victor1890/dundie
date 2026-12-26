@@ -1,6 +1,6 @@
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { activityOf } from "../libs/activity";
+import { activityOf, callHint } from "../libs/activity";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallLimitNotice } from "./CallLimitNotice";
@@ -23,19 +23,22 @@ export function CallScreen() {
 	const startedAt = useCallStore((s) => s.startedAt);
 	const warning = useCallStore((s) => s.warning);
 	const overload = useCallStore((s) => s.overload);
+	const started = useCallStore((s) => s.speaking || s.turns.length > 0 || s.liveText !== "");
 
 	const activity = activityOf(status, speaking);
-	const askingMic = status === "permission";
-	const statusText = askingMic
-		? "Allow your microphone"
-		: isSilenced(activity, muted)
-			? "You are muted. Unmute to talk."
-			: STATUS_TEXT[activity];
+	const silenced = isSilenced(activity, muted);
+	const hint = callHint(status, silenced, started);
+	const statusText =
+		status === "permission"
+			? "Allow your microphone"
+			: silenced
+				? "You are muted. Unmute to talk."
+				: STATUS_TEXT[activity];
 
 	return (
 		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto] split:grid-rows-[auto_minmax(0,1fr)]">
-			{/* One notice at a time, most urgent first. Sticky, so it stays in view when a small screen scrolls. */}
-			<div className="sticky top-0 z-1 flex flex-col items-center px-gutter not-empty:pt-[clamp(.5rem,2vh,1rem)] split:static">
+			{/* One notice at a time, most urgent first. Stays in view when the page scrolls, unless large text makes it fill a small screen. */}
+			<div className="top-0 z-2 flex flex-col items-center px-gutter not-empty:pt-[clamp(.5rem,2vh,1rem)] [@media(height>=30rem)]:sticky">
 				{warning ? (
 					<CallLimitNotice key={warning.endsAt} {...warning} muted={muted} />
 				) : (
@@ -47,6 +50,9 @@ export function CallScreen() {
 				aria-label="Call"
 				className="flex shrink-0 flex-col items-center gap-[clamp(.75rem,2.4vh,1.25rem)] px-gutter pt-[clamp(.75rem,3vh,2rem)] split:col-start-1 split:row-start-2 split:overflow-y-auto"
 			>
+				<h1 tabIndex={-1} className="sr-only">
+					Call with Eimy
+				</h1>
 				<CallStatusHud live={status === "live"} startedAt={startedAt} paused={muted} />
 
 				<div className="my-auto flex flex-col items-center gap-[clamp(.5rem,2.4vh,1.5rem)]">
@@ -59,11 +65,7 @@ export function CallScreen() {
 					/>
 					<div className="text-center">
 						<p className="m-0 text-xl tracking-snug lg:text-subheading lg:tracking-title">{statusText}</p>
-						{askingMic && (
-							<p role="status" className="m-0 mt-2 max-w-85 text-ui text-muted">
-								Your browser is asking to use it. The call starts when you allow it.
-							</p>
-						)}
+						{hint && <p className="m-0 mt-2 max-w-85 text-ui text-muted">{hint}</p>}
 					</div>
 				</div>
 

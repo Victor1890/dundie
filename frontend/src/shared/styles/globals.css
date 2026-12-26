@@ -154,9 +154,9 @@
 
 /* App additions. Everything above matches "Theme CSS" in DESIGN.md, except the font import. */
 
-/* Room for two columns: a wide window, or a short one such as a phone on its side or a laptop zoomed to 200%. */
+/* Room for two columns: a wide window, or a landscape one such as a phone on its side or a zoomed laptop. */
 @custom-variant split {
-  @media (width >= 64rem), (width >= 40rem) and (height < 32rem) {
+  @media (width >= 64rem), (width >= 40rem) and (orientation: landscape) {
     @slot;
   }
 }

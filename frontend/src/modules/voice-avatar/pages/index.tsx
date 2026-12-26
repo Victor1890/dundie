@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { CallAnnouncer } from "../components/CallAnnouncer";
 import { CallEndedScreen } from "../components/CallEndedScreen";
 import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
@@ -13,14 +15,27 @@ export function VoiceAvatarPage() {
 
 	const screen = status !== "idle" ? "call" : endedAfter === null ? "start" : "ended";
 
+	const screenRef = useRef<HTMLDivElement>(null);
+	const lastScreen = useRef(screen);
+
+	// The button that had focus is gone. Start keyboard and screen reader users at the new screen's heading.
+	useEffect(() => {
+		if (lastScreen.current === screen) return;
+		lastScreen.current = screen;
+		screenRef.current?.querySelector("h1")?.focus({ preventScroll: true });
+	}, [screen]);
+
 	return (
-		// A new key per screen, so each one opens scrolled to the top.
-		<div key={screen} className="h-full overflow-x-hidden overflow-y-auto">
-			{screen === "call" && <CallScreen />}
-			{screen === "start" && <StartCallScreen onStartCall={startCall} notice={ended} />}
-			{screen === "ended" && (
-				<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />
-			)}
-		</div>
+		<>
+			<CallAnnouncer />
+			{/* A new key per screen, so each one opens scrolled to the top. */}
+			<div key={screen} ref={screenRef} className="h-full overflow-x-hidden overflow-y-auto">
+				{screen === "call" && <CallScreen />}
+				{screen === "start" && <StartCallScreen onStartCall={startCall} notice={ended} />}
+				{screen === "ended" && (
+					<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />
+				)}
+			</div>
+		</>
 	);
 }

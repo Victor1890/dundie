@@ -57,6 +57,8 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
 - **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. While the browser asks, the call screen shows "Allow your microphone".
 - **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
+- **What to expect.** The start screen says the call uses the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
+- **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
 - **Playback.** `AudioPlaybackService` is created from the Start click, so the browser allows audio. It waits 150 ms before the first chunk, so a late one does not cut the sound.
 - **Mic warnings.** `libs/mic-monitor.ts` runs in the browser only. It warns after 20 s without speech, or when the mic is too loud. It never ends a call.
@@ -136,7 +138,7 @@ pnpm e2e          # Playwright journeys in e2e/, local only
 Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`](DESIGN.md); read it before UI work.
 
 - **Tokens** live in `src/shared/styles/globals.css` (Tailwind CSS v4, no `tailwind.config.js`). The top part is the same theme as the website; app-only styles go below the marker comment. Use the token classes: `bg-cream`, `text-ink`, `border-line`, `rounded-card`.
-- **Two columns**: use the `split:` variant, not `lg:`. It also matches short, wide windows, such as a phone on its side or 200% zoom.
+- **Two columns**: use the `split:` variant, not `lg:`. It also matches landscape windows from 40rem wide, such as a phone on its side or a zoomed laptop.
 - **New type size?** Add its name to `src/shared/utils/functions/cn.ts` too, or `cn()` reads it as a color.
 - **Font**: Inter Variable, self-hosted from `src/shared/styles/fonts/` and preloaded in `src/routes/__root.tsx`.
 - **Shared parts**: `Button` (`dark`, `light`) and `Sphere` (`apricot` is Eimy, `sage` is the learner). The spheres' paper grain is an SVG filter in `RootDocument`.

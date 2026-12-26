@@ -8,3 +8,31 @@ export function activityOf(status: CallStatus, speaking: boolean): Activity {
 	if (status === "connecting") return "connecting";
 	return speaking ? "speaking" : "listening";
 }
+
+/** What a screen reader says when the call changes. Not who is speaking: the learner hears that. */
+export function statusAnnouncement(status: CallStatus, muted: boolean): string {
+	switch (status) {
+		case "idle":
+			return "";
+		case "permission":
+			return "Allow your microphone. The call starts when you allow it.";
+		case "connecting":
+			return "Connecting to Eimy...";
+		case "live":
+			return muted ? "You are muted. Unmute to talk." : "Connected. You can talk to Eimy now.";
+	}
+}
+
+/** What to do next, under the status. Gone once anyone has spoken: nothing decides who goes first, so we ask the learner to. */
+export function callHint(status: CallStatus, silenced: boolean, started: boolean): string | null {
+	switch (status) {
+		case "permission":
+			return "Your browser is asking to use it. The call starts when you allow it.";
+		case "connecting":
+			return "This takes a few seconds. Then say hello.";
+		case "live":
+			return silenced || started ? null : "Say hello to start.";
+		default:
+			return null;
+	}
+}

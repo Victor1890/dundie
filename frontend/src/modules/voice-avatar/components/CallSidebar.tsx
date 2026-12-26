@@ -7,7 +7,7 @@ import { Transcript } from "./Transcript";
 type Tab = "transcript" | "insights";
 
 const TAB =
-	"inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-ui lg:px-5 text-muted transition-colors enabled:hover:text-ink aria-selected:bg-ink aria-selected:text-white enabled:aria-selected:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-default motion-reduce:transition-none";
+	"inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-ui lg:px-5 text-muted transition-colors enabled:hover:text-ink aria-selected:bg-ink aria-selected:text-white forced-colors:aria-selected:underline enabled:aria-selected:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-default motion-reduce:transition-none";
 
 export function CallSidebar() {
 	const [tab, setTab] = useState<Tab>("transcript");
@@ -20,7 +20,7 @@ export function CallSidebar() {
 		role: "tab",
 		disabled: id === "insights",
 		"aria-selected": tab === id,
-		"aria-controls": `panel-${id}`,
+		"aria-controls": tab === id ? `panel-${id}` : undefined,
 		onClick: () => setTab(id),
 		className: TAB,
 	});
@@ -29,17 +29,7 @@ export function CallSidebar() {
 		<SidePanel
 			label="Conversation"
 			header={
-				<div
-					role="tablist"
-					aria-label="Conversation"
-					className="inline-flex flex-wrap rounded-[1.625rem] bg-sand p-1"
-					onKeyDown={(e) => {
-						if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-							e.preventDefault();
-							setTab(tab === "transcript" ? "insights" : "transcript");
-						}
-					}}
-				>
+				<div role="tablist" aria-label="Conversation" className="inline-flex flex-wrap rounded-[1.625rem] bg-sand p-1">
 					<button {...tabProps("transcript")}>Transcript</button>
 					<button {...tabProps("insights")}>
 						Grammar Lab <span className="text-small">(soon)</span>
