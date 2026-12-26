@@ -40,12 +40,6 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		set({ audioPaused: pausedParts.size > 0 });
 	}
 
-	function onChunk(samples: Float32Array) {
-		monitor.push(samples, ports.now());
-		level.current = snapshot.muted ? 0 : micLevel(samples);
-		if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
-	}
-
 	function start() {
 		if (snapshot.status !== "idle") return;
 		const mine = ++epoch;
@@ -60,7 +54,11 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 
 	function getMic(mine: number) {
 		const handlers: MicHandlers = {
-			onChunk,
+			onChunk: (samples) => {
+				monitor.push(samples, ports.now());
+				level.current = snapshot.muted ? 0 : micLevel(samples);
+				if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
+			},
 			onAsk: () => {
 				if (mine === epoch && !socket) set({ status: "permission" });
 			},
