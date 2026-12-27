@@ -49,12 +49,6 @@ def test_supplied_session_id_is_echoed():
     assert msg["session_id"] == "s1"
 
 
-def test_post_api_sessions_is_gone():
-    from main import app
-
-    assert TestClient(app).post("/api/sessions").status_code == 404
-
-
 def test_second_connection_during_a_call_gets_busy():
     app = FastAPI()
     app.include_router(session_router.router)

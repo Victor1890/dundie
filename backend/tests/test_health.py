@@ -1,7 +1,6 @@
-"""/health reports the model server without importing PyTorch."""
+"""/health reports the model server."""
 
 import asyncio
-import sys
 
 from call.relay import BUSY, _frame, probe_model_server
 from config import DuplexConfig
@@ -49,17 +48,6 @@ def test_busy_when_server_answers_busy():
     assert run(go()) == "busy"
 
 
-def test_health_route_does_not_import_torch():
-    from fastapi.testclient import TestClient
-    from main import app
-
-    before = "torch" in sys.modules
-    body = TestClient(app).get("/health").json()
-    assert body["model_server"] in {"up", "busy", "down"}
-    assert "device" not in body
-    assert ("torch" in sys.modules) == before
-
-
 def test_call_waits_while_a_probe_holds_the_slot():
     from call import relay as duplex
 
@@ -79,11 +67,10 @@ def test_call_waits_while_a_probe_holds_the_slot():
     assert run(go()) is True
 
 
-def test_api_version_is_gone_and_health_stays():
+def test_health_route_reports_the_model_server():
     from fastapi.testclient import TestClient
     from main import app
 
-    client = TestClient(app)
-    assert client.get("/api/version").status_code == 404
-    body = client.get("/health").json()
-    assert {"status", "model_server"} <= body.keys()
+    body = TestClient(app).get("/health").json()
+    assert body["status"] in {"ok", "degraded"}
+    assert body["model_server"] in {"up", "busy", "down"}

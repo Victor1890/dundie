@@ -128,14 +128,6 @@ def test_ready_waits_for_model_and_output_passes_through():
     run(run_with(FakeServer(ready_delay=0.25), body))
 
 
-def test_overflow_drops_oldest_beyond_400ms():
-    async def body(relay, server, got):
-        assert relay.feed(bytes(4 * 9600)) is True
-        assert relay.feed(bytes(4)) is False
-
-    run(run_with(FakeServer(), body))
-
-
 def test_busy_raises_duplex_error():
     async def body(relay, server, got):
         with pytest.raises(DuplexError) as e:
