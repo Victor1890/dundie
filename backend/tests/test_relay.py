@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import struct
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,10 @@ from call.relay import (
     DuplexError,
     DuplexRelay,
     RelayCallbacks,
+    UtteranceTracker,
     _frame,
     _read_frame,
+    output_level,
 )
 from config import DuplexConfig
 
@@ -180,11 +183,6 @@ def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monke
 
 
 # --- Eimy's words: speaking flag and utterances (issue #32) ---
-
-import struct
-
-from call.relay import UtteranceTracker, output_level
-
 
 def _frame_of(value: float) -> bytes:
     return struct.pack("<1920f", *([value] * 1920))

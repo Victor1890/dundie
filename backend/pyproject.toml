@@ -51,3 +51,12 @@ override-dependencies = ["onnxruntime; python_version < '0'"]
 
 [tool.pytest.ini_options]
 pythonpath = ["app"]
+
+[tool.mypy]
+mypy_path = "app"
+explicit_package_bases = true
+exclude = '^app/__init__\.py$'
+
+[[tool.mypy.overrides]]
+module = "faster_whisper"
+ignore_missing_imports = true
