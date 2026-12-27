@@ -13,6 +13,7 @@ from call.transcript import (
     LearnerTranscript,
     UtteranceDetector,
 )
+from fakes import FakeRelay
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -25,10 +26,6 @@ def loud(n: int = CHUNK) -> bytes:
 
 def quiet(n: int = CHUNK) -> bytes:
     return bytes(n * 4)
-
-
-def run(coro):
-    return asyncio.new_event_loop().run_until_complete(coro)
 
 
 def test_utterance_ends_after_700ms_of_quiet():
@@ -94,21 +91,7 @@ def test_one_runs_one_waits_older_dropped_and_clock_keeps_running():
             await t.close()
         assert len(started) == 2  # one ran, one waited; two dropped
 
-    run(go())
-
-
-class FakeRelay:
-    def __init__(self, cfg, prompt, callbacks):
-        pass
-
-    async def start(self):
-        pass
-
-    def feed(self, data):
-        return True
-
-    async def close(self):
-        pass
+    asyncio.run(go())
 
 
 def test_transcript_reaches_browser():

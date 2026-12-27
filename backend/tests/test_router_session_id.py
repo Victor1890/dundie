@@ -7,22 +7,9 @@ import uuid
 from unittest.mock import patch
 
 from call import router as session_router
+from fakes import FakeRelay
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-
-class FakeRelay:
-    def __init__(self, cfg, prompt, callbacks):
-        pass
-
-    async def start(self):
-        pass
-
-    def feed(self, data):
-        return True
-
-    async def close(self):
-        pass
 
 
 def _session_ready(url: str) -> dict:

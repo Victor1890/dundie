@@ -6,14 +6,6 @@ from call.relay import BUSY, _frame, probe_model_server
 from config import DuplexConfig
 
 
-def run(coro):
-    loop = asyncio.new_event_loop()
-    try:
-        return loop.run_until_complete(coro)
-    finally:
-        loop.close()
-
-
 async def _serve(reply: bytes | None):
     async def handle(_r, w):
         if reply is not None:
@@ -27,7 +19,7 @@ async def _serve(reply: bytes | None):
 
 
 def test_down_when_nothing_listens():
-    assert run(probe_model_server(DuplexConfig(port=1))) == "down"
+    assert asyncio.run(probe_model_server(DuplexConfig(port=1))) == "down"
 
 
 def test_up_when_server_waits_for_start():
@@ -36,7 +28,7 @@ def test_up_when_server_waits_for_start():
         async with server:
             return await probe_model_server(cfg)
 
-    assert run(go()) == "up"
+    assert asyncio.run(go()) == "up"
 
 
 def test_busy_when_server_answers_busy():
@@ -45,7 +37,7 @@ def test_busy_when_server_answers_busy():
         async with server:
             return await probe_model_server(cfg)
 
-    assert run(go()) == "busy"
+    assert asyncio.run(go()) == "busy"
 
 
 def test_call_waits_while_a_probe_holds_the_slot():
@@ -64,7 +56,7 @@ def test_call_waits_while_a_probe_holds_the_slot():
             pass
         return waited
 
-    assert run(go()) is True
+    assert asyncio.run(go()) is True
 
 
 def test_health_route_reports_the_model_server():
