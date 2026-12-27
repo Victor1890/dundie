@@ -56,7 +56,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
 - **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. If the browser has to ask, the start screen stays until the mic is open, and says "Waiting for microphone…" with a Cancel button. If the mic is already allowed, the call screen opens at once.
-- **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
+- **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.
 - **Example conversations.** `ExampleConversation` shows three short exchanges on the start screen, and plays them turn by turn. They are fixed text, not a real call.
 - **What to expect.** The start screen says the call may ask for the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
 - **Call clock.** It keeps running while the learner is muted, because the server's time limit does too.

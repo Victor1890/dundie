@@ -4,12 +4,11 @@ import { useCallSnapshot } from "../hooks/useCall";
 import { activityOf, callHint, SOUND_PAUSED } from "../libs/activity";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
-import { CallLimitNotice } from "./CallLimitNotice";
+import { CallNotice } from "./CallNotice";
 import { CallSidebar } from "./CallSidebar";
 import { CallStatusHud } from "./CallStatusHud";
 import { CallControls } from "./Controls";
 import { HeroWaveCanvas } from "./HeroWaveCanvas";
-import { Notice } from "./Notice";
 
 const STATUS_TEXT = {
 	connecting: "Connecting to Eimy...",
@@ -19,11 +18,9 @@ const STATUS_TEXT = {
 } as const;
 
 export function CallScreen() {
-	const { status, muted, micWarning, audioPaused } = useCallSnapshot();
+	const { status, muted, audioPaused } = useCallSnapshot();
 	const speaking = useCallStore((s) => s.speaking);
 	const startedAt = useCallStore((s) => s.startedAt);
-	const warning = useCallStore((s) => s.warning);
-	const overload = useCallStore((s) => s.overload);
 	const started = useCallStore((s) => s.startedAt !== null && (s.speaking || s.turns.length > 0 || s.liveText !== ""));
 
 	const activity = activityOf(status, speaking);
@@ -47,14 +44,7 @@ export function CallScreen() {
 
 	return (
 		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto] split:grid-rows-[auto_minmax(0,1fr)]">
-			{/* One notice at a time, most urgent first. Stays in view when the page scrolls, unless large text makes it fill a small screen. */}
-			<div className="top-0 z-2 flex flex-col items-center px-gutter not-empty:pt-[clamp(.5rem,2vh,1rem)] [@media(height>=30rem)]:sticky">
-				{warning ? (
-					<CallLimitNotice key={warning.endsAt} {...warning} muted={muted} />
-				) : (
-					(micWarning || overload) && <Notice>{micWarning ?? overload}</Notice>
-				)}
-			</div>
+			<CallNotice />
 
 			<section
 				aria-label="Call"

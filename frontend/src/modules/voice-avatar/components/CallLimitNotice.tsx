@@ -30,7 +30,7 @@ export function CallLimitNotice({ reason, endsAt, muted }: CallLimitNoticeProps)
 			<Notice
 				ref={noticeRef}
 				role="timer"
-				className="flex items-start gap-3 border-accent-soft bg-accent-wash tabular-nums"
+				className="flex items-start gap-3 border-accent-soft bg-accent-wash shadow-card tabular-nums"
 			>
 				<Timer aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-accent-deep" />
 				<span>{warningText(reason, seconds, muted)}</span>
