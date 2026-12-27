@@ -88,7 +88,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 backend/
 ├── scripts/                  setup.sh
 ├── app/
-│   ├── main.py               FastAPI app, lifespan, router wiring
+│   ├── main.py               FastAPI app, router wiring
 │   ├── config.py             frozen config tree
 │   ├── health/               GET /health
 │   ├── call/
