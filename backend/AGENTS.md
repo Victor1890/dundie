@@ -60,4 +60,4 @@ All tests are hermetic: no GPU, no model server, no live LLM. `test_relay.py` us
 
 ## Documentation hygiene
 
-If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change. `CHANGELOG.md` is historical and describes the removed pipeline.
+If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change.
