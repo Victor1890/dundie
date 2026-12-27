@@ -78,7 +78,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`                            |
+| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`)                                            |
 | `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`server-duplex/README.md`](../server-duplex/README.md) |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
 
@@ -114,6 +114,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
 
 ## Known limits
 
-- CORS is wide open (`allow_origins=["*"]` with credentials). Lock it down before production.
+- Any website can open a call: the WebSocket does not check the `Origin` header.
 - No rate limiting on new WebSocket connections and no maximum frame size on incoming audio.
 - The model remembers about 60 seconds of the call.

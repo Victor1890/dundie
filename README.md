@@ -134,7 +134,7 @@ Files, sampling values and measured speed: [`server-duplex/README.md`](server-du
 - A dropped call does not reconnect. Start a new one.
 - Eimy rarely corrects grammar out loud, and the transcript can silently fix your mistakes.
 - The Grammar Lab tab is empty: the backend has no grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)).
-- Not ready for production: CORS is open to every origin, `CORS_ORIGINS` has no effect yet, and there is no rate limit or frame size limit.
+- Not ready for production: any website can open a call, and there is no rate limit or frame size limit.
 
 ## Documentation
 

@@ -6,16 +6,6 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
-@dataclass(frozen=True)
-class AudioConfig:
-    """Audio capture settings."""
-
-    sample_rate: int = 24000
-    channels: int = 1
-    dtype: str = "float32"
-
-
 # Next to this file, not relative to the working directory.
 _DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/eimy-duplex.txt")
 
@@ -46,19 +36,10 @@ class CallLimitsConfig:
 class AppConfig:
     """Root configuration."""
 
-    audio: AudioConfig = field(default_factory=AudioConfig)
     duplex: DuplexConfig = field(default_factory=DuplexConfig)
     call_limits: CallLimitsConfig = field(default_factory=CallLimitsConfig)
     host: str = "0.0.0.0"
     port: int = 4000
-    cors_origins: list[str] = field(default_factory=lambda: ["*"])
-
-
-def _parse_origins(raw: str) -> list[str]:
-    """Parse comma-separated CORS origins string."""
-    if raw.strip() == "*":
-        return ["*"]
-    return [o.strip() for o in raw.split(",") if o.strip()]
 
 
 def get_config() -> AppConfig:
@@ -70,7 +51,6 @@ def get_config() -> AppConfig:
     return AppConfig(
         host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "4000")),
-        cors_origins=_parse_origins(os.environ.get("CORS_ORIGINS", "*")),
         duplex=DuplexConfig(
             host=os.environ.get("DUPLEX_HOST", "127.0.0.1"),
             port=int(os.environ.get("DUPLEX_PORT", "4100")),
