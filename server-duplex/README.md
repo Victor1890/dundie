@@ -114,7 +114,7 @@ The server holds one conversation at a time.
 Once the model is loaded, it prints the OS, the GPU, the memory in use and the model:
 
 - `Memory`: main memory held by the server, and the machine's total.
-- `VRAM` (NVIDIA): memory in use on the whole card, other programs included.
+- `VRAM` (NVIDIA): memory in use on the whole card, other programs included. It comes from `nvidia-smi`.
 - `Unified` (macOS): the part of `Memory` that the GPU uses. Do not add the two: Apple Silicon has no separate VRAM.
 - `Now`: the last line updates every 2 s with the server's memory and the GPU memory (`VRAM` or `Unified` above). It shows in a terminal only, never in a log file.
 - A value that cannot be read shows as `unknown`.
