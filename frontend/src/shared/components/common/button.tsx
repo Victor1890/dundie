@@ -12,6 +12,7 @@ const buttonVariants = cva(
 				light: "border border-line bg-white text-ink hover:bg-warm",
 			},
 			size: {
+				nav: "h-11 px-[min(1.25rem,4vw)] text-ui",
 				md: "h-12 px-6 text-base",
 				lg: "h-14 px-[min(2rem,10vw)] text-lead",
 			},
