@@ -19,7 +19,6 @@ This project bundles third-party code under several licenses. Each dependency's 
 | Package                    | Version   | Copyright Holder                  |
 | -------------------------- | --------- | --------------------------------- |
 | `numpy`                    | (latest)  | © 2005-2023 NumPy Developers      |
-| `soundfile`                | (latest)  | © 2013 Bastian Bechtold           |
 | `uvicorn`                  | 0.51.0    | © 2017-present Encode OSS Ltd     |
 | `httpx`                    | 0.28.1    | © 2019 Encode OSS Ltd             |
 
@@ -88,5 +87,5 @@ This project does **not** redistribute model weights. Models are downloaded from
 
 - **MIT** (project license) is compatible with all bundled licenses above.
 - **Apache-2.0** deps (class-variance-authority) carry their own patent grant — compatible with MIT applications.
-- **BSD-3-Clause** deps (numpy, uvicorn, httpx, soundfile) — compatible with MIT.
+- **BSD-3-Clause** deps (numpy, uvicorn, httpx) — compatible with MIT.
 - **ISC** dep (lucide-react) — functionally equivalent to MIT, compatible.
