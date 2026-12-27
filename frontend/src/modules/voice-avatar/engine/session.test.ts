@@ -28,6 +28,7 @@ let allowSleep: Mock<() => void>;
 let resolveMic: (mic: MicPort) => void;
 let rejectMic: (err: Error) => void;
 let onChunk: (samples: Float32Array) => void;
+let micAllowed: boolean;
 let events: {
 	onConnect: Mock<CallEvents["onConnect"]>;
 	onMessage: Mock<CallEvents["onMessage"]>;
@@ -41,6 +42,7 @@ function make() {
 	const ports: CallPorts = {
 		now: () => clock,
 		keepAwake: () => allowSleep,
+		micAllowed: () => micAllowed,
 		openPlayer: (onPaused) => {
 			pausePlayer = onPaused;
 			return player;
@@ -80,6 +82,7 @@ beforeEach(() => {
 	micOpens = 0;
 	socketOpens = 0;
 	allowSleep = vi.fn();
+	micAllowed = false;
 	socket = { send: vi.fn<SocketPort["send"]>(), close: vi.fn<SocketPort["close"]>() };
 	player = {
 		enqueue: vi.fn<PlayerPort["enqueue"]>(),
@@ -112,6 +115,17 @@ describe("call session: lifecycle", () => {
 		expect(s.getSnapshot().status).toBe("idle");
 		expect(socket.close).toHaveBeenCalledTimes(1);
 		expect(player.close).toHaveBeenCalledTimes(1);
+	});
+
+	it("skips permission when the mic is already allowed, but still opens it before the socket", async () => {
+		micAllowed = true;
+		const s = make();
+		s.start();
+		expect(s.getSnapshot().status).toBe("connecting");
+		expect(socketOpens).toBe(0);
+		resolveMic(fakeMic());
+		await flush();
+		expect(socketOpens).toBe(1);
 	});
 
 	it("reports a socket close before session_ready as a failed start", async () => {

@@ -1,8 +1,8 @@
 import type { MicWarning } from "../libs/mic-monitor";
 
 /**
- * `permission` lasts until the mic is open: the browser may have to ask the learner first.
- * `connecting` then lasts until the server sends `session_ready` (the model takes a few seconds).
+ * `permission` lasts until the mic is open, and is skipped when the learner already allowed it.
+ * `connecting` lasts until the server sends `session_ready` (the model takes a few seconds).
  */
 export type CallStatus = "idle" | "permission" | "connecting" | "live";
 
@@ -65,6 +65,8 @@ export interface MicPort {
 /** The only doors to the real runtime. The engine never touches a browser API. */
 export interface CallPorts {
 	openSocket: (handlers: SocketHandlers) => SocketPort;
+	/** The browser will not ask for the mic. False when it cannot tell. */
+	micAllowed: () => boolean;
 	/** Resolves once the mic is live. */
 	openMic: (handlers: MicHandlers) => Promise<MicPort>;
 	/** Starts reply playback. Called from the user's click, so the browser allows audio. */

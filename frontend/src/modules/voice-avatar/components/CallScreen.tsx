@@ -24,7 +24,7 @@ export function CallScreen() {
 	const startedAt = useCallStore((s) => s.startedAt);
 	const warning = useCallStore((s) => s.warning);
 	const overload = useCallStore((s) => s.overload);
-	const started = useCallStore((s) => s.speaking || s.turns.length > 0 || s.liveText !== "");
+	const started = useCallStore((s) => s.startedAt !== null && (s.speaking || s.turns.length > 0 || s.liveText !== ""));
 
 	const activity = activityOf(status, speaking);
 	const silenced = isSilenced(activity, muted);

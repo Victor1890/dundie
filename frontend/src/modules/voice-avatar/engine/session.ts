@@ -43,7 +43,7 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 	function start() {
 		if (snapshot.status !== "idle") return;
 		const mine = ++epoch;
-		set({ status: "permission" });
+		set({ status: ports.micAllowed() ? "connecting" : "permission" });
 		allowSleep = ports.keepAwake();
 		player = ports.openPlayer((paused) => {
 			if (mine === epoch) setPaused("player", paused);

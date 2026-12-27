@@ -46,6 +46,17 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 	};
 }
 
+/** Asked once, ahead of the click. The browser keeps its `state` up to date. */
+let micPermission: PermissionStatus | undefined;
+if (typeof window !== "undefined") {
+	navigator.permissions?.query({ name: "microphone" }).then(
+		(status) => {
+			micPermission = status;
+		},
+		() => {}, // This browser cannot tell, so we show that we wait.
+	);
+}
+
 async function openMic({ onChunk, onLost, onPaused }: MicHandlers): Promise<MicPort> {
 	// Browsers hide the mic on a plain http:// page. Some in-app browsers never have it.
 	if (!navigator.mediaDevices) throw new Error(window.isSecureContext ? "NoMicSupport" : "InsecurePage");
@@ -106,4 +117,11 @@ function openPlayer(onPaused: (paused: boolean) => void): PlayerPort {
 	};
 }
 
-export const browserPorts: CallPorts = { openSocket, openMic, openPlayer, keepAwake, now: () => performance.now() };
+export const browserPorts: CallPorts = {
+	openSocket,
+	micAllowed: () => micPermission?.state === "granted",
+	openMic,
+	openPlayer,
+	keepAwake,
+	now: () => performance.now(),
+};

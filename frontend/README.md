@@ -51,11 +51,11 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **RootDocument** (`src/shared/root-document.tsx`) is the HTML shell: the grain filter for the spheres, and TanStack Devtools in dev only. Page title, description and link preview are in `src/routes/__root.tsx`.
 - **Config** (`src/shared/config.ts`) reads `DD_BACKEND_URL` and `DD_WS_BASE_URL` once and builds the WebSocket base URL.
 - **Call engine** (`src/modules/voice-avatar/engine/`):
-  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `permission` until the mic is open → `connecting` → `live`), mute and mic warning. No browser APIs.
+  - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `permission` until the mic is open → `connecting` → `live`; `permission` is skipped when the mic is already allowed), mute and mic warning. No browser APIs.
   - `runtime.ts`: `browserPorts`, the real WebSocket, mic (`getUserMedia` + `AudioWorklet`) and player.
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
-- **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. The start screen stays until the mic is open, and says "Waiting for microphone…" with a Cancel button.
+- **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. If the browser has to ask, the start screen stays until the mic is open, and says "Waiting for microphone…" with a Cancel button. If the mic is already allowed, the call screen opens at once.
 - **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice.
 - **Example conversations.** `ExampleConversation` shows three short exchanges on the start screen, and plays them turn by turn. They are fixed text, not a real call.
 - **What to expect.** The start screen says the call may ask for the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to say hello, until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.

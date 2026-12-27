@@ -1,7 +1,32 @@
 import { CallScreen } from "../pages/call-screen";
 import { expect, test } from "../support/test";
 
+/** The tests run with the mic allowed. This makes the page believe the browser still has to ask. */
+function mustAsk() {
+	navigator.permissions.query = async () => ({ state: "prompt" }) as PermissionStatus;
+}
+
+test("with the mic already allowed, the call screen opens without a waiting screen before it", async ({ page }) => {
+	const call = new CallScreen(page);
+	await call.open();
+	await page.evaluate(() => {
+		const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+		navigator.mediaDevices.getUserMedia = async (constraints) => {
+			await new Promise((resolve) => setTimeout(resolve, 500)); // A real mic takes a moment.
+			return open(constraints);
+		};
+		new MutationObserver(() => {
+			if (document.body.textContent?.includes("Waiting for microphone")) document.title = "flashed";
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
+
+	await call.start();
+	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
+	await expect(page).not.toHaveTitle("flashed");
+});
+
 test("waiting for the mic stays on the start screen, and Cancel goes back", async ({ page }) => {
+	await page.addInitScript(mustAsk);
 	// A permission prompt that nobody answers.
 	await page.addInitScript(() => {
 		navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
@@ -42,6 +67,7 @@ test("the example conversations switch and play turn by turn", async ({ page }) 
 
 for (const answer of ["Cancel", "blocked"] as const) {
 	test(`a second call that stops at the mic keeps the last transcript: ${answer}`, async ({ page }) => {
+		await page.addInitScript(mustAsk);
 		const call = new CallScreen(page);
 		await call.open();
 		await call.start();
