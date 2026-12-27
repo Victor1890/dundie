@@ -13,6 +13,11 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use std::path::{Path, PathBuf};
 use std::{fs::File, io::BufReader};
 
+/// The model's folder, named after its Hugging Face repo.
+pub const MODEL: &str = "personaplex-7b-v1-q4_k-GGUF";
+/// Temperature and top-k.
+pub const TEXT_SAMPLING: (f32, usize) = (0.7, 25);
+pub const AUDIO_SAMPLING: (f32, usize) = (0.8, 250);
 const WIDTH: usize = 4096;
 const LAYERS: usize = 32;
 const HEADS: usize = 32;
@@ -267,7 +272,7 @@ impl Depth {
             for (layer, cache) in self.layers.iter().zip(&self.caches) {
                 x = layer.forward(&x, c, cache, c, window, None)?;
             }
-            last = sample(&linear(&x, &self.outputs[c])?, 0.8, 250, rng)?;
+            last = sample(&linear(&x, &self.outputs[c])?, AUDIO_SAMPLING, rng)?;
             tokens.push(last);
         }
         Ok(tokens)
@@ -275,7 +280,7 @@ impl Depth {
 }
 
 /// Top-k sampling on the CPU. Fails on NaN instead of speaking noise.
-fn sample(logits: &Tensor, temperature: f32, top_k: usize, rng: &mut StdRng) -> Result<u32> {
+fn sample(logits: &Tensor, (temperature, top_k): (f32, usize), rng: &mut StdRng) -> Result<u32> {
     let logits = logits.flatten_all()?.to_vec1::<f32>()?;
     pick(&logits, temperature, top_k, rng.random::<f32>())
 }
@@ -340,7 +345,7 @@ pub struct Options {
 
 impl PersonaPlex {
     pub fn load(o: &Options, device: &Device) -> Result<Self> {
-        let models = o.models.join("personaplex-7b-v1-q4_k-GGUF");
+        let models = o.models.join(MODEL);
         let mut w = Weights::open(&models.join("model-q4_k.gguf"), device)?;
         let mut layers = vec![];
         for l in 0..LAYERS {
@@ -520,7 +525,7 @@ impl Engine for PersonaPlex {
 
         let input = self.scheduled_input();
         let hidden = self.forward(input)?;
-        let text = sample(&linear(&hidden, &self.text_out)?, 0.7, 25, &mut self.rng)?;
+        let text = sample(&linear(&hidden, &self.text_out)?, TEXT_SAMPLING, &mut self.rng)?;
         let audio = self.depth.sample(&hidden, text, &mut self.rng)?;
 
         let now = self.offset % CACHE_STEPS;

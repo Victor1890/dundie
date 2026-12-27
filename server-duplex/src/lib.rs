@@ -4,4 +4,5 @@ pub mod codec;
 pub mod gguf;
 pub mod model;
 pub mod server;
+pub mod system;
 pub mod tokenizer;
