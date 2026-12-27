@@ -6,32 +6,23 @@ import struct
 from unittest.mock import MagicMock, patch
 
 from call import router as session_router
+from fakes import FakeRelay
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 
-class FakeRelay:
-    def __init__(self, cfg, prompt, callbacks):
-        self.cb = callbacks
-
+class TalkingRelay(FakeRelay):
     async def start(self):
         await self.cb.on_text("Hello")
         await self.cb.on_text("there")
         await self.cb.on_audio(struct.pack("<1920f", *([0.3] * 1920)))
-
-    def feed(self, data):
-        return True
-
-    async def close(self):
-        pass
 
 
 def test_words_speaking_and_full_response_reach_browser():
     app = FastAPI()
     app.include_router(session_router.router)
     with (
-        patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "_read_prompt", return_value="p"),
+        patch.object(session_router, "DuplexRelay", TalkingRelay),
     ):
         with TestClient(app).websocket_connect("/ws/transcriptions?session_id=s1") as ws:
             seen = []
@@ -46,17 +37,17 @@ def test_words_speaking_and_full_response_reach_browser():
 
 
 def test_time_limit_sends_warning_then_call_ended_and_frees_the_slot():
-    from config import CallLimitsConfig
+    from config import CallLimitsConfig, DuplexConfig
 
     app = FastAPI()
     app.include_router(session_router.router)
     cfg = MagicMock()
+    cfg.duplex = DuplexConfig()
     cfg.call_limits = CallLimitsConfig(time_limit_s=0.5, silence_limit_s=100, warn_s=0.25)
 
     with (
-        patch.object(session_router, "DuplexRelay", FakeRelay),
+        patch.object(session_router, "DuplexRelay", TalkingRelay),
         patch.object(session_router, "get_config", return_value=cfg),
-        patch.object(session_router, "_read_prompt", return_value="p"),
     ):
         with TestClient(app).websocket_connect("/ws/transcriptions?session_id=s1") as ws:
             seen = []
@@ -85,21 +76,17 @@ def test_limits_read_from_environment_with_defaults(monkeypatch):
 
 
 def test_silence_ends_call_even_while_eimy_talks():
-    from config import CallLimitsConfig
-
-    class TalkingRelay(FakeRelay):
-        async def start(self):
-            await self.cb.on_audio(struct.pack("<1920f", *([0.3] * 1920)))
+    from config import CallLimitsConfig, DuplexConfig
 
     app = FastAPI()
     app.include_router(session_router.router)
     cfg = MagicMock()
+    cfg.duplex = DuplexConfig()
     cfg.call_limits = CallLimitsConfig(time_limit_s=100, silence_limit_s=0.5, warn_s=0.25)
 
     with (
         patch.object(session_router, "DuplexRelay", TalkingRelay),
         patch.object(session_router, "get_config", return_value=cfg),
-        patch.object(session_router, "_read_prompt", return_value="p"),
     ):
         with TestClient(app).websocket_connect("/ws/transcriptions?session_id=s1") as ws:
             seen = []

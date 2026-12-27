@@ -21,7 +21,7 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 ## Setup & commands
 
 ```bash
-scripts/setup.sh         # venv and Python dependencies via uv
+uv sync --python 3.10      # venv and Python dependencies
 uv run app                 # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
 uv run ruff check . && uv run ruff format .
@@ -33,8 +33,6 @@ uv run mypy app
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.
 - `/health` never imports PyTorch. It reports the model server as `up`, `busy` or `down`.
 - The backend is stateless: no database, no `POST /sessions`. The WebSocket generates the `session_id`.
-- `messages.py` still defines `partial_transcription`, `chunk_response`, `interrupted` and four error codes from the old pipeline. Nothing sends them.
-- `AudioConfig` and `CORS_ORIGINS` are in the config, but nothing uses them.
 - The learner transcript is a separate CPU path (`call/transcript.py`). It never blocks the audio relay.
 - `pyproject.toml` overrides `onnxruntime` with an impossible marker: faster-whisper lists it only for a VAD filter that the transcript never uses. Do not remove the override, and do not turn on `vad_filter`.
 
@@ -54,10 +52,10 @@ All tests are hermetic: no GPU, no model server, no live LLM. `test_relay.py` us
 
 ## Known gaps
 
-- CORS is `allow_origins=["*"]` with credentials. Lock it down before production.
+- Any website can open a call: the WebSocket does not check the `Origin` header, and CORS does not cover WebSockets.
 - No rate limiting on new WebSocket connections and no maximum incoming frame size.
 - The model remembers about 60 seconds of the call.
 
 ## Documentation hygiene
 
-If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change. `CHANGELOG.md` is historical and describes the removed pipeline.
+If you change behavior that is documented, update `README.md`, `backend/README.md` and this file in the same change.

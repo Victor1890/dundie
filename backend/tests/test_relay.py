@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import struct
 from pathlib import Path
 
 import pytest
@@ -16,19 +17,12 @@ from call.relay import (
     DuplexError,
     DuplexRelay,
     RelayCallbacks,
+    UtteranceTracker,
     _frame,
     _read_frame,
+    output_level,
 )
 from config import DuplexConfig
-
-
-def run(coro):
-    # asyncio.run would unset the current loop and break older tests that call get_event_loop().
-    loop = asyncio.new_event_loop()
-    try:
-        return loop.run_until_complete(coro)
-    finally:
-        loop.close()
 
 
 class FakeServer:
@@ -62,16 +56,15 @@ class FakeServer:
 async def run_with(server, body, **cfg):
     srv = await asyncio.start_server(server.handle, "127.0.0.1", 0)
     port = srv.sockets[0].getsockname()[1]
-    got = {"audio": [], "text": [], "over": 0, "end": []}
+    got = {"audio": [], "text": [], "end": []}
 
     async def on_audio(b): got["audio"].append(b)
     async def on_text(t): got["text"].append(t)
-    async def on_over(): got["over"] += 1
     async def on_end(r): got["end"].append(r)
 
     relay = DuplexRelay(
         DuplexConfig(port=port, connect_retry_s=0.01, **cfg), "prompt B",
-        RelayCallbacks(on_audio, on_text, on_over, on_end),
+        RelayCallbacks(on_audio, on_text, on_end),
     )
     try:
         await body(relay, server, got)
@@ -96,7 +89,7 @@ def test_start_carries_voice_and_prompt_and_reslices_to_80ms_frames():
         assert all(len(p) == FRAME_BYTES for _, p in frames)
         assert sum(1 for _, p in frames if p[0] == 1) == 2  # 4096 samples = 2 whole frames
 
-    run(run_with(FakeServer(), body))
+    asyncio.run(run_with(FakeServer(), body))
 
 
 def test_silence_clock_sends_zero_frames_every_80ms():
@@ -109,7 +102,7 @@ def test_silence_clock_sends_zero_frames_every_80ms():
         gaps = [b[0] - a[0] for a, b in zip(frames, frames[1:])]
         assert 0.07 < sum(gaps) / len(gaps) < 0.09
 
-    run(run_with(FakeServer(), body))
+    asyncio.run(run_with(FakeServer(), body))
 
 
 def test_ready_waits_for_model_and_output_passes_through():
@@ -122,15 +115,7 @@ def test_ready_waits_for_model_and_output_passes_through():
         await asyncio.sleep(0.1)
         assert got["audio"] == [b"\x01\x02\x03\x04"] and got["text"] == ["hi"]
 
-    run(run_with(FakeServer(ready_delay=0.25), body))
-
-
-def test_overflow_drops_oldest_beyond_400ms():
-    async def body(relay, server, got):
-        assert relay.feed(bytes(4 * 9600)) is True
-        assert relay.feed(bytes(4)) is False
-
-    run(run_with(FakeServer(), body))
+    asyncio.run(run_with(FakeServer(ready_delay=0.25), body))
 
 
 def test_busy_raises_duplex_error():
@@ -139,7 +124,7 @@ def test_busy_raises_duplex_error():
             await relay.start()
         assert e.value.busy
 
-    run(run_with(FakeServer(reply=BUSY), body))
+    asyncio.run(run_with(FakeServer(reply=BUSY), body))
 
 
 def test_close_sends_end_and_server_disconnect_is_reported():
@@ -149,7 +134,7 @@ def test_close_sends_end_and_server_disconnect_is_reported():
         await asyncio.sleep(0.2)
         assert got["end"]
 
-    run(run_with(FakeServer(), body))
+    asyncio.run(run_with(FakeServer(), body))
 
     async def body2(relay, server, got):
         await relay.start()
@@ -157,19 +142,19 @@ def test_close_sends_end_and_server_disconnect_is_reported():
         await asyncio.wait_for(server.closed.wait(), 2)
         assert any(k == END for _, k, _ in server.frames)
 
-    run(run_with(FakeServer(), body2))
+    asyncio.run(run_with(FakeServer(), body2))
 
 
 def test_unreachable_server_gives_clear_error():
     async def go():
         relay = DuplexRelay(
             DuplexConfig(port=1, connect_retries=2, connect_retry_s=0.01), "p",
-            RelayCallbacks(None, None, None, None),  # type: ignore[arg-type]
+            RelayCallbacks(None, None, None),  # type: ignore[arg-type]
         )
         with pytest.raises(DuplexError, match="cannot reach"):
             await relay.start()
 
-    run(go())
+    asyncio.run(go())
 
 
 def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monkeypatch):
@@ -180,11 +165,6 @@ def test_default_prompt_file_is_found_from_any_working_directory(tmp_path, monke
 
 
 # --- Eimy's words: speaking flag and utterances (issue #32) ---
-
-import struct
-
-from call.relay import UtteranceTracker, output_level
-
 
 def _frame_of(value: float) -> bytes:
     return struct.pack("<1920f", *([value] * 1920))
@@ -212,7 +192,7 @@ def test_speaking_follows_loudness_with_a_short_hang():
         await tr.audio(_frame_of(0.0))
         assert flips == [True, False]
 
-    run(go())
+    asyncio.run(go())
 
 
 def test_utterance_ends_after_quiet_and_joins_word_pieces_once():
@@ -236,7 +216,7 @@ def test_utterance_ends_after_quiet_and_joins_word_pieces_once():
         await asyncio.sleep(0.12)
         assert done == ["Hello, friend.", "Next"]
 
-    run(go())
+    asyncio.run(go())
 
 
 def test_flush_ends_an_open_utterance_and_empty_flush_does_nothing():
@@ -255,7 +235,7 @@ def test_flush_ends_an_open_utterance_and_empty_flush_does_nothing():
         await tr.flush()
         assert done == ["Bye"]
 
-    run(go())
+    asyncio.run(go())
 
 
 def test_feed_drops_input_older_than_400ms_and_reports_overload():
@@ -263,7 +243,7 @@ def test_feed_drops_input_older_than_400ms_and_reports_overload():
 
     relay = DuplexRelay(
         DuplexConfig(), "prompt B",
-        RelayCallbacks(None, None, None, None),
+        RelayCallbacks(None, None, None),
     )
     assert relay.feed(bytes(MAX_BUFFER_BYTES)) is True
     assert relay.feed(bytes(FRAME_BYTES)) is False

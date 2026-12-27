@@ -24,7 +24,7 @@ Set up and start the model server first: [`server-duplex/README.md`](../server-d
 
 ```bash
 # from the backend/ directory
-scripts/setup.sh              # venv and Python dependencies (no PyTorch)
+uv sync --python 3.10         # venv and Python dependencies (no PyTorch)
 uv run app                    # backend on http://0.0.0.0:4000
 ```
 
@@ -33,7 +33,7 @@ uv run app                    # backend on http://0.0.0.0:4000
 1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
 2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
 3. The backend sends `session_ready` with the `session_id` once the model is ready (a few seconds).
-4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Eimy's audio as binary frames and everything else as JSON.
+4. The client sends binary frames: `float32` PCM, 24 kHz, mono. Audio sent before `session_ready` waits and then arrives late. The backend sends Eimy's audio as binary frames and everything else as JSON.
 
 ### Server to client messages
 
@@ -78,7 +78,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`), `CORS_ORIGINS`                            |
+| `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`)                                            |
 | `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`server-duplex/README.md`](../server-duplex/README.md) |
 | `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
 
@@ -86,9 +86,8 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 ```
 backend/
-├── scripts/                  setup.sh, release.py
 ├── app/
-│   ├── main.py               FastAPI app, lifespan, router wiring
+│   ├── main.py               FastAPI app, router wiring
 │   ├── config.py             frozen config tree
 │   ├── health/               GET /health
 │   ├── call/
@@ -104,16 +103,15 @@ backend/
 ## Development
 
 ```bash
-uv sync --extra dev
 uv run pytest                 # hermetic: a fake model server stands in for PersonaPlex
 uv run ruff check . && uv run ruff format .
 uv run mypy app
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+See [`AGENTS.md`](AGENTS.md).
 
 ## Known limits
 
-- CORS is wide open (`allow_origins=["*"]` with credentials). Lock it down before production.
+- Any website can open a call: the WebSocket does not check the `Origin` header.
 - No rate limiting on new WebSocket connections and no maximum frame size on incoming audio.
 - The model remembers about 60 seconds of the call.

@@ -12,9 +12,9 @@ Three programs, started separately:
 | `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, call limits. Stateless |
 | `server-duplex/` | 4100 | Rust model server: runs PersonaPlex, hears and speaks at the same time |
 
-1. The browser opens `ws://localhost:4000/ws/transcriptions` and streams the microphone as float32 PCM, 24 kHz, mono.
+1. The browser opens `ws://localhost:4000/ws/transcriptions` after the microphone is allowed.
 2. The backend connects to the model server over TCP and sends the voice and Eimy's prompt.
-3. The model server loads them and answers `ready`. The browser gets `session_ready` and the call is live.
+3. The model server loads them and answers `ready`. The browser gets `session_ready`, the call is live, and the browser starts to stream the microphone as float32 PCM, 24 kHz, mono.
 4. Every 80 ms the backend sends one frame of 1,920 samples. The model server returns one frame of Eimy's audio, plus text when she says a word.
 5. The backend passes audio on as binary and everything else as JSON.
 6. Separately, the backend transcribes the learner on the CPU. This never slows the audio.
@@ -37,7 +37,7 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 | Task | Command |
 |---|---|
-| Backend setup | `cd backend && scripts/setup.sh` |
+| Backend setup | `cd backend && uv sync --python 3.10` |
 | Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
 | Backend lint, types | `cd backend && uv run ruff check . && uv run mypy app` |
@@ -53,8 +53,6 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 Checks that already fail on `main`. Do not blame your change for them, and add no new ones:
 
-- `uv run ruff check .`: 2 E402 errors in `backend/tests/test_relay.py`.
-- `uv run mypy app`: 16 errors, 13 of them imports it cannot find.
 - `pnpm check`: clean, except for files in `playwright-report/` after an e2e run; `pnpm exec biome check src e2e` skips those.
 
 ## Where things live

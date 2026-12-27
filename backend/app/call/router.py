@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import datetime
+from pathlib import Path
+
+from config import get_config
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from call.limits import CallLimits
 from call.messages import (
@@ -13,7 +16,6 @@ from call.messages import (
     CallEnded,
     CallWarning,
     CallWarningCleared,
-    ErrorCode,
     ErrorMessage,
     FullResponse,
     FullTranscription,
@@ -24,8 +26,6 @@ from call.messages import (
 from call.relay import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
 from call.transcript import LearnerTranscript
 from call.transcript import transcribe_cpu as _transcribe
-from config import get_config
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger(__name__)
 
@@ -38,11 +38,6 @@ _call_active = False  # one call at a time, like the model server
 def call_active() -> bool:
     """True while this process relays a call."""
     return _call_active
-
-
-def _read_prompt(path: str) -> str:
-    with open(path, encoding="utf-8") as f:
-        return f.read().strip()
 
 
 @router.websocket("/ws/transcriptions")
@@ -60,9 +55,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
     async def send_error(message: str, retryable: bool) -> None:
         await websocket.send_json(
-            ErrorMessage(
-                code=ErrorCode.INTERNAL_ERROR, message=message, retryable=retryable, latency_ms=ms()
-            ).model_dump()
+            ErrorMessage(message=message, retryable=retryable, latency_ms=ms()).model_dump()
         )
 
     if _call_active:
@@ -89,7 +82,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
         tracker = UtteranceTracker(on_speaking, on_utterance)
 
-        async def on_learner_text(text: str, confidence: float, started: datetime) -> None:
+        async def on_learner_text(text: str, confidence: float) -> None:
             try:
                 await websocket.send_json(
                     FullTranscription(
@@ -116,9 +109,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
         limits = CallLimits(
             lim.time_limit_s, lim.silence_limit_s, lim.warn_s, on_warning, on_cleared, on_limit
         )
-        transcript = LearnerTranscript(
-            on_learner_text, lambda a: _transcribe(a), on_speech=limits.speech
-        )
+        transcript = LearnerTranscript(on_learner_text, _transcribe, on_speech=limits.speech)
 
         async def on_audio(frame: bytes) -> None:
             await websocket.send_bytes(frame)
@@ -137,8 +128,8 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
         relay = DuplexRelay(
             cfg,
-            _read_prompt(cfg.prompt_file),
-            RelayCallbacks(on_audio, on_text, on_overloaded, on_end),
+            Path(cfg.prompt_file).read_text(encoding="utf-8").strip(),
+            RelayCallbacks(on_audio, on_text, on_end),
         )
         try:
             await relay.start()

@@ -31,7 +31,6 @@ export type ServerMessage =
 export type TextMessage = Exclude<ServerMessage, { type: "audio" }>;
 
 export interface SocketHandlers {
-	onOpen: () => void;
 	onClose: () => void;
 	onMessage: (message: ServerMessage) => void;
 	onError: (message: string) => void;

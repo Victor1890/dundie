@@ -15,7 +15,7 @@ https://github.com/Victor1890/dundie
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
 [![Status: Prototype](https://img.shields.io/badge/status-prototype-orange.svg)]()
 
-[Frontend](frontend/) | [Backend](backend/) | [Model server](server-duplex/) | [Design System](frontend/DESIGN.md) | [Contributing](backend/CONTRIBUTING.md)
+[Frontend](frontend/) | [Backend](backend/) | [Model server](server-duplex/) | [Design System](frontend/DESIGN.md)
 
 </div>
 
@@ -52,7 +52,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (about 5 GB of model files)
-cd backend && scripts/setup.sh && cd .. && server-duplex/scripts/setup.sh
+cd backend && uv sync --python 3.10 && cd .. && server-duplex/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local
@@ -134,7 +134,7 @@ Files, sampling values and measured speed: [`server-duplex/README.md`](server-du
 - A dropped call does not reconnect. Start a new one.
 - Eimy rarely corrects grammar out loud, and the transcript can silently fix your mistakes.
 - The Grammar Lab tab is empty: the backend has no grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)).
-- Not ready for production: CORS is open to every origin, `CORS_ORIGINS` has no effect yet, and there is no rate limit or frame size limit.
+- Not ready for production: any website can open a call, and there is no rate limit or frame size limit.
 
 ## Documentation
 

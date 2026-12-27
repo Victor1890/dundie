@@ -48,7 +48,7 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 - `setup.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
 - Setup fails early with a clear message when `cargo` is missing, and on Linux when `nvcc` or a 6 GB NVIDIA GPU is.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
-- `backend/scripts/setup.sh` installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
+- The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
 ## 4. Model server (#17)
 

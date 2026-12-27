@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any
 
 
 class CallLimits:
@@ -19,7 +20,7 @@ class CallLimits:
         silence_limit_s: float,
         warn_s: float,
         on_warning: Callable[[str, int], Awaitable[None]],
-        on_cleared: Callable[[], Awaitable[None]],
+        on_cleared: Callable[[], Coroutine[Any, Any, None]],
         on_end: Callable[[str], Awaitable[None]],
     ) -> None:
         self._time_limit = time_limit_s

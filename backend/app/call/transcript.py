@@ -11,7 +11,6 @@ import asyncio
 import logging
 import math
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import numpy as np
@@ -49,7 +48,7 @@ class UtteranceDetector:
 
     def __init__(
         self,
-        on_utterance: Callable[[np.ndarray, datetime], None],
+        on_utterance: Callable[[np.ndarray], None],
         on_speech: Callable[[], None] | None = None,
     ) -> None:
         self._emit = on_utterance
@@ -57,7 +56,6 @@ class UtteranceDetector:
         self._chunks: list[np.ndarray] = []
         self._len = 0
         self._quiet = 0
-        self._started: datetime | None = None
 
     def feed(self, data: bytes) -> None:
         x = np.frombuffer(data[: len(data) // 4 * 4], dtype="<f4")
@@ -66,10 +64,8 @@ class UtteranceDetector:
         if float(np.sqrt(np.mean(x * x))) >= SPEECH_LEVEL:
             if self._on_speech:
                 self._on_speech()
-            if self._started is None:
-                self._started = datetime.now(timezone.utc) - timedelta(seconds=len(x) / SAMPLE_RATE)
             self._quiet = 0
-        elif self._started is None:
+        elif not self._chunks:
             return
         else:
             self._quiet += len(x)
@@ -80,9 +76,9 @@ class UtteranceDetector:
 
     def flush(self) -> None:
         """End the open utterance now."""
-        if self._started is not None:
-            self._emit(np.concatenate(self._chunks), self._started)
-        self._chunks, self._len, self._quiet, self._started = [], 0, 0, None
+        if self._chunks:
+            self._emit(np.concatenate(self._chunks))
+        self._chunks, self._len, self._quiet = [], 0, 0
 
 
 class LearnerTranscript:
@@ -90,7 +86,7 @@ class LearnerTranscript:
 
     def __init__(
         self,
-        on_text: Callable[[str, float, datetime], Awaitable[None]],
+        on_text: Callable[[str, float], Awaitable[None]],
         transcribe: Callable[[np.ndarray], tuple[str, float]] = transcribe_cpu,
         on_speech: Callable[[], None] | None = None,
     ) -> None:
@@ -98,29 +94,29 @@ class LearnerTranscript:
         self._transcribe = transcribe
         self._detector = UtteranceDetector(self._submit, on_speech)
         self._running: asyncio.Task[None] | None = None
-        self._waiting: tuple[np.ndarray, datetime] | None = None
+        self._waiting: np.ndarray | None = None
 
     def feed(self, data: bytes) -> None:
         self._detector.feed(data)
 
-    def _submit(self, audio: np.ndarray, started: datetime) -> None:
+    def _submit(self, audio: np.ndarray) -> None:
         if self._running is None:
-            self._running = asyncio.create_task(self._work(audio, started))
+            self._running = asyncio.create_task(self._work(audio))
         else:
-            self._waiting = (audio, started)  # replaces an older waiting one
+            self._waiting = audio  # replaces an older waiting one
 
-    async def _work(self, audio: np.ndarray, started: datetime) -> None:
+    async def _work(self, audio: np.ndarray) -> None:
         try:
             while True:
                 try:
                     text, conf = await asyncio.to_thread(self._transcribe, audio)
                     if text:
-                        await self._on_text(text, conf, started)
+                        await self._on_text(text, conf)
                 except Exception:
                     logger.exception("Learner transcription failed")
                 if self._waiting is None:
                     return
-                (audio, started), self._waiting = self._waiting, None
+                audio, self._waiting = self._waiting, None
         finally:
             self._running = None
 

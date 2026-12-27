@@ -10,7 +10,6 @@ import type { CallEvents, CallPorts, CallSnapshot, MicHandlers, MicPort, PlayerP
 export function createCallSession(ports: CallPorts, events: CallEvents) {
 	let snapshot: CallSnapshot = { status: "idle", micWarning: null, muted: false, audioPaused: false };
 	let epoch = 0;
-	let socketOpen = false;
 	let socket: SocketPort | null = null;
 	let mic: MicPort | null = null;
 	let player: PlayerPort | null = null;
@@ -57,7 +56,8 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 			onChunk: (samples) => {
 				monitor.push(samples, ports.now());
 				level.current = snapshot.muted ? 0 : micLevel(samples);
-				if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
+				// Only when live: until then the backend cannot read it, and the backlog would delay the whole call.
+				if (!snapshot.muted && snapshot.status === "live") socket?.send(samples.buffer as ArrayBuffer);
 			},
 			// Unplugged headset: go on with the mic the system picks next. With none left, this ends the call.
 			onLost: () => {
@@ -92,13 +92,8 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		events.onConnect();
 		set({ status: "connecting" });
 		socket = ports.openSocket({
-			onOpen: () => {
-				if (mine === epoch) socketOpen = true;
-			},
 			onClose: () => {
-				if (mine !== epoch) return;
-				socketOpen = false;
-				events.onError("closed");
+				if (mine === epoch) events.onError("closed");
 			},
 			onMessage: (message) => {
 				if (mine !== epoch) return;
@@ -117,7 +112,6 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 
 	function stop(reason = "Call stopped") {
 		epoch++;
-		socketOpen = false;
 		level.current = 0;
 		monitor.reset();
 		mic?.close();
