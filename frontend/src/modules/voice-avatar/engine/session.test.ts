@@ -107,7 +107,6 @@ describe("call session: lifecycle", () => {
 		await flush();
 		expect(events.onConnect).toHaveBeenCalledTimes(1);
 		expect(s.getSnapshot().status).toBe("connecting");
-		handlers.onOpen();
 		expect(s.getSnapshot().status).toBe("connecting");
 		handlers.onMessage(ready);
 		expect(s.getSnapshot().status).toBe("live");
@@ -137,7 +136,6 @@ describe("call session: lifecycle", () => {
 
 	it("reports a socket close mid-call as an unexpected end", async () => {
 		const { s } = await dial();
-		handlers.onOpen();
 		handlers.onMessage(ready);
 		handlers.onClose();
 		expect(events.onError).toHaveBeenCalledTimes(1);
@@ -148,7 +146,6 @@ describe("call session: lifecycle", () => {
 
 	it("ignores a socket close after stop", async () => {
 		const { s } = await dial();
-		handlers.onOpen();
 		s.stop();
 		handlers.onClose();
 		expect(events.onError).not.toHaveBeenCalled();
@@ -248,7 +245,7 @@ describe("call session: late results from a cancelled call", () => {
 describe("call session: audio path", () => {
 	async function live() {
 		const call = await dial();
-		handlers.onOpen();
+		handlers.onMessage(ready);
 		return call;
 	}
 
@@ -259,17 +256,20 @@ describe("call session: audio path", () => {
 		expect(s.outputLevel.current).toBe(0);
 	});
 
-	it("sends chunks once the socket is open, and writes the level", async () => {
+	it("sends chunks once the call is live, and writes the level", async () => {
 		const { s } = await live();
 		onChunk(new Float32Array(64).fill(0.1));
 		expect(socket.send).toHaveBeenCalledTimes(1);
 		expect(s.level.current).toBeCloseTo(0.4, 5);
 	});
 
-	it("does not send before the socket opens", async () => {
+	it("does not send before session_ready: the backend cannot read it yet, so it would arrive late", async () => {
 		await dial();
-		onChunk(new Float32Array(64).fill(0.1));
+		onChunk(new Float32Array(4096).fill(0.2));
 		expect(socket.send).not.toHaveBeenCalled();
+		handlers.onMessage(ready);
+		onChunk(new Float32Array(4096).fill(0.2));
+		expect(socket.send).toHaveBeenCalledTimes(1);
 	});
 
 	it("muting disables the mic, zeroes the level and stops sending", async () => {
@@ -316,7 +316,6 @@ describe("call session: audio path", () => {
 describe("call session: interruptions", () => {
 	it("goes on with another mic when the current one is lost, in the same call", async () => {
 		const { s, mic } = await dial();
-		handlers.onOpen();
 		handlers.onMessage(ready);
 		s.toggleMute();
 		micHandlers.onLost();
@@ -378,7 +377,6 @@ describe("call session: messages and mic warning", () => {
 
 	it("warns about a silent mic only after session_ready, using the injected clock", async () => {
 		const { s } = await dial();
-		handlers.onOpen();
 		clock = 30_000;
 		onChunk(new Float32Array(64));
 		expect(s.getSnapshot().micWarning).toBeNull();

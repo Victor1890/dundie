@@ -21,8 +21,7 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 			handlers.onError(error.message);
 		},
 		onStateChange: ({ state }) => {
-			if (state === "open") handlers.onOpen();
-			else if (state === "closed" || state === "failed") handlers.onClose();
+			if (state === "closed" || state === "failed") handlers.onClose();
 		},
 	});
 	manager.registerEndpoint<ServerMessage, ArrayBuffer>({

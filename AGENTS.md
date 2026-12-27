@@ -12,9 +12,9 @@ Three programs, started separately:
 | `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, call limits. Stateless |
 | `server-duplex/` | 4100 | Rust model server: runs PersonaPlex, hears and speaks at the same time |
 
-1. The browser opens `ws://localhost:4000/ws/transcriptions` and streams the microphone as float32 PCM, 24 kHz, mono.
+1. The browser opens `ws://localhost:4000/ws/transcriptions` after the microphone is allowed.
 2. The backend connects to the model server over TCP and sends the voice and Eimy's prompt.
-3. The model server loads them and answers `ready`. The browser gets `session_ready` and the call is live.
+3. The model server loads them and answers `ready`. The browser gets `session_ready`, the call is live, and the browser starts to stream the microphone as float32 PCM, 24 kHz, mono.
 4. Every 80 ms the backend sends one frame of 1,920 samples. The model server returns one frame of Eimy's audio, plus text when she says a word.
 5. The backend passes audio on as binary and everything else as JSON.
 6. Separately, the backend transcribes the learner on the CPU. This never slows the audio.

@@ -33,7 +33,7 @@ uv run app                    # backend on http://0.0.0.0:4000
 1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
 2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
 3. The backend sends `session_ready` with the `session_id` once the model is ready (a few seconds).
-4. The client sends binary frames: `float32` PCM, 24 kHz, mono. The backend sends Eimy's audio as binary frames and everything else as JSON.
+4. The client sends binary frames: `float32` PCM, 24 kHz, mono. Audio sent before `session_ready` waits and then arrives late. The backend sends Eimy's audio as binary frames and everything else as JSON.
 
 ### Server to client messages
 
