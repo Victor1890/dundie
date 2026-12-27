@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -38,6 +39,12 @@ _call_active = False  # one call at a time, like the model server
 def call_active() -> bool:
     """True while this process relays a call."""
     return _call_active
+
+
+async def _browser_left(websocket: WebSocket) -> None:
+    """Returns when the browser disconnects. Drops audio that comes before the call is live."""
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
 
 
 @router.websocket("/ws/transcriptions")
@@ -131,14 +138,29 @@ async def ws_endpoint_transcription(websocket: WebSocket):
             Path(cfg.prompt_file).read_text(encoding="utf-8").strip(),
             RelayCallbacks(on_audio, on_text, on_end),
         )
-        try:
+
+        async def start() -> None:
             await relay.start()
+            # session_ready only once the model is ready (about 5 to 6 s)
+            await websocket.send_json(
+                SessionReady(session_id=session_id, latency_ms=ms()).model_dump()
+            )
+
+        starting = asyncio.create_task(start())
+        left = asyncio.create_task(_browser_left(websocket))
+        try:
+            await asyncio.wait({starting, left}, return_when=asyncio.FIRST_COMPLETED)
+            if left.done():
+                raise WebSocketDisconnect
+            await starting
         except DuplexError as e:
             logger.error(f"[{session_id}] Model server: {e}")
             await send_error("busy" if e.busy else str(e), e.busy)
             return
-        # session_ready only once the model is ready (about 5 to 6 s)
-        await websocket.send_json(SessionReady(session_id=session_id, latency_ms=ms()).model_dump())
+        finally:
+            starting.cancel()
+            left.cancel()
+            await asyncio.gather(starting, left, return_exceptions=True)
         limits.start()
         logger.info(f"[{session_id}] Call started")
 
@@ -152,13 +174,15 @@ async def ws_endpoint_transcription(websocket: WebSocket):
     except Exception as e:
         logger.error(f"[{session_id}] Error: {e}", exc_info=True)
     finally:
-        _call_active = False
+        try:
+            if relay:
+                await relay.close()  # first, so the next call waits for the model server
+        finally:
+            _call_active = False
         if limits:
             await limits.close()
         if tracker:
             await tracker.flush()
-        if relay:
-            await relay.close()
         if transcript:
             await transcript.close()
         try:
