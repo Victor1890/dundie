@@ -78,13 +78,16 @@ test("model server closes the socket mid-call: the call ends with an unexpected-
 	await expect(call.startButton).toBeVisible();
 });
 
-test("model server down at start: the call does not start and the learner is told to try again", async ({ page }) => {
+test("model server down at start: the call screen stays and says it could not start", async ({ page }) => {
 	await setScenario({ name: "down" });
 	const call = new CallScreen(page);
 	await call.open();
 
 	await call.start();
 
-	await expect(call.page.getByText(START_FAILED)).toBeVisible({ timeout: 10_000 });
+	await expect(call.page.getByText(START_FAILED).last()).toBeVisible({ timeout: 10_000 });
+	await expect(call.endButton).toBeVisible();
+	await expect(call.muteButton).toBeHidden();
+	await call.endButton.click();
 	await expect(call.startButton).toBeVisible();
 });

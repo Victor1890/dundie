@@ -5,6 +5,7 @@ import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { call, endCall, startCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
+import { START_FAILED } from "../libs/call-errors";
 import { useCallStore } from "../store/call.store";
 
 export function VoiceAvatarPage() {
@@ -14,7 +15,9 @@ export function VoiceAvatarPage() {
 	const turns = useCallStore((s) => s.turns);
 
 	const waiting = status === "permission";
-	const screen = waiting ? "start" : status !== "idle" ? "call" : endedAfter === null ? "start" : "ended";
+	// A call the server could not start stays on the call screen, until the learner ends it.
+	const onCall = status !== "idle" || ended === START_FAILED;
+	const screen = waiting ? "start" : onCall ? "call" : endedAfter === null ? "start" : "ended";
 
 	const screenRef = useRef<HTMLDivElement>(null);
 	const lastScreen = useRef(screen);

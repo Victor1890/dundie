@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { activityOf, callHint, SOUND_PAUSED } from "../libs/activity";
+import { START_FAILED } from "../libs/call-errors";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallNotice } from "./CallNotice";
@@ -23,16 +24,19 @@ export function CallScreen() {
 	const startedAt = useCallStore((s) => s.startedAt);
 	const started = useCallStore((s) => s.startedAt !== null && (s.speaking || s.turns.length > 0 || s.liveText !== ""));
 
+	const failed = useCallStore((s) => s.ended === START_FAILED);
 	const activity = activityOf(status, speaking);
 	const silenced = isSilenced(activity, muted);
 	const live = status === "live";
 	const soundPaused = live && audioPaused;
 	const hint = soundPaused ? SOUND_PAUSED.hint : callHint(status, silenced, started);
-	const statusText = soundPaused
-		? SOUND_PAUSED.status
-		: silenced
-			? "You are muted. Unmute to talk."
-			: STATUS_TEXT[activity];
+	const statusText = failed
+		? START_FAILED
+		: soundPaused
+			? SOUND_PAUSED.status
+			: silenced
+				? "You are muted. Unmute to talk."
+				: STATUS_TEXT[activity];
 
 	// Leaving the page ends the call for good. Let the browser ask first.
 	useEffect(() => {
@@ -70,7 +74,7 @@ export function CallScreen() {
 					</div>
 				</div>
 
-				<CallControls isMuted={muted} onMute={call.toggleMute} onEndCall={() => endCall()} />
+				<CallControls isMuted={muted} onMute={failed ? undefined : call.toggleMute} onEndCall={() => endCall()} />
 			</section>
 
 			<CallSidebar />
