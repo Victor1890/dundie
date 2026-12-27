@@ -9,10 +9,9 @@ describe("muted look", () => {
 		expect(isSilenced("ready", true)).toBe(false);
 	});
 
-	it("dims fully when silenced and a little while thinking", () => {
+	it("dims only when silenced", () => {
 		expect(dimTarget("listening", true)).toBe(1);
 		expect(dimTarget("listening", false)).toBe(0);
-		expect(dimTarget("thinking", false)).toBe(0.25);
 		expect(dimTarget("speaking", true)).toBe(0);
 	});
 
@@ -23,16 +22,16 @@ describe("muted look", () => {
 	});
 
 	it("ignores the mic level while silenced", () => {
-		expect(targetEnergy("listening", 1, 0, true)).toBe(0.35);
-		expect(targetEnergy("listening", 1, 0, false)).toBeCloseTo(2.4, 5);
+		expect(targetEnergy("listening", 1, true)).toBe(0.35);
+		expect(targetEnergy("listening", 1, false)).toBeCloseTo(2.4, 5);
 	});
 });
 
 describe("targetEnergy", () => {
 	it("is lowest while connecting and rises with Eimy's voice while speaking", () => {
-		expect(targetEnergy("connecting", 0, 0)).toBe(0.6);
-		expect(targetEnergy("ready", 0, 0)).toBe(1);
-		expect(targetEnergy("speaking", 1, 0)).toBeGreaterThan(targetEnergy("speaking", 0, 0));
+		expect(targetEnergy("connecting", 0)).toBe(0.6);
+		expect(targetEnergy("ready", 0)).toBe(1);
+		expect(targetEnergy("speaking", 1)).toBeGreaterThan(targetEnergy("speaking", 0));
 	});
 });
 

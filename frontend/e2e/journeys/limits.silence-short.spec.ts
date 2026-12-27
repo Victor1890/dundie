@@ -13,7 +13,7 @@ test("silence limit: muting past the limit warns the learner, then ends the call
 	await call.muteButton.click();
 
 	await expect(
-		page.getByText(/^We cannot hear you\. The call will end in \d+ seconds unless you speak\.$/),
+		page.getByText(/^You are muted\. The call will end in \d+ seconds? unless you unmute and speak\.$/),
 	).toBeVisible({
 		timeout: 10_000,
 	});

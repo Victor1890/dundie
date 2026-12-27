@@ -15,7 +15,7 @@ https://github.com/Victor1890/dundie
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
 [![Status: Prototype](https://img.shields.io/badge/status-prototype-orange.svg)]()
 
-[Frontend](frontend/) | [Backend](backend/) | [Model server](server-duplex/) | [Design System](frontend/docs/design-system-guide.md) | [Contributing](backend/CONTRIBUTING.md)
+[Frontend](frontend/) | [Backend](backend/) | [Model server](server-duplex/) | [Design System](frontend/DESIGN.md) | [Contributing](backend/CONTRIBUTING.md)
 
 </div>
 

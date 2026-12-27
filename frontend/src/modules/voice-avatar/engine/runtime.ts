@@ -1,7 +1,9 @@
 import { appConfig } from "@/shared/config";
 import { AudioPlaybackService } from "../libs/audio-playback";
+import { keepAwake } from "../libs/keep-awake";
+import { keepRunning } from "../libs/keep-running";
 import { WebSocketConnectionManager } from "../libs/websocket";
-import type { CallPorts, MicPort, PlayerPort, ServerMessage, SocketHandlers, SocketPort } from "./types";
+import type { CallPorts, MicHandlers, MicPort, PlayerPort, ServerMessage, SocketHandlers, SocketPort } from "./types";
 
 const KEY = "transcriptions";
 const SAMPLE_RATE = 24000;
@@ -44,15 +46,36 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 	};
 }
 
-async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPort> {
-	const stream = await navigator.mediaDevices.getUserMedia({
-		// Auto gain stays off: it can move the system mic level during a call.
-		audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-		video: false,
-	});
+/** Asked once, ahead of the click. The browser keeps its `state` up to date. */
+let micPermission: PermissionStatus | undefined;
+if (typeof window !== "undefined") {
+	navigator.permissions?.query({ name: "microphone" }).then(
+		(status) => {
+			micPermission = status;
+		},
+		() => {}, // This browser cannot tell, so we show that we wait.
+	);
+}
+
+async function openMic({ onChunk, onLost, onPaused }: MicHandlers): Promise<MicPort> {
+	// Browsers hide the mic on a plain http:// page. Some in-app browsers never have it.
+	if (!navigator.mediaDevices) throw new Error(window.isSecureContext ? "NoMicSupport" : "InsecurePage");
+	const stream = await navigator.mediaDevices
+		.getUserMedia({
+			// Auto gain stays off: it can move the system mic level during a call.
+			audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+			video: false,
+		})
+		.catch((err: DOMException) => {
+			// The name says what the learner must fix. The message differs per browser.
+			throw new Error(err.name, { cause: err });
+		});
 	const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+	const stopWatching = keepRunning(context, onPaused);
+	const [track] = stream.getAudioTracks();
 	const release = () => {
-		for (const track of stream.getTracks()) track.stop();
+		stopWatching();
+		track.stop();
 		context.close().catch(console.error);
 	};
 
@@ -62,11 +85,12 @@ async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPor
 		node.port.onmessage = (event) => onChunk(new Float32Array(event.data));
 		context.createMediaStreamSource(stream).connect(node);
 		node.connect(context.destination);
+		if (track.readyState === "ended") throw new Error("NotFoundError");
+		track.onended = onLost;
 
 		return {
 			setEnabled: (enabled) => {
-				const track = stream.getAudioTracks()[0];
-				if (track) track.enabled = enabled;
+				track.enabled = enabled;
 			},
 			close: () => {
 				node.port.onmessage = null;
@@ -80,13 +104,24 @@ async function openMic(onChunk: (samples: Float32Array) => void): Promise<MicPor
 	}
 }
 
-function openPlayer(): PlayerPort {
+function openPlayer(onPaused: (paused: boolean) => void): PlayerPort {
 	const player = new AudioPlaybackService();
+	const stopWatching = keepRunning(player.context, onPaused);
 	return {
 		enqueue: (audio) => player.enqueueChunk(audio),
 		level: () => player.level,
-		close: () => void player.destroy(),
+		close: () => {
+			stopWatching();
+			void player.destroy();
+		},
 	};
 }
 
-export const browserPorts: CallPorts = { openSocket, openMic, openPlayer, now: () => performance.now() };
+export const browserPorts: CallPorts = {
+	openSocket,
+	micAllowed: () => micPermission?.state === "granted",
+	openMic,
+	openPlayer,
+	keepAwake,
+	now: () => performance.now(),
+};

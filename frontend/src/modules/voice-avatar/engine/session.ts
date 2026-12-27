@@ -1,6 +1,6 @@
 import { micLevel } from "../libs/mic-level";
 import { MicMonitor } from "../libs/mic-monitor";
-import type { CallEvents, CallPorts, CallSnapshot, MicPort, PlayerPort, SocketPort } from "./types";
+import type { CallEvents, CallPorts, CallSnapshot, MicHandlers, MicPort, PlayerPort, SocketPort } from "./types";
 
 /**
  * One voice call: socket, microphone and reply player. Plain TypeScript, so it runs without React.
@@ -8,12 +8,14 @@ import type { CallEvents, CallPorts, CallSnapshot, MicPort, PlayerPort, SocketPo
  * epoch and discards its result instead of reviving a cancelled call.
  */
 export function createCallSession(ports: CallPorts, events: CallEvents) {
-	let snapshot: CallSnapshot = { status: "idle", micWarning: null, muted: false };
+	let snapshot: CallSnapshot = { status: "idle", micWarning: null, muted: false, audioPaused: false };
 	let epoch = 0;
 	let socketOpen = false;
 	let socket: SocketPort | null = null;
 	let mic: MicPort | null = null;
 	let player: PlayerPort | null = null;
+	let allowSleep: (() => void) | null = null;
+	const pausedParts = new Set<"mic" | "player">();
 	const listeners = new Set<() => void>();
 	/** Mic loudness (0..1). Written per chunk, read per frame; never in the snapshot. */
 	const level = { current: 0 };
@@ -32,18 +34,63 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		for (const listener of listeners) listener();
 	}
 
-	function onChunk(samples: Float32Array) {
-		monitor.push(samples, ports.now());
-		level.current = snapshot.muted ? 0 : micLevel(samples);
-		if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
+	function setPaused(part: "mic" | "player", paused: boolean) {
+		if (paused) pausedParts.add(part);
+		else pausedParts.delete(part);
+		set({ audioPaused: pausedParts.size > 0 });
 	}
 
 	function start() {
 		if (snapshot.status !== "idle") return;
 		const mine = ++epoch;
-		set({ status: "connecting" });
-		player = ports.openPlayer();
+		set({ status: ports.micAllowed() ? "connecting" : "permission" });
+		allowSleep = ports.keepAwake();
+		player = ports.openPlayer((paused) => {
+			if (mine === epoch) setPaused("player", paused);
+		});
+		// Mic first: the backend takes one call at a time, so an unanswered prompt must not hold it.
+		getMic(mine);
+	}
 
+	function getMic(mine: number) {
+		const handlers: MicHandlers = {
+			onChunk: (samples) => {
+				monitor.push(samples, ports.now());
+				level.current = snapshot.muted ? 0 : micLevel(samples);
+				if (!snapshot.muted && socketOpen) socket?.send(samples.buffer as ArrayBuffer);
+			},
+			// Unplugged headset: go on with the mic the system picks next. With none left, this ends the call.
+			onLost: () => {
+				if (mine !== epoch) return;
+				mic?.close();
+				mic = null;
+				level.current = 0;
+				setPaused("mic", false);
+				getMic(mine);
+			},
+			onPaused: (paused) => {
+				if (mine === epoch) setPaused("mic", paused);
+			},
+		};
+		ports.openMic(handlers).then(
+			(opened) => {
+				if (mine !== epoch) {
+					opened.close();
+					return;
+				}
+				mic = opened;
+				opened.setEnabled(!snapshot.muted);
+				if (!socket) connect(mine);
+			},
+			(err: unknown) => {
+				if (mine === epoch) events.onError(err instanceof Error ? err.message : "unknown");
+			},
+		);
+	}
+
+	function connect(mine: number) {
+		events.onConnect();
+		set({ status: "connecting" });
 		socket = ports.openSocket({
 			onOpen: () => {
 				if (mine === epoch) socketOpen = true;
@@ -66,20 +113,6 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 				if (mine === epoch) events.onError(message);
 			},
 		});
-
-		ports.openMic(onChunk).then(
-			(opened) => {
-				if (mine !== epoch) {
-					opened.close();
-					return;
-				}
-				mic = opened;
-				opened.setEnabled(!snapshot.muted);
-			},
-			(err: unknown) => {
-				if (mine === epoch) events.onError(err instanceof Error ? err.message : "unknown");
-			},
-		);
 	}
 
 	function stop(reason = "Call stopped") {
@@ -93,7 +126,10 @@ export function createCallSession(ports: CallPorts, events: CallEvents) {
 		player = null;
 		socket?.close(reason);
 		socket = null;
-		if (snapshot.status !== "idle") set({ status: "idle", micWarning: null });
+		allowSleep?.();
+		allowSleep = null;
+		pausedParts.clear();
+		if (snapshot.status !== "idle") set({ status: "idle", micWarning: null, audioPaused: false });
 	}
 
 	function toggleMute() {

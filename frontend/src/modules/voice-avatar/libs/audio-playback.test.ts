@@ -84,6 +84,17 @@ describe("AudioPlaybackService", () => {
 		expect(sources).toHaveLength(0);
 	});
 
+	it("drops chunks while the context is paused, so Eimy is not late afterwards", () => {
+		const player = new AudioPlaybackService();
+		const context = (player as unknown as { context: FakeAudioContext }).context;
+		context.state = "suspended";
+		player.enqueueChunk(chunk(24000));
+		expect(sources).toHaveLength(0);
+		context.state = "running";
+		player.enqueueChunk(chunk(24000));
+		expect(sources[0].start.mock.calls[0][0]).toBe(0.15);
+	});
+
 	it("stop halts scheduled sources and restarts the timeline", () => {
 		const player = new AudioPlaybackService();
 		player.enqueueChunk(chunk(24000));

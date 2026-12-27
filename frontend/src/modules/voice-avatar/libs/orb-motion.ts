@@ -16,7 +16,7 @@ export function speakingPulse(t: number): number {
  * Energy the rings ease toward. 1 is the calm resting wobble.
  * `level` is the mic while listening and Eimy's voice while speaking.
  */
-export function targetEnergy(activity: Activity, level: number, t: number, muted = false): number {
+export function targetEnergy(activity: Activity, level: number, muted = false): number {
 	if (isSilenced(activity, muted)) return 0.35;
 
 	switch (activity) {
@@ -24,8 +24,6 @@ export function targetEnergy(activity: Activity, level: number, t: number, muted
 			return 1.2 + level * 1.4;
 		case "listening":
 			return 1 + level * 1.4;
-		case "thinking":
-			return 1.3 + 0.2 * Math.sin(t * 2);
 		case "connecting":
 			return 0.6;
 		default:
@@ -35,9 +33,7 @@ export function targetEnergy(activity: Activity, level: number, t: number, muted
 
 /** 0 is full opacity. 1 is the muted look. */
 export function dimTarget(activity: Activity, muted: boolean): number {
-	if (isSilenced(activity, muted)) return 1;
-
-	return activity === "thinking" ? 0.25 : 0;
+	return isSilenced(activity, muted) ? 1 : 0;
 }
 
 /** Ring opacity multiplier: faint while dialing in, a hairline while muted. */
