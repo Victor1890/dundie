@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
 from unittest.mock import patch
 
 import numpy as np
@@ -34,7 +33,7 @@ def run(coro):
 
 def test_utterance_ends_after_700ms_of_quiet():
     out = []
-    d = UtteranceDetector(lambda audio, started: out.append(audio))
+    d = UtteranceDetector(lambda audio: out.append(audio))
     d.feed(loud())
     d.feed(loud())
     for _ in range(QUIET_SAMPLES // CHUNK):  # 16384 < 16800: not yet
@@ -47,7 +46,7 @@ def test_utterance_ends_after_700ms_of_quiet():
 
 def test_utterance_ends_at_20_seconds_and_next_one_starts():
     out = []
-    d = UtteranceDetector(lambda audio, started: out.append(audio))
+    d = UtteranceDetector(lambda audio: out.append(audio))
     for _ in range(MAX_UTTERANCE_SAMPLES // CHUNK + 1):
         d.feed(loud())
     assert len(out) == 1
@@ -59,7 +58,7 @@ def test_utterance_ends_at_20_seconds_and_next_one_starts():
 
 def test_silence_alone_makes_no_utterance():
     out = []
-    d = UtteranceDetector(lambda audio, started: out.append(audio))
+    d = UtteranceDetector(lambda audio: out.append(audio))
     for _ in range(50):
         d.feed(quiet())
     assert out == []
@@ -75,7 +74,7 @@ def test_one_runs_one_waits_older_dropped_and_clock_keeps_running():
             started.append("x")
             return "t", 1.0
 
-        async def on_text(text, conf, at):
+        async def on_text(text, conf):
             done.append(text)
 
         t = LearnerTranscript(on_text, transcribe=lambda a: slow(a))
@@ -86,7 +85,7 @@ def test_one_runs_one_waits_older_dropped_and_clock_keeps_running():
 
         with patch("call.transcript.asyncio.to_thread", gated):
             for _ in range(4):  # 4 utterances while the first is stuck
-                t._submit(np.zeros(10, dtype="f4"), datetime.now())
+                t._submit(np.zeros(10, dtype="f4"))
                 await asyncio.sleep(0)
             # the audio clock: feed returns at once while transcription is blocked
             t.feed(loud())
@@ -120,7 +119,6 @@ def test_transcript_reaches_browser():
 
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "_read_prompt", return_value="p"),
         patch.object(session_router, "_transcribe", fake_transcribe),
     ):
         with TestClient(app).websocket_connect("/ws/transcriptions?session_id=s1") as ws:

@@ -30,7 +30,6 @@ def _session_ready(url: str) -> dict:
     app.include_router(session_router.router)
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "_read_prompt", return_value="p"),
     ):
         with TestClient(app).websocket_connect(url) as ws:
             msg = json.loads(ws.receive_text())
@@ -54,7 +53,6 @@ def test_second_connection_during_a_call_gets_busy():
     app.include_router(session_router.router)
     with (
         patch.object(session_router, "DuplexRelay", FakeRelay),
-        patch.object(session_router, "_read_prompt", return_value="p"),
     ):
         client = TestClient(app)
         with client.websocket_connect("/ws/transcriptions") as first:

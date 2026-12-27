@@ -65,16 +65,15 @@ class FakeServer:
 async def run_with(server, body, **cfg):
     srv = await asyncio.start_server(server.handle, "127.0.0.1", 0)
     port = srv.sockets[0].getsockname()[1]
-    got = {"audio": [], "text": [], "over": 0, "end": []}
+    got = {"audio": [], "text": [], "end": []}
 
     async def on_audio(b): got["audio"].append(b)
     async def on_text(t): got["text"].append(t)
-    async def on_over(): got["over"] += 1
     async def on_end(r): got["end"].append(r)
 
     relay = DuplexRelay(
         DuplexConfig(port=port, connect_retry_s=0.01, **cfg), "prompt B",
-        RelayCallbacks(on_audio, on_text, on_over, on_end),
+        RelayCallbacks(on_audio, on_text, on_end),
     )
     try:
         await body(relay, server, got)
@@ -159,7 +158,7 @@ def test_unreachable_server_gives_clear_error():
     async def go():
         relay = DuplexRelay(
             DuplexConfig(port=1, connect_retries=2, connect_retry_s=0.01), "p",
-            RelayCallbacks(None, None, None, None),  # type: ignore[arg-type]
+            RelayCallbacks(None, None, None),  # type: ignore[arg-type]
         )
         with pytest.raises(DuplexError, match="cannot reach"):
             await relay.start()
@@ -253,7 +252,7 @@ def test_feed_drops_input_older_than_400ms_and_reports_overload():
 
     relay = DuplexRelay(
         DuplexConfig(), "prompt B",
-        RelayCallbacks(None, None, None, None),
+        RelayCallbacks(None, None, None),
     )
     assert relay.feed(bytes(MAX_BUFFER_BYTES)) is True
     assert relay.feed(bytes(FRAME_BYTES)) is False
