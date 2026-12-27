@@ -24,7 +24,7 @@ Set up and start the model server first: [`server-duplex/README.md`](../server-d
 
 ```bash
 # from the backend/ directory
-scripts/setup.sh              # venv and Python dependencies (no PyTorch)
+uv sync --python 3.10         # venv and Python dependencies (no PyTorch)
 uv run app                    # backend on http://0.0.0.0:4000
 ```
 
@@ -86,7 +86,6 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 ```
 backend/
-├── scripts/                  setup.sh
 ├── app/
 │   ├── main.py               FastAPI app, router wiring
 │   ├── config.py             frozen config tree
@@ -104,7 +103,6 @@ backend/
 ## Development
 
 ```bash
-uv sync --extra dev
 uv run pytest                 # hermetic: a fake model server stands in for PersonaPlex
 uv run ruff check . && uv run ruff format .
 uv run mypy app

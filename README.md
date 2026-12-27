@@ -52,7 +52,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ```bash
 # Backend — install deps, create venv, set up the model server (about 5 GB of model files)
-cd backend && scripts/setup.sh && cd .. && server-duplex/scripts/setup.sh
+cd backend && uv sync --python 3.10 && cd .. && server-duplex/scripts/setup.sh
 
 # Frontend — install deps, copy env
 cd frontend && pnpm install && cp .env.example .env.local

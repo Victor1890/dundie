@@ -21,7 +21,7 @@ The old VAD → STT → LLM → TTS pipeline (Silero, faster-qwen3-tts, echo can
 ## Setup & commands
 
 ```bash
-scripts/setup.sh         # venv and Python dependencies via uv
+uv sync --python 3.10      # venv and Python dependencies
 uv run app                 # backend on :4000, from backend/
 uv run pytest              # hermetic: a fake model server stands in for PersonaPlex
 uv run ruff check . && uv run ruff format .

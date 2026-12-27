@@ -6,10 +6,7 @@
 # Clone and install
 git clone https://github.com/Victor1890/dundie.git
 cd dundie/backend
-scripts/setup.sh      # Linux/macOS
-
-# Install dev dependencies
-uv sync --extra dev
+uv sync --python 3.10
 pre-commit install
 ```
 

@@ -37,7 +37,7 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 | Task | Command |
 |---|---|
-| Backend setup | `cd backend && scripts/setup.sh` |
+| Backend setup | `cd backend && uv sync --python 3.10` |
 | Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
 | Backend lint, types | `cd backend && uv run ruff check . && uv run mypy app` |
