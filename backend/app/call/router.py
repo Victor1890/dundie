@@ -7,6 +7,9 @@ import time
 import uuid
 from datetime import datetime
 
+from config import get_config
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
 from call.limits import CallLimits
 from call.messages import (
     AssistantText,
@@ -23,8 +26,6 @@ from call.messages import (
 from call.relay import DuplexError, DuplexRelay, RelayCallbacks, UtteranceTracker
 from call.transcript import LearnerTranscript
 from call.transcript import transcribe_cpu as _transcribe
-from config import get_config
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger(__name__)
 
