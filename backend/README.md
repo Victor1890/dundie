@@ -108,7 +108,7 @@ uv run ruff check . && uv run ruff format .
 uv run mypy app
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+See [`AGENTS.md`](AGENTS.md).
 
 ## Known limits
 
