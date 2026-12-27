@@ -64,6 +64,7 @@ The models live in [`app/call/messages.py`](app/call/messages.py). The relay onl
 
 - Eimy's prompt: [`app/prompts/teachers/eimy-duplex.txt`](app/prompts/teachers/eimy-duplex.txt).
 - The relay tries to connect 5 times, then waits up to 30 s for the model server to get ready.
+- The model server cannot stop while it loads. A call that starts after a cancelled one waits for that load to finish.
 
 ## Endpoints
 

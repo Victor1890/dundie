@@ -26,7 +26,9 @@ FRAME_S = 0.08
 MAX_BUFFER_BYTES = 5 * FRAME_BYTES  # 400 ms
 
 
-_probing = False  # a probe holds the model server's one slot; calls wait until it lets go
+# These hold the model server's one slot; calls wait until they let go.
+_probing = False
+_leaving: asyncio.Task[None] | None = None  # a call that ended, until the server closes it
 
 
 async def probe_model_server(cfg: DuplexConfig, timeout_s: float = 0.5) -> str:
@@ -58,6 +60,19 @@ async def _probe(cfg: DuplexConfig, timeout_s: float) -> str:
             await writer.wait_closed()
         except OSError:
             pass
+
+
+async def _leave(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, timeout_s: float
+) -> None:
+    """Send `end` and wait for the server to close. It cannot stop while it loads a call."""
+    try:
+        writer.write(_frame(END))
+        await asyncio.wait_for(reader.read(), timeout_s)
+    except (asyncio.TimeoutError, OSError):
+        pass
+    finally:
+        writer.close()
 
 
 class DuplexError(Exception):
@@ -117,7 +132,7 @@ class DuplexRelay:
 
     async def _connect(self) -> None:
         last: Exception | None = None
-        while _probing:  # a health probe is holding the server's slot for a moment
+        while _probing or (_leaving and not _leaving.done()):
             await asyncio.sleep(0.01)
         for attempt in range(self._cfg.connect_retries):
             try:
@@ -181,23 +196,16 @@ class DuplexRelay:
             await self._cb.on_end(reason)
 
     async def close(self) -> None:
-        """End the conversation. Safe to call twice."""
+        """End the conversation without waiting for the server. Safe to call twice."""
+        global _leaving
         self._closing = True
-        current = asyncio.current_task()
         for t in self._tasks:
-            if t is not current:
-                t.cancel()
-        if self._writer:
-            try:
-                self._writer.write(_frame(END))
-                await self._writer.drain()
-            except (ConnectionError, OSError):
-                pass
-            self._writer.close()
-            try:
-                await self._writer.wait_closed()
-            except (ConnectionError, OSError):
-                pass
+            t.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        if self._reader and self._writer:
+            _leaving = asyncio.create_task(
+                _leave(self._reader, self._writer, self._cfg.ready_timeout_s)
+            )
             self._writer = None
 
 
