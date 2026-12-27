@@ -2,29 +2,9 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Annotated, Literal, Union
+from typing import Literal
 
-from pydantic import BaseModel, Field
-
-
-class ErrorCode(str, Enum):
-    """Machine-readable error codes sent to clients."""
-
-    LLM_TIMEOUT = "llm_timeout"
-    LLM_ERROR = "llm_error"
-    STT_ERROR = "stt_error"
-    TTS_ERROR = "tts_error"
-    INTERNAL_ERROR = "internal_error"
-
-
-class PartialTranscription(BaseModel):
-    """Sent during speech with live transcription."""
-
-    type: Literal["partial_transcription"] = "partial_transcription"
-    text: str
-    confidence: float
-    latency_ms: float = 0.0
+from pydantic import BaseModel
 
 
 class FullTranscription(BaseModel):
@@ -33,15 +13,6 @@ class FullTranscription(BaseModel):
     type: Literal["full_transcription"] = "full_transcription"
     text: str
     confidence: float
-    latency_ms: float = 0.0
-
-
-class ChunkResponse(BaseModel):
-    """Streaming LLM text chunk."""
-
-    type: Literal["chunk_response"] = "chunk_response"
-    text: str
-    done: bool = False
     latency_ms: float = 0.0
 
 
@@ -68,18 +39,11 @@ class Speaking(BaseModel):
     speaking: bool
 
 
-class Interrupted(BaseModel):
-    """Assistant was interrupted by user barge-in."""
-
-    type: Literal["interrupted"] = "interrupted"
-    latency_ms: float = 0.0
-
-
 class ErrorMessage(BaseModel):
     """Error sent to client."""
 
     type: Literal["error"] = "error"
-    code: ErrorCode
+    code: Literal["internal_error"] = "internal_error"
     message: str
     retryable: bool
     latency_ms: float = 0.0
@@ -119,23 +83,3 @@ class CallEnded(BaseModel):
 
     type: Literal["call_ended"] = "call_ended"
     reason: Literal["time_limit", "silence"]
-
-
-ServerMessage = Annotated[
-    Union[
-        PartialTranscription,
-        FullTranscription,
-        ChunkResponse,
-        FullResponse,
-        Interrupted,
-        ErrorMessage,
-        AssistantText,
-        Speaking,
-        Overloaded,
-        SessionReady,
-        CallWarning,
-        CallWarningCleared,
-        CallEnded,
-    ],
-    Field(discriminator="type"),
-]

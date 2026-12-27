@@ -13,7 +13,6 @@ from call.messages import (
     CallEnded,
     CallWarning,
     CallWarningCleared,
-    ErrorCode,
     ErrorMessage,
     FullResponse,
     FullTranscription,
@@ -60,9 +59,7 @@ async def ws_endpoint_transcription(websocket: WebSocket):
 
     async def send_error(message: str, retryable: bool) -> None:
         await websocket.send_json(
-            ErrorMessage(
-                code=ErrorCode.INTERNAL_ERROR, message=message, retryable=retryable, latency_ms=ms()
-            ).model_dump()
+            ErrorMessage(message=message, retryable=retryable, latency_ms=ms()).model_dump()
         )
 
     if _call_active:
