@@ -549,6 +549,4 @@ impl Engine for PersonaPlex {
         };
         Ok(Some((pcm.flatten_all()?.to_vec1::<f32>()?, text)))
     }
-
-    fn end(&mut self) {}
 }

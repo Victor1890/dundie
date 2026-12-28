@@ -23,7 +23,6 @@ pub trait Engine {
     fn begin(&mut self, voice: &str, prompt: &str) -> Result<()>;
     /// One 80 ms frame in. One frame and its text out, or None when no frame is ready.
     fn step(&mut self, input: &[f32]) -> Result<Option<(Vec<f32>, String)>>;
-    fn end(&mut self);
 }
 
 pub fn read_frame(s: &mut TcpStream) -> Result<(u8, Vec<u8>)> {
@@ -67,9 +66,7 @@ fn converse(engine: &mut dyn Engine, s: &mut TcpStream) -> Result<()> {
     };
     let (voice, prompt) = parse_start(&payload)?;
     engine.begin(&voice, &prompt)?;
-    let result = talk(engine, s);
-    engine.end();
-    result
+    talk(engine, s)
 }
 
 fn talk(engine: &mut dyn Engine, s: &mut TcpStream) -> Result<()> {
