@@ -79,6 +79,7 @@ This project does **not** redistribute model weights. Models are downloaded from
 | Model                                | Source                                    | How it's loaded               |
 | ------------------------------------ | ----------------------------------------- | ----------------------------- |
 | PersonaPlex 7B (q4_k)                | Repos pinned in `server-duplex/scripts/setup.sh` | Downloaded by `setup.sh` |
+| Mimi audio codec (CC BY 4.0)         | [HuggingFace](https://huggingface.co/kyutai/mimi) | Downloaded by `setup.sh` |
 | faster-whisper `small.en`            | [HuggingFace](https://huggingface.co/Systran/faster-whisper-small.en) | Downloaded on first call |
 
 ---

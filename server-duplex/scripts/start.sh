@@ -11,7 +11,7 @@ source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
 MODELS="${DUPLEX_HOME:-$SERVER_DIR/.cache}/models"
 SERVER="${CARGO_TARGET_DIR:-$SERVER_DIR/target}/release/server-duplex"
-CODEC="$MODELS/personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors"
+CODEC="$MODELS/mimi/model.safetensors"
 VOICE="${DUPLEX_VOICE:-VARF0}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }

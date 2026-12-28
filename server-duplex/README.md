@@ -25,7 +25,7 @@ One frame is 80 ms: 1,920 float32 samples at 24 kHz. For each frame the server d
 | PersonaPlex 7B, 4-bit (`q4_k`) | `model-q4_k.gguf` (4.4 GB) | `Codes4Fun/personaplex-7b-v1-q4_k-GGUF` |
 | Voice `VARF0` | `voices/VARF0.gguf` | same repo |
 | Text tokenizer (32k, SentencePiece) | `tokenizer_spm_32k_3.model` | `Codes4Fun/moshi-common` |
-| Mimi audio codec | `tokenizer-e351c8d8-checkpoint125.safetensors` (367 MB) | `kp-forks/personaplex-7b-v1` |
+| Mimi audio codec | `model.safetensors` (367 MB) | `kyutai/mimi` |
 
 `scripts/setup.sh` holds the pinned revision and sha256 of each file.
 
@@ -79,7 +79,7 @@ scripts/setup.sh
 
 - It checks the machine and builds the server into `target/`, with CUDA on Linux or Metal on macOS.
 - It downloads about 5 GB of pinned model files and checks each against a pinned sha256.
-- The weights are under the NVIDIA Open Model License. This repo does not redistribute them.
+- The PersonaPlex weights are under the NVIDIA Open Model License, the Mimi codec under CC BY 4.0. This repo does not redistribute them.
 - On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
 
 ## Rebuild
@@ -169,7 +169,7 @@ Two tests skip unless these point at real files:
 
 | Variable | File |
 | --- | --- |
-| `DUPLEX_CODEC` | `tokenizer-e351c8d8-checkpoint125.safetensors` |
+| `DUPLEX_CODEC` | `mimi/model.safetensors` |
 | `DUPLEX_TOKENIZER` | `tokenizer_spm_32k_3.model` |
 | `DUPLEX_TOKENIZER_CASES` | One case per line: text, a tab, the token ids from `spm_encode` |
 
