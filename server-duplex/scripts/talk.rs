@@ -138,7 +138,7 @@ fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker:
             };
             let mut to = typed.lock().unwrap();
             if !text.starts_with('/') {
-                let _ = write_frame(&mut to, FORCE, b"/cool 0.4");
+                let _ = write_frame(&mut to, FORCE, b"/cool 0.2");
                 if text.len() > 40 {
                     let _ = write_frame(&mut to, FORCE, format!("/prime {text}").as_bytes());
                 }
