@@ -26,6 +26,8 @@ const DEPTH_LAYERS: usize = 6;
 const DEPTH_HEADS: usize = 16;
 /// Codebooks per voice. The weights can generate 16, but only Eimy's own 8 are ever used.
 const CODEBOOKS: usize = 8;
+/// Frames of the call the model remembers: 60 s. The voice and prompt come on top.
+const CONTEXT: usize = 750;
 const NORM_EPS: f32 = 1e-8;
 const TEXT_START: i32 = 32000;
 const AUDIO_START: i32 = 2048;
@@ -321,9 +323,7 @@ pub struct PersonaPlex {
     unused_codec: Encodec,
     tokenizer: Tokenizer,
     rng: StdRng,
-    /// Frames of the call the model remembers. The voice and prompt come on top.
-    context: usize,
-    /// Slots in `caches`: this call's voice and prompt, plus `context`.
+    /// Slots in `caches`: this call's voice and prompt, plus `CONTEXT`.
     capacity: usize,
     pinned: usize,
     /// Keys of the voice and prompt as first computed, so moving them never adds up rounding errors.
@@ -337,7 +337,6 @@ pub struct PersonaPlex {
 pub struct Options {
     pub models: PathBuf,
     pub codec: PathBuf,
-    pub context: usize,
     pub seed: u64,
 }
 
@@ -375,7 +374,6 @@ impl PersonaPlex {
             unused_codec: codec,
             tokenizer: Tokenizer::load(&o.models.join("moshi-common/tokenizer_spm_32k_3.model"))?,
             rng: StdRng::seed_from_u64(o.seed),
-            context: o.context,
             capacity: 0,
             pinned: 0,
             prompt_keys: vec![],
@@ -463,18 +461,17 @@ impl Engine for PersonaPlex {
         };
         let frames = voice.embeddings.len() + text.len() + 2 * PROMPT_SILENCE_FRAMES;
         ensure!(
-            frames < self.context,
-            "the prompt is too long: {frames} of {} frames",
-            self.context
+            frames < CONTEXT,
+            "the prompt is too long: {frames} of {CONTEXT} frames"
         );
 
-        if self.capacity != frames + self.context {
+        if self.capacity != frames + CONTEXT {
             self.capacity = 0;
             self.caches.clear(); // free the old ones first: GPU memory is tight
             self.caches = (0..LAYERS)
-                .map(|_| Cache::new(HEADS, frames + self.context, WIDTH / HEADS, &self.device))
+                .map(|_| Cache::new(HEADS, frames + CONTEXT, WIDTH / HEADS, &self.device))
                 .collect::<Result<_>>()?;
-            self.capacity = frames + self.context;
+            self.capacity = frames + CONTEXT;
         }
         self.codec = self.unused_codec.clone();
         (self.offset, self.pinned, self.prompt_shift) = (0, 0, 0);

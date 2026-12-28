@@ -4,12 +4,11 @@ use candle_core::Device;
 use server_duplex::{model, server, system};
 use std::{net::TcpListener, path::PathBuf};
 
-const USAGE: &str =
-    "usage: server-duplex --model-dir DIR --codec FILE [--port 4100] [--context 750] [--seed N]";
+const USAGE: &str = "usage: server-duplex --model-dir DIR --codec FILE [--port 4100] [--seed N]";
 
 fn main() -> Result<()> {
     let (mut models, mut codec) = (None, None);
-    let (mut port, mut context, mut seed) = (4100u16, 750, rand::random());
+    let (mut port, mut seed) = (4100u16, rand::random());
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next().context(USAGE)?;
@@ -17,7 +16,6 @@ fn main() -> Result<()> {
             "--model-dir" => models = Some(PathBuf::from(value)),
             "--codec" => codec = Some(PathBuf::from(value)),
             "--port" => port = value.parse()?,
-            "--context" => context = value.parse()?,
             "--seed" => seed = value.parse()?,
             _ => bail!("unknown option {flag}\n{USAGE}"),
         }
@@ -25,7 +23,6 @@ fn main() -> Result<()> {
     let options = model::Options {
         models: models.context(USAGE)?,
         codec: codec.context(USAGE)?,
-        context,
         seed,
     };
     let listener = TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("port {port}"))?;
