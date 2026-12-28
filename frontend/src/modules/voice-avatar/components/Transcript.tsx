@@ -53,9 +53,9 @@ export function Transcript({ turns, liveText = "", ended = false }: TranscriptPr
 						<div className="mb-2 text-xs font-medium tracking-label text-muted uppercase">
 							{SPEAKER_LABEL[turn.speaker]}
 						</div>
-						<p className="m-0 text-xl leading-normal tracking-snug wrap-anywhere">
-							{turn.id === "live" ? <LiveWords text={turn.text} /> : turn.text}
-						</p>
+            <p className="m-0 text-xl leading-normal tracking-snug wrap-anywhere">
+              {turn.id === "live" ? <LiveWords text={turn.text} /> : turn.text}
+            </p>
 					</li>
 				))}
 			</ol>
@@ -63,7 +63,6 @@ export function Transcript({ turns, liveText = "", ended = false }: TranscriptPr
 	);
 }
 
-/** Marks the word Eimy is saying now. */
 function LiveWords({ text }: { text: string }) {
 	const at = text.trimEnd().lastIndexOf(" ") + 1;
 
