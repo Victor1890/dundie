@@ -109,14 +109,7 @@ fn metal_matches_the_cpu() {
         let step = |(f, x): (usize, &Tensor)| {
             let rope = rope_at(f, 1, 64, d).unwrap();
             let x = x.to_device(d).unwrap();
-            let y = layer.forward(
-                &x,
-                0,
-                &cache,
-                ring_slot(f, 8, 3),
-                (0, (f + 1).min(8)),
-                Some(&rope),
-            );
+            let y = layer.forward(&x, 0, &cache, ring_slot(f, 8, 3), (f + 1).min(8), Some(&rope));
             y.unwrap().flatten_all().unwrap().to_vec1::<f32>().unwrap()
         };
         frames.iter().enumerate().flat_map(step).collect()

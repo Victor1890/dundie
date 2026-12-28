@@ -24,7 +24,6 @@ const HEADS: usize = 32;
 const DEPTH_WIDTH: usize = 1024;
 const DEPTH_LAYERS: usize = 6;
 const DEPTH_HEADS: usize = 16;
-const DEPTH_CONTEXT: usize = 8;
 /// Codebooks per voice. The weights can generate 16, but only Eimy's own 8 are ever used.
 const CODEBOOKS: usize = 8;
 const NORM_EPS: f32 = 1e-8;
@@ -169,14 +168,14 @@ fn linear(x: &Tensor, w: &QTensor) -> Result<Tensor> {
 }
 
 impl Layer {
-    /// One frame through the layer. Writes `slot`, then attends to slots `from..to`.
+    /// One frame through the layer. Writes `slot`, then attends to the first `filled` slots.
     pub fn forward(
         &self,
         x: &Tensor,
         block: usize,
         cache: &Cache,
         slot: usize,
-        (from, to): (usize, usize),
+        filled: usize,
         rope: Option<&(Tensor, Tensor)>,
     ) -> Result<Tensor> {
         let b = &self.blocks[block];
@@ -195,10 +194,10 @@ impl Layer {
             .slice_set(&v.to_dtype(DType::F16)?.contiguous()?, 2, slot)?;
         // Scale before the product so half precision cannot overflow.
         let q = (q * (head as f64).powf(-0.5))?.to_dtype(DType::F16)?;
-        let keys = cache.k.narrow(2, from, to - from)?;
+        let keys = cache.k.narrow(2, 0, filled)?;
         let scores = q.matmul(&keys.transpose(2, 3)?)?.to_dtype(DType::F32)?;
         let weights = softmax_last_dim(&scores)?.to_dtype(DType::F16)?;
-        let y = weights.matmul(&cache.v.narrow(2, from, to - from)?)?;
+        let y = weights.matmul(&cache.v.narrow(2, 0, filled)?)?;
         let y = y.to_dtype(DType::F32)?.reshape((1, 1, heads * head))?;
         let x = (x + linear(&y, &b.out)?)?;
 
@@ -268,9 +267,8 @@ impl Depth {
             self.embeddings[c].add_row(last as i32, &mut row);
             let row = Tensor::from_vec(row, (1, 1, DEPTH_WIDTH), hidden.device())?;
             let mut x = (linear(hidden, &self.inputs[c])? + row)?;
-            let window = ((c + 1).saturating_sub(DEPTH_CONTEXT), c + 1);
             for (layer, cache) in self.layers.iter().zip(&self.caches) {
-                x = layer.forward(&x, c, cache, c, window, None)?;
+                x = layer.forward(&x, c, cache, c, c + 1, None)?;
             }
             last = sample(&linear(&x, &self.outputs[c])?, AUDIO_SAMPLING, rng)?;
             tokens.push(last);
@@ -399,7 +397,7 @@ impl PersonaPlex {
         let slot = ring_slot(self.offset, self.capacity, self.pinned);
         let filled = (self.offset + 1).min(self.capacity);
         for (layer, cache) in self.layers.iter().zip(&self.caches) {
-            x = layer.forward(&x, 0, cache, slot, (0, filled), Some(&rope))?;
+            x = layer.forward(&x, 0, cache, slot, filled, Some(&rope))?;
         }
         self.offset += 1;
         Ok(rms_norm(&x, &self.out_norm, NORM_EPS)?)
