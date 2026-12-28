@@ -19,10 +19,6 @@ export const call = createCallSession(browserPorts, {
 	},
 });
 
-export function startCall() {
-	call.start();
-}
-
 /** Hang up. Pass a `notice` to explain why on the next screen. */
 export function endCall(notice: string | null = null) {
 	call.stop();

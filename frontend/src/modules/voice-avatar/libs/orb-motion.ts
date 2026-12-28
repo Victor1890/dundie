@@ -14,13 +14,3 @@ export function targetEnergy(activity: Activity, level: number, muted = false): 
 
 	return (activity === "speaking" ? 1.2 : 1) + level * 1.4;
 }
-
-/** 0 is full opacity. 1 is the muted look. */
-export function dimTarget(activity: Activity, muted: boolean): number {
-	return isSilenced(activity, muted) ? 1 : 0;
-}
-
-/** Ring opacity multiplier: a hairline while muted. */
-export function ringAlphaTarget(activity: Activity, muted: boolean): number {
-	return isSilenced(activity, muted) ? 0.35 : 1;
-}

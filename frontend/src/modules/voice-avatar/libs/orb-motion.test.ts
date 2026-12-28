@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dimTarget, isSilenced, ringAlphaTarget, targetEnergy } from "./orb-motion";
+import { isSilenced, targetEnergy } from "./orb-motion";
 
 describe("muted look", () => {
 	it("applies only while listening", () => {
 		expect(isSilenced("listening", true)).toBe(true);
 		expect(isSilenced("listening", false)).toBe(false);
 		expect(isSilenced("speaking", true)).toBe(false);
-	});
-
-	it("dims only when silenced", () => {
-		expect(dimTarget("listening", true)).toBe(1);
-		expect(dimTarget("listening", false)).toBe(0);
-		expect(dimTarget("speaking", true)).toBe(0);
-	});
-
-	it("flattens the rings when silenced", () => {
-		expect(ringAlphaTarget("listening", true)).toBe(0.35);
-		expect(ringAlphaTarget("speaking", false)).toBe(1);
 	});
 
 	it("ignores the mic level while silenced", () => {

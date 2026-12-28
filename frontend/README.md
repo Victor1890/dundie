@@ -53,7 +53,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `session.ts`: `createCallSession(ports, events)` tracks status (`idle` → `permission` until the mic is open → `connecting` → `live`; `permission` is skipped when the mic is already allowed), mute and mic warning. No browser APIs.
   - `runtime.ts`: `browserPorts`, the real WebSocket, mic (`getUserMedia` + `AudioWorklet`) and player.
   - `messages.ts`: `applyMessage` maps each server message onto the call store.
-  - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
+  - `call.ts`: the one `call` of the tab, and `endCall`.
 - **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. If the browser has to ask, the start screen says "Waiting for microphone…".
 - **Start screen until live.** The start screen stays until the model answers, and says "Connecting to Eimy…" meanwhile. Cancel stops the start. A call that cannot start says why on the same screen, beside the Start call button. The call screen only ever shows a live call.
 - **Notices.** One at a time, most urgent first: the silence limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.

@@ -9,7 +9,7 @@ const send = (m: TextMessage) => applyMessage(m, { endCall, wasLive: () => wasLi
 const state = () => useCallStore.getState();
 
 beforeEach(() => {
-	useCallStore.getState().reset();
+	useCallStore.getState().begin();
 	endCall.mockClear();
 	wasLive = true;
 });

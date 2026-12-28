@@ -3,7 +3,7 @@ import { CallAnnouncer } from "../components/CallAnnouncer";
 import { CallEndedScreen } from "../components/CallEndedScreen";
 import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
-import { call, endCall, startCall } from "../engine";
+import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
 import { useCallStore } from "../store/call.store";
 
@@ -37,10 +37,10 @@ export function VoiceAvatarPage() {
 			<div key={screen} ref={screenRef} className="h-full overflow-x-hidden overflow-y-auto">
 				{screen === "call" && <CallScreen />}
 				{screen === "start" && (
-					<StartCallScreen status={status} notice={ended} onStartCall={startCall} onCancel={() => endCall()} />
+					<StartCallScreen status={status} notice={ended} onStartCall={call.start} onCancel={() => endCall()} />
 				)}
 				{screen === "ended" && (
-					<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />
+					<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={call.start} />
 				)}
 			</div>
 		</>
