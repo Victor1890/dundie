@@ -23,8 +23,7 @@ export function CallNotice() {
 		<div className="top-0 z-2 [@media(height>=30rem)]:sticky [@media(width>=18rem)_and_(height>=20rem)]:h-0">
 			<div
 				className={cn(
-					// Small: over the call clock, a little wider so its dot stays hidden. Wide: under the clock, above the sphere.
-					"flex flex-col items-center px-[calc(var(--spacing-gutter)-.5rem)] pt-[clamp(.5rem,2vh,1rem)] transition-[opacity,translate,visibility] duration-300 ease-out motion-reduce:transition-none max-lg:*:max-w-none lg:px-gutter lg:pt-[calc(clamp(.75rem,3vh,2rem)+1.75rem)]",
+					"flex flex-col items-center px-gutter pt-[clamp(.5rem,2vh,1rem)] transition-[opacity,translate,visibility] duration-300 ease-out motion-reduce:transition-none max-lg:*:max-w-none lg:pt-[clamp(.75rem,3vh,2rem)]",
 					!current && "invisible -translate-y-2 opacity-0 [@media(width<18rem)_or_(height<20rem)]:hidden",
 				)}
 			>

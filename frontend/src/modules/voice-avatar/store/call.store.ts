@@ -19,7 +19,7 @@ let overloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** What the server told us during the call. Call lifecycle, mute and mic live in the engine. */
 interface CallState {
-	/** When the model was ready. The call clock counts from here. */
+	/** When the model was ready. The call length counts from here. */
 	startedAt: number | null;
 	/** Kept after the call for review, until the next one connects. */
 	turns: Turn[];

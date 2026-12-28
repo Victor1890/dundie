@@ -33,7 +33,7 @@ describe("applyMessage", () => {
 		expect(state().turns).toMatchObject([{ speaker: "eimy", text: "Nice try!" }]);
 	});
 
-	it("starts the call clock when the model is ready, not at the click", () => {
+	it("counts the call length from when the model is ready, not at the click", () => {
 		state().begin();
 		expect(state().startedAt).toBeNull();
 		send({ type: "session_ready", session_id: "s", latency_ms: 1 });

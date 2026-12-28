@@ -59,7 +59,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **Start screen until live.** The start screen stays until the model answers, and says "Connecting to Eimy…" meanwhile. Cancel stops the start. A call that cannot start says why on the same screen, beside the Start call button. The call screen only ever shows a live call.
 - **Notices.** One at a time, most urgent first: the silence limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.
 - **What to expect.** The start screen says the call may ask for the mic, that it ends after a long silence, and that it is not saved. Nothing decides who speaks first, so the app asks the learner to: the start screen offers a first line to say, and the call screen says "Say hello to start." until someone has spoken. The silence limit shown is the backend default: change `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
-- **Call clock.** It keeps running while the learner is muted.
+- **Call length.** Shown once the call is over. It includes time spent muted.
 - **Transcript scrolling.** The list follows new words, until the learner scrolls up to reread. It follows again once they are back at the end.
 - **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
@@ -94,7 +94,7 @@ Binary `ArrayBuffer` frames: `Float32Array` PCM, **24 kHz**, mono, 4096-sample c
 
 | `type`                 | Store action                                                 |
 | ---------------------- | ------------------------------------------------------------ |
-| `session_ready`        | the call goes `live` and its clock starts                     |
+| `session_ready`        | the call goes `live` and its length starts counting             |
 | `full_transcription`   | add a `you` turn                                             |
 | `assistant_text`       | append to Eimy's live text                                   |
 | `speaking`             | set `speaking`                                               |

@@ -18,13 +18,6 @@ function useNow(): number {
 	return now;
 }
 
-/** Whole seconds since `startedAt`, or 0 before there is one. */
-export function useSecondsSince(startedAt: number | null): number {
-	const now = useNow();
-
-	return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
-}
-
 /** Whole seconds until `endsAt`, down to 0. */
 export function useSecondsLeft(endsAt: number): number {
 	const now = useNow();
