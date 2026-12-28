@@ -165,12 +165,13 @@ cargo test --no-default-features
 cargo test --no-default-features --features metal   # on a Mac: also checks Metal against the CPU
 ```
 
-Two tests skip unless these point at real files:
+Two tests need a real model file and skip without it:
 
-| Variable | File |
-| --- | --- |
-| `DUPLEX_CODEC` | `mimi/model.safetensors` |
-| `DUPLEX_TOKENIZER` | `tokenizer_spm_32k_3.model` |
-| `DUPLEX_TOKENIZER_CASES` | One case per line: text, a tab, the token ids from `spm_encode` |
+| Test | File | Set this to use another path |
+| --- | --- | --- |
+| Tokenizer | `tokenizer_spm_32k_3.model`, found in `.cache` after `setup.sh` | `DUPLEX_TOKENIZER` |
+| Codec | `mimi/model.safetensors`, never looked for | `DUPLEX_CODEC` (required) |
+
+`tests/tokenizer_cases.json` holds the token ids that Google's SentencePiece gives for sample texts.
 
 The wire protocol is in [the spec](../docs/specs/personaplex-integration.md), section 4.
