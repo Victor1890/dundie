@@ -29,7 +29,7 @@ export function CallEndedScreen({ seconds, turns, notice, onStartCall }: CallEnd
 					className="m-0 outline-none text-heading leading-[1.05] font-normal tracking-heading"
 				>
 					Call ended.
-					<span className="block text-stone tabular-nums">You talked for {formatDuration(seconds)}.</span>
+					<span className="block text-stone tabular-nums">The call lasted {formatDuration(seconds)}.</span>
 				</h1>
 				{notice && <Notice id="ended-notice">{notice}</Notice>}
 				<Button onClick={onStartCall} size="lg">

@@ -31,6 +31,7 @@ let onChunk: (samples: Float32Array) => void;
 let micAllowed: boolean;
 let events: {
 	onConnect: Mock<CallEvents["onConnect"]>;
+	onReconnecting: Mock<CallEvents["onReconnecting"]>;
 	onMessage: Mock<CallEvents["onMessage"]>;
 	onError: Mock<CallEvents["onError"]>;
 };
@@ -91,6 +92,7 @@ beforeEach(() => {
 	};
 	events = {
 		onConnect: vi.fn<CallEvents["onConnect"]>(),
+		onReconnecting: vi.fn<CallEvents["onReconnecting"]>(),
 		onMessage: vi.fn<CallEvents["onMessage"]>(),
 		onError: vi.fn<CallEvents["onError"]>(),
 	};
@@ -364,6 +366,48 @@ describe("call session: interruptions", () => {
 		expect(allowSleep).not.toHaveBeenCalled();
 		s.stop();
 		expect(allowSleep).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("call session: reconnecting", () => {
+	it("keeps a live call, sends nothing until session_ready, then goes on", async () => {
+		const { s, mic } = await dial();
+		handlers.onMessage(ready);
+		handlers.onReconnecting();
+		expect(s.getSnapshot().status).toBe("reconnecting");
+		expect(events.onReconnecting).toHaveBeenCalledTimes(1);
+		onChunk(new Float32Array(64).fill(0.1));
+		expect(socket.send).not.toHaveBeenCalled();
+		expect(s.level.current).toBe(0);
+		handlers.onMessage(ready);
+		expect(s.getSnapshot().status).toBe("live");
+		onChunk(new Float32Array(64).fill(0.1));
+		expect(socket.send).toHaveBeenCalledTimes(1);
+		expect(mic.close).not.toHaveBeenCalled();
+		expect(events.onError).not.toHaveBeenCalled();
+	});
+
+	it("fails a call that never went live instead of retrying", async () => {
+		await dial();
+		handlers.onReconnecting();
+		expect(events.onError).toHaveBeenCalledWith("closed");
+		expect(events.onReconnecting).not.toHaveBeenCalled();
+	});
+
+	it("ends the call when the new socket drops before session_ready", async () => {
+		await dial();
+		handlers.onMessage(ready);
+		handlers.onReconnecting();
+		handlers.onReconnecting();
+		expect(events.onError).toHaveBeenCalledWith("closed");
+	});
+
+	it("ignores a drop after stop", async () => {
+		const { s } = await dial();
+		handlers.onMessage(ready);
+		s.stop();
+		handlers.onReconnecting();
+		expect(s.getSnapshot().status).toBe("idle");
 	});
 });
 

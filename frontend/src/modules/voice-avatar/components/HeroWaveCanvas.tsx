@@ -2,79 +2,43 @@ import { useEffect, useRef } from "react";
 import { Sphere } from "@/shared/components/sphere";
 import { cn } from "@/shared/utils";
 import type { Activity } from "../libs/activity";
-import { dimTarget, type RGB, ringAlphaTarget, speakingPulse, targetEnergy } from "../libs/orb-motion";
+import { dimTarget, ringAlphaTarget, targetEnergy } from "../libs/orb-motion";
 
 interface HeroWaveCanvasProps {
 	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
 	volumeRef: { readonly current: number };
-	/** Loudness of Eimy's voice as it plays. Without it, speaking falls back to a synthetic pulse. */
-	outputLevelRef?: { readonly current: number };
+	/** Loudness of Eimy's voice as it plays. */
+	outputLevelRef: { readonly current: number };
 	/** What Eimy is doing: sets how the rings move. The colors never change. */
 	activity: Activity;
 	/** The learner muted the mic: their sphere fades, and the orb dims while listening. */
-	muted?: boolean;
-	className?: string;
-	label?: string;
+	muted: boolean;
+	label: string;
 }
 
-const FALLBACK_COLOR: RGB = [184, 169, 152];
-/** Rings are paper lines. */
-const RING_VAR = "--color-taupe";
 /** Width the ring waves were tuned at. Smaller canvases scale them down. */
 const BASE_WIDTH = 360;
 const RING_STEPS = 120;
 const MAX_ENERGY = 3.1;
 const TAU = Math.PI * 2;
 
-function resolveColor(variable: string): RGB {
-	if (typeof document === "undefined") return FALLBACK_COLOR;
-
-	const el = document.createElement("span");
-
-	el.style.color = `var(${variable})`;
-	el.style.position = "absolute";
-	el.style.visibility = "hidden";
-
-	document.body.appendChild(el);
-
-	const raw = getComputedStyle(el).color;
-
-	el.remove();
-
-	const values = raw.match(/\d+/g);
-
-	return values ? [Number(values[0]), Number(values[1]), Number(values[2])] : FALLBACK_COLOR;
-}
-
 /**
  * Eimy's apricot sphere with thin rings around it, and the learner's small sage sphere,
  * which grows with the mic. The rings follow the mic while Eimy listens, and swell with
  * her voice while she speaks.
  */
-export function HeroWaveCanvas({
-	volumeRef,
-	outputLevelRef,
-	activity,
-	muted = false,
-	className,
-	label,
-}: HeroWaveCanvasProps) {
+export function HeroWaveCanvas({ volumeRef, outputLevelRef, activity, muted, label }: HeroWaveCanvasProps) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 	const orbRef = useRef<HTMLDivElement | null>(null);
 	const youRef = useRef<HTMLDivElement | null>(null);
 
 	const activityRef = useRef(activity);
 	const mutedRef = useRef(muted);
-	const ringColorRef = useRef<RGB>(FALLBACK_COLOR);
 
 	useEffect(() => {
 		activityRef.current = activity;
 		mutedRef.current = muted;
 	}, [activity, muted]);
-
-	useEffect(() => {
-		ringColorRef.current = resolveColor(RING_VAR);
-	}, []);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
@@ -83,6 +47,8 @@ export function HeroWaveCanvas({
 		if (!canvas || !context) return;
 
 		const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+		const ringColor = getComputedStyle(canvas).color;
 
 		let width = 0;
 		let height = 0;
@@ -125,10 +91,8 @@ export function HeroWaveCanvas({
 
 			smoothedLevel += (volumeRef.current - smoothedLevel) * 0.15;
 
-			/* Eimy's real voice when available, else a synthetic pulse. Fast attack so words read. */
-			const heard = outputLevelRef ? outputLevelRef.current : speakingPulse(t);
-
-			voice += ((speaking ? Math.min(1, heard * 1.6) : 0) - voice) * 0.18;
+			/* Fast attack so words read. */
+			voice += ((speaking ? Math.min(1, outputLevelRef.current * 1.6) : 0) - voice) * 0.18;
 
 			const level = speaking ? voice : smoothedLevel;
 			const target = reduced ? 1 : targetEnergy(current, level, isMuted);
@@ -151,7 +115,6 @@ export function HeroWaveCanvas({
 				youRef.current.style.transform = `scale(${1 + Math.min(1, smoothedLevel) * 0.35})`;
 			}
 
-			const ringColor = ringColorRef.current.join(", ");
 			/* Slow breathing swell while nobody speaks, as if Eimy hums softly. */
 			const pulse = !speaking && !reduced ? 1 + 0.28 * Math.sin(t * 1.8) * Math.sin(t * 0.7) : 1;
 			const cx = width / 2;
@@ -177,6 +140,7 @@ export function HeroWaveCanvas({
 			};
 
 			context.clearRect(0, 0, width, height);
+			context.strokeStyle = ringColor;
 
 			rings.forEach((ring, index) => {
 				context.beginPath();
@@ -192,7 +156,7 @@ export function HeroWaveCanvas({
 				}
 
 				context.closePath();
-				context.strokeStyle = `rgba(${ringColor}, ${Math.min(0.9, ring.alpha * (0.8 + energy * 0.25)) * ringAlpha})`;
+				context.globalAlpha = Math.min(0.9, ring.alpha * (0.8 + energy * 0.25)) * ringAlpha;
 				context.lineWidth = speaking ? 1.35 : 1;
 				context.stroke();
 			});
@@ -212,14 +176,11 @@ export function HeroWaveCanvas({
 
 	return (
 		<div
-			className={cn(
-				"relative flex size-[clamp(6rem,21vh,11rem)] items-center justify-center select-none split:size-[clamp(4rem,50vh-6.5rem,22.5rem)]",
-				className,
-			)}
+			className="relative flex size-[clamp(6rem,21vh,11rem)] items-center justify-center select-none split:size-[clamp(4rem,50vh-6.5rem,22.5rem)]"
 			role="img"
 			aria-label={label}
 		>
-			<canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full" />
+			<canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full text-taupe" />
 
 			<div ref={orbRef} className="relative size-[62%] will-change-transform">
 				<Sphere variant="apricot" pulse className="size-full" />

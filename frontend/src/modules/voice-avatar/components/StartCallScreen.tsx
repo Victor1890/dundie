@@ -15,7 +15,7 @@ const IDEAS = [
 /** What the button and the note beside it say while a call starts. */
 const STARTING = {
 	permission: { label: "Waiting for microphone…", note: "If asked, choose Allow, so Eimy can hear you." },
-	connecting: { label: "Connecting to Eimy…", note: "This takes a few seconds. Then you speak first." },
+	connecting: { label: "Connecting to Eimy…", note: "This takes a few seconds." },
 };
 
 const LINE = "flex h-[1.72em] items-center border-rule not-first:border-t lg:h-[clamp(6.5rem,15.6vh,8.875rem)]";
@@ -50,13 +50,12 @@ export function StartCallScreen({ status, notice, onStartCall, onCancel }: Start
 			</h1>
 
 			<p className="m-0 border-t border-rule px-gutter pt-4 text-base leading-normal lg:absolute lg:top-0 lg:right-gutter lg:flex lg:h-[clamp(6.5rem,15.6vh,8.875rem)] lg:w-105 lg:items-center lg:border-0 lg:p-0 lg:text-lead lg:leading-normal">
-				Eimy is an AI English teacher, and this works like a phone call. You talk, she answers out loud. Mistakes are
-				welcome.
+				Eimy is an AI English teacher, and this works like a phone call. You talk, she answers out loud.
 			</p>
 
 			<div className="px-gutter pt-6 lg:mt-auto lg:ml-[calc(var(--spacing-gutter)+var(--step)*2)] lg:pl-0">
 				<p className="m-0 text-base leading-normal text-muted lg:text-lead lg:leading-normal">
-					{status === "connecting" ? "Get ready to say:" : "You speak first. Try saying:"}
+					You speak first. Try saying:
 				</p>
 				<div className="flex flex-wrap items-center gap-x-6 gap-y-0.5">
 					<p

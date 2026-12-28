@@ -67,7 +67,7 @@ test("connecting stays on the start screen until the model answers, and Cancel g
 
 	await connect();
 	await expect(connecting).toHaveAttribute("aria-disabled", "true");
-	await expect(page.getByText("Get ready to say:")).toBeVisible();
+	await expect(page.getByText("This takes a few seconds.")).toBeVisible();
 	await expect(call.endButton).toBeHidden();
 	await page.getByRole("button", { name: "Cancel" }).click();
 	await expect(call.startButton).toBeFocused();
@@ -97,7 +97,7 @@ for (const answer of ["Cancel", "blocked"] as const) {
 		await call.start();
 		await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
 		await call.endButton.click();
-		await expect(page.getByText("You talked for")).toBeVisible();
+		await expect(page.getByText("The call lasted")).toBeVisible();
 
 		await page.evaluate(() => {
 			navigator.mediaDevices.getUserMedia = () =>
@@ -112,7 +112,7 @@ for (const answer of ["Cancel", "blocked"] as const) {
 
 		if (answer === "Cancel") await page.getByRole("button", { name: "Cancel" }).click();
 		else await page.evaluate(() => window.dispatchEvent(new Event("block-mic")));
-		await expect(page.getByText("You talked for")).toBeVisible();
+		await expect(page.getByText("The call lasted")).toBeVisible();
 		await expect(call.turn("Eimy")).toContainText("Hello I am Eimy");
 		await expect(page.getByText(/^Dundie needs your microphone/)).toBeVisible({ visible: answer === "blocked" });
 	});

@@ -3,8 +3,9 @@ import type { MicWarning } from "../libs/mic-monitor";
 /**
  * `permission` lasts until the mic is open, and is skipped when the learner already allowed it.
  * `connecting` lasts until the server sends `session_ready` (the model takes a few seconds).
+ * `reconnecting` is a live call that lost its socket. It lasts until the next `session_ready`.
  */
-export type CallStatus = "idle" | "permission" | "connecting" | "live";
+export type CallStatus = "idle" | "permission" | "connecting" | "live" | "reconnecting";
 
 export interface Suggestion {
 	type: "correction" | "vocabulary" | "tip";
@@ -31,7 +32,10 @@ export type ServerMessage =
 export type TextMessage = Exclude<ServerMessage, { type: "audio" }>;
 
 export interface SocketHandlers {
+	/** Closed for good. */
 	onClose: () => void;
+	/** The socket dropped, and a new one is on its way. */
+	onReconnecting: () => void;
 	onMessage: (message: ServerMessage) => void;
 	onError: (message: string) => void;
 }
@@ -78,6 +82,8 @@ export interface CallPorts {
 export interface CallEvents {
 	/** The mic is open and the call starts connecting. */
 	onConnect: () => void;
+	/** A live call lost its socket. The server starts a new conversation on the next one. */
+	onReconnecting: () => void;
 	/** Every message except `audio`, which the engine plays itself. */
 	onMessage: (message: TextMessage) => void;
 	onError: (message: string) => void;

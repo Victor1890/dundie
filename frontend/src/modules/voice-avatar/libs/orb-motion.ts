@@ -1,15 +1,8 @@
 import type { Activity } from "./activity";
 
-export type RGB = [number, number, number];
-
 /** Muted while listening: the mic no longer drives anything. */
 export function isSilenced(activity: Activity, muted: boolean): boolean {
 	return muted && activity === "listening";
-}
-
-/** Fallback voice level, about 0..1, for when no real output level is available. */
-export function speakingPulse(t: number): number {
-	return 0.5 + 0.3 * Math.sin(t * 6) + 0.2 * Math.sin(t * 9.3);
 }
 
 /**

@@ -33,7 +33,19 @@ describe("applyMessage", () => {
 		expect(state().turns).toMatchObject([{ speaker: "eimy", text: "Nice try!" }]);
 	});
 
-	it("starts the call clock when the model is ready, not at the click", () => {
+	it("a dropped connection keeps the words so far as a turn, and the call length", () => {
+		state().goLive(1000);
+		send({ type: "assistant_text", text: " Tell me" });
+		send({ type: "speaking", speaking: true });
+		send({ type: "call_warning", seconds_left: 30 });
+		state().interrupt();
+		expect(state().turns).toMatchObject([{ speaker: "eimy", text: "Tell me" }]);
+		expect(state()).toMatchObject({ liveText: "", speaking: false, warning: null });
+		state().goLive(9000);
+		expect(state().startedAt).toBe(1000);
+	});
+
+	it("counts the call length from when the model is ready, not at the click", () => {
 		state().begin();
 		expect(state().startedAt).toBeNull();
 		send({ type: "session_ready", session_id: "s", latency_ms: 1 });

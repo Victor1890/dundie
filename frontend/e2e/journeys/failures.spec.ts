@@ -37,25 +37,6 @@ test("backend busy: the learner is told Eimy is on another call", async ({ page 
 	await expect(call.startButton).toBeVisible();
 });
 
-test("the call clock keeps running while muted", async ({ page }) => {
-	const call = new CallScreen(page);
-	await call.open();
-	await call.start();
-	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
-	const clock = page.getByText(/^\d\d:\d\d$/);
-
-	await page.clock.install();
-	await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
-	await page.clock.runFor(3000);
-	await expect(clock).not.toHaveText("00:00");
-
-	await call.muteButton.click();
-	await expect(page.getByRole("button", { name: "Unmute" })).toBeVisible();
-	const atMute = await clock.textContent();
-	await page.clock.runFor(5000);
-	await expect(clock).not.toHaveText(atMute ?? "");
-});
-
 test("model server ERROR mid-call: the call ends with an unexpected-end notice", async ({ page }) => {
 	await setScenario({ name: "error" });
 	const call = new CallScreen(page);

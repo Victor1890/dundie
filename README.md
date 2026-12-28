@@ -131,7 +131,7 @@ Files, sampling values and measured speed: [`server-duplex/README.md`](server-du
 
 - One call at a time. A second connection gets `busy`.
 - The model remembers about 60 seconds of the call.
-- A dropped call does not reconnect. Start a new one.
+- A dropped call reconnects, but as a new conversation: Eimy forgets what was said.
 - Eimy rarely corrects grammar out loud, and the transcript can silently fix your mistakes.
 - The Grammar Lab tab is empty: the backend has no grammar analysis ([ADR 0002](docs/adr/0002-stateless-feature-module-backend.md)).
 - Not ready for production: any website can open a call, and there is no rate limit or frame size limit.

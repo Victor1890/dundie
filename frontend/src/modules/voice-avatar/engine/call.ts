@@ -4,18 +4,18 @@ import { applyMessage } from "./messages";
 import { browserPorts } from "./runtime";
 import { createCallSession } from "./session";
 
+/** True from the first `session_ready` until the call ends, reconnecting included. */
+const wasLive = () => useCallStore.getState().startedAt !== null;
+
 /** The one call of this tab. */
 export const call = createCallSession(browserPorts, {
 	// Not on the click: until the mic is open, the learner can still go back to the last call.
 	onConnect: () => useCallStore.getState().begin(),
-	onMessage: (message) =>
-		applyMessage(message, {
-			wasLive: () => call.getSnapshot().status === "live",
-			endCall: (notice) => endCall(notice),
-		}),
+	onReconnecting: () => useCallStore.getState().interrupt(),
+	onMessage: (message) => applyMessage(message, { wasLive, endCall: (notice) => endCall(notice) }),
 	onError: (message) => {
 		console.error("[call]", message);
-		endCall(errorText(message, call.getSnapshot().status === "live"));
+		endCall(errorText(message, wasLive()));
 	},
 });
 
