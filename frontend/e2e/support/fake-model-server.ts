@@ -19,12 +19,11 @@ import {
 	TEXT,
 } from "./frames";
 
-export type ScenarioName = "normal" | "busy" | "error" | "drop" | "ready-delay" | "down";
-export type Scenario = { name: ScenarioName; afterFrames?: number; delayMs?: number };
+export type ScenarioName = "normal" | "busy" | "error" | "drop" | "down";
+export type Scenario = { name: ScenarioName; afterFrames?: number };
 
-const NAMES: ScenarioName[] = ["normal", "busy", "error", "drop", "ready-delay", "down"];
+const NAMES: ScenarioName[] = ["normal", "busy", "error", "drop", "down"];
 const DEFAULT_AFTER_FRAMES = 5;
-const DEFAULT_READY_DELAY_MS = 3000;
 
 // Eimy script, counted in input frames after READY. Edit fixtures/eimy-reply.json.
 const REPLY: { words: string[]; startDelayFrames: number; wordSpacingFrames: number; toneAmplitude: number } =
@@ -76,11 +75,9 @@ export async function startFakeModelServer(
 		const parser = createFrameParser();
 		let started = false;
 		let step = 0;
-		let readyTimer: NodeJS.Timeout | undefined;
 		const frameLimit = scenario.afterFrames ?? DEFAULT_AFTER_FRAMES;
 
 		const fail = (message: string) => sock.end(encodeFrame(ERROR, message));
-		sock.on("close", () => clearTimeout(readyTimer));
 
 		sock.on("data", (chunk: Buffer) => {
 			const frames = parser.push(chunk);
@@ -98,8 +95,7 @@ export async function startFakeModelServer(
 					if (typeof voice !== "string" || !/^[A-Za-z0-9]{1,32}$/.test(voice)) {
 						return fail("start: bad or missing voice");
 					}
-					const delay = scenario.name === "ready-delay" ? (scenario.delayMs ?? DEFAULT_READY_DELAY_MS) : 0;
-					readyTimer = setTimeout(() => sock.write(encodeFrame(READY)), delay);
+					sock.write(encodeFrame(READY));
 				} else if (f.type === AUDIO) {
 					if (f.payload.length !== AUDIO_BYTES) return fail("audio: expected one 1920-sample float32 frame");
 					stats.audioFrames++;
