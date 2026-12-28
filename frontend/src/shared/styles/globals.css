@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* Inter 5.x, Latin subset, from @fontsource-variable/inter. */
 @font-face {
   font-family: "Inter Variable";
   font-style: normal;
@@ -9,7 +8,6 @@
   src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
 }
 
-/* Palette and type from the Dundie design (ds/dundie/tokens). Light theme only. */
 @theme {
   --color-cream: #fff9ee;
   --color-ink: #1f1a17;
@@ -151,11 +149,6 @@
   );
   box-shadow: var(--shadow-sphere-sm);
 }
-
-/* App additions. Everything above matches "Theme CSS" in DESIGN.md, except the font import. */
-
-/* The docs name classes the app does not use. Without this, Tailwind adds them to the CSS. */
-@source not "../../../**/*.md";
 
 /* Room for two columns: a wide window, or a landscape one such as a phone on its side or a zoomed laptop. */
 @custom-variant split {
