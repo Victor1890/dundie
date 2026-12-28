@@ -41,7 +41,7 @@ Measured speed. A frame must take less than 80 ms:
 | Machine | Time per frame | Call start | Memory in a call |
 | --- | --- | --- | --- |
 | Apple M4 Pro, Metal | 36 ms | 3.2 s | 6.0 GB, shared by CPU and GPU |
-| RTX 3060 Laptop, CUDA | 29 ms | 2.3 s | 4.8 GB on the GPU |
+| RTX 3060 Laptop, CUDA | ~30 ms | 2.3 s | 4.8 GB on the GPU |
 
 ## Protocol
 
