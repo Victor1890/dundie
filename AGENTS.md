@@ -9,7 +9,7 @@ Three programs, started separately:
 | Program | Port | Job |
 |---|---|---|
 | `frontend/` | 3000 | Browser client: microphone, playback, call screen |
-| `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, call limits. Stateless |
+| `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, silence limit. Stateless |
 | `server-duplex/` | 4100 | Rust model server: runs PersonaPlex, hears and speaks at the same time |
 
 1. The browser opens `ws://localhost:4000/ws/transcriptions` after the microphone is allowed.
@@ -67,7 +67,7 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 | `frontend/README.md` | client internals: call engine, WebSocket layer, state |
 | `frontend/docs/architecture.md` | frontend module rules |
 | `frontend/DESIGN.md` | design system; READ before UI work |
-| `docs/specs/personaplex-integration.md` | call behaviour: relay, transcript, limits, warnings |
+| `docs/specs/personaplex-integration.md` | call behaviour: relay, transcript, silence limit, warnings |
 | `docs/adr/` | why it is built this way |
 | `docs/super-board/PROJECT.md` | project overview |
 

@@ -45,18 +45,17 @@ describe("applyMessage", () => {
 		expect(state().insights).toMatchObject([{ original: "a", corrected: "b" }]);
 	});
 
-	it("sets and clears the limit warning", () => {
+	it("sets and clears the silence warning", () => {
 		const before = Date.now();
-		send({ type: "call_warning", reason: "silence", seconds_left: 30 });
-		expect(state().warning?.reason).toBe("silence");
+		send({ type: "call_warning", seconds_left: 30 });
 		expect(state().warning?.endsAt).toBeGreaterThanOrEqual(before + 30_000);
 		send({ type: "call_warning_cleared" });
 		expect(state().warning).toBeNull();
 	});
 
-	it("hangs up with a reason on call_ended", () => {
-		send({ type: "call_ended", reason: "time_limit" });
-		expect(endCall).toHaveBeenCalledWith(expect.stringContaining("time limit"));
+	it("hangs up and says why on call_ended", () => {
+		send({ type: "call_ended" });
+		expect(endCall).toHaveBeenCalledWith(expect.stringContaining("did not hear you"));
 	});
 
 	it("explains an error differently before and after the call went live", () => {

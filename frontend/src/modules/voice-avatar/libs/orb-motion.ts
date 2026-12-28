@@ -19,16 +19,7 @@ export function speakingPulse(t: number): number {
 export function targetEnergy(activity: Activity, level: number, muted = false): number {
 	if (isSilenced(activity, muted)) return 0.35;
 
-	switch (activity) {
-		case "speaking":
-			return 1.2 + level * 1.4;
-		case "listening":
-			return 1 + level * 1.4;
-		case "connecting":
-			return 0.6;
-		default:
-			return 1;
-	}
+	return (activity === "speaking" ? 1.2 : 1) + level * 1.4;
 }
 
 /** 0 is full opacity. 1 is the muted look. */
@@ -36,9 +27,7 @@ export function dimTarget(activity: Activity, muted: boolean): number {
 	return isSilenced(activity, muted) ? 1 : 0;
 }
 
-/** Ring opacity multiplier: faint while dialing in, a hairline while muted. */
+/** Ring opacity multiplier: a hairline while muted. */
 export function ringAlphaTarget(activity: Activity, muted: boolean): number {
-	if (isSilenced(activity, muted)) return 0.35;
-
-	return activity === "connecting" ? 0.5 : 1;
+	return isSilenced(activity, muted) ? 0.35 : 1;
 }

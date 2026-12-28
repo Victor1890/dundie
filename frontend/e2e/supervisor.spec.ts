@@ -4,15 +4,15 @@ import { expect, test } from "./support/test";
 
 test("backend answers /health under the default profile", async () => {
 	expect((await fetch(`${BACKEND_URL}/health`)).ok).toBe(true);
-	expect(await backend.status()).toMatchObject({ running: true, time_limit: 900, silence_limit: 180 });
+	expect(await backend.status()).toMatchObject({ running: true, silence_limit: 180 });
 });
 
 test("same profile twice does not restart; a new profile does", async () => {
 	const first = await backend.use("default");
 	const again = await backend.use("default");
 	expect(again).toMatchObject({ pid: first.running && first.pid, restarted: false });
-	const short = await backend.use("time-short");
-	expect(short).toMatchObject({ restarted: true, time_limit: 8 });
+	const short = await backend.use("silence-short");
+	expect(short).toMatchObject({ restarted: true, silence_limit: 6 });
 	await backend.use("default");
 });
 

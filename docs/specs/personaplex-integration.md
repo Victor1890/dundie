@@ -16,7 +16,7 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 | Apple Silicon Mac, with Metal | |
 | Full-duplex call with Eimy | Grammar Lab engine |
 | Learner transcript, on screen only | Cloud GPU |
-| Call limits and microphone warnings | Mic test screen, temperature guard |
+| Silence limit and microphone warnings | Mic test screen, temperature guard |
 
 ## 2. Parts
 
@@ -95,11 +95,10 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 | `full_transcription` | learner transcript ready | #16 |
 | `overloaded` | the relay dropped learner audio | #17 |
 | `error` | busy, or the model server failed | #17 |
-| `call_warning` `{reason, seconds_left}` | 1 minute before an ending | **(assembly)**, #24 |
-| `call_warning_cleared` | learner speaks during a silence warning | **(assembly)**, #24 |
-| `call_ended` `{reason}` | relay ends the call | **(assembly)**, #24 |
+| `call_warning` `{seconds_left}` | 1 minute before the silence limit | **(assembly)**, #24 |
+| `call_warning_cleared` | learner speaks during a warning | **(assembly)**, #24 |
+| `call_ended` | the silence limit ends the call | **(assembly)**, #24 |
 
-- `reason` is `time_limit` or `silence` **(assembly)**.
 - Never sent: `grammar_insight`. The client still accepts it, but the backend has no Grammar Lab.
 
 ## 6. Transcript (#16)
@@ -111,10 +110,10 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 - Transcription never slows the call.
 - No live partial text. Words appear 1 to 2 s after the learner stops.
 
-## 7. Call limits (#24)
+## 7. Silence limit (#24)
 
-- A call ends after 15 minutes by default, set by environment variable.
-- A call ends after 3 minutes without learner speech.
+- A call ends after 3 minutes without learner speech, set by environment variable.
+- There is no time limit. The codec has room for 43 minutes; a call that gets there ends with an error.
 - The silence timer starts at `session_ready` **(assembly)**.
 - Eimy's speech does not reset the silence timer.
 - Learner speech is detected as in section 6.
@@ -124,14 +123,14 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 
 - Handles the messages in section 5 (`engine/messages.ts`).
 - Open the microphone before the socket, so an unanswered permission prompt does not hold the one call.
-- Show a connecting state until `session_ready`.
+- Stay on the start screen, with a connecting state and Cancel, until `session_ready`. A call that cannot start says why there.
 - Ask the learner to say hello until someone has spoken. Nothing tells Eimy to speak first.
 - Keep `echoCancellation` on for microphone capture (#20).
 - Restart audio that the system paused. If that needs a tap, say "The sound is paused".
 - When the microphone is lost, go on with the next one. With none left, end the call and say why.
 - Keep the screen on during a call. Ask before a live call is closed or reloaded.
 - The Grammar Lab tab stays, and stays empty.
-- Call warnings: count down on screen from 1 minute before an ending, then show the reason after it.
+- Call warnings: count down on screen from 1 minute before the silence limit, then say why the call ended.
 - One notice at a time: a call warning first, then the microphone warning, then overload.
 
 Microphone warnings (#25), detected in the browser only, never ending a call:
@@ -148,7 +147,7 @@ Microphone warnings (#25), detected in the browser only, never ending a call:
 - [ ] Relay tests pass against a fake model server: framing, busy, overload, disconnect.
 - [ ] A live call: Eimy hears the learner, answers, and stops when interrupted, through the browser.
 - [ ] A 15-minute call stays coherent; record frames per second and peak GPU temperature.
-- [ ] Time and silence limits each warn 1 minute early and end the call with a reason.
+- [ ] The silence limit warns 1 minute early and ends the call with a reason.
 - [ ] With microphone boost turned up, the saturation warning appears.
 - [ ] A muted microphone shows the "cannot hear you" warning after 20 s.
 - [ ] Backend and frontend checks in `AGENTS.md` pass.

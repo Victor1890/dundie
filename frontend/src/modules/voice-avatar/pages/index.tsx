@@ -5,7 +5,6 @@ import { CallScreen } from "../components/CallScreen";
 import { StartCallScreen } from "../components/StartCallScreen";
 import { call, endCall, startCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { START_FAILED } from "../libs/call-errors";
 import { useCallStore } from "../store/call.store";
 
 export function VoiceAvatarPage() {
@@ -14,10 +13,8 @@ export function VoiceAvatarPage() {
 	const endedAfter = useCallStore((s) => s.endedAfter);
 	const turns = useCallStore((s) => s.turns);
 
-	const waiting = status === "permission";
-	// A call the server could not start stays on the call screen, until the learner ends it.
-	const onCall = status !== "idle" || ended === START_FAILED;
-	const screen = waiting ? "start" : onCall ? "call" : endedAfter === null ? "start" : "ended";
+	// The start screen stays until the model answers, so a call that cannot start is one click from a retry.
+	const screen = status === "live" ? "call" : status !== "idle" || endedAfter === null ? "start" : "ended";
 
 	const screenRef = useRef<HTMLDivElement>(null);
 	const lastScreen = useRef(screen);
@@ -39,7 +36,7 @@ export function VoiceAvatarPage() {
 			<div key={screen} ref={screenRef} className="h-full overflow-x-hidden overflow-y-auto">
 				{screen === "call" && <CallScreen />}
 				{screen === "start" && (
-					<StartCallScreen waiting={waiting} notice={ended} onStartCall={startCall} onCancel={() => endCall()} />
+					<StartCallScreen status={status} notice={ended} onStartCall={startCall} onCancel={() => endCall()} />
 				)}
 				{screen === "ended" && (
 					<CallEndedScreen seconds={endedAfter ?? 0} turns={turns} notice={ended} onStartCall={startCall} />

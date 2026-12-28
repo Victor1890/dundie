@@ -1,3 +1,4 @@
+import type { WebSocketRoute } from "@playwright/test";
 import { CallScreen } from "../pages/call-screen";
 import { expect, test } from "../support/test";
 
@@ -6,7 +7,7 @@ function mustAsk() {
 	navigator.permissions.query = async () => ({ state: "prompt" }) as PermissionStatus;
 }
 
-test("with the mic already allowed, the call screen opens without a waiting screen before it", async ({ page }) => {
+test("with the mic already allowed, the start screen never says it waits for the mic", async ({ page }) => {
 	const call = new CallScreen(page);
 	await call.open();
 	await page.evaluate(() => {
@@ -48,21 +49,44 @@ test("waiting for the mic stays on the start screen, and Cancel goes back", asyn
 	await expect(page.getByRole("button", { name: "Cancel" })).toBeHidden();
 });
 
-test("the example conversations switch and play turn by turn", async ({ page }) => {
+test("connecting stays on the start screen until the model answers, and Cancel goes back", async ({ page }) => {
+	const servers: WebSocketRoute[] = [];
+	await page.routeWebSocket(/\/ws\/transcriptions/, (ws) => {
+		servers.push(ws);
+		ws.onMessage(() => {}); // A model that is still loading.
+	});
+	const call = new CallScreen(page);
+	await call.open();
+	const connecting = page.getByRole("button", { name: "Connecting to Eimy" });
+	const connect = () =>
+		// Retry the click: the dev server may serve the button before React hydrates.
+		expect(async () => {
+			await call.startButton.click({ timeout: 1000 });
+			await expect(connecting).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20_000 });
+
+	await connect();
+	await expect(connecting).toHaveAttribute("aria-disabled", "true");
+	await expect(page.getByText("Get ready to say:")).toBeVisible();
+	await expect(call.endButton).toBeHidden();
+	await page.getByRole("button", { name: "Cancel" }).click();
+	await expect(call.startButton).toBeFocused();
+
+	servers.length = 0;
+	await connect();
+	await expect.poll(() => servers.length).toBe(1);
+	servers[0].send(JSON.stringify({ type: "session_ready", session_id: "x", latency_ms: 1 }));
+	await expect(call.endButton).toBeVisible();
+	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("Another idea shows the next thing to say", async ({ page }) => {
 	await new CallScreen(page).open();
-	const play = page.getByRole("button", { name: "Play example" });
-
+	await expect(page.getByText("Hi Eimy, I’m a little nervous.")).toBeVisible();
 	await expect(async () => {
-		await page.getByRole("tab", { name: "Interrupt her" }).click({ timeout: 1000 });
-		await expect(page.getByText("You let it sim")).toBeVisible({ timeout: 1000 });
+		await page.getByRole("button", { name: "Another idea" }).click({ timeout: 1000 });
+		await expect(page.getByText("Hi Eimy, today was a long day.")).toBeVisible({ timeout: 1000 });
 	}).toPass({ timeout: 20_000 });
-
-	await play.click();
-	const answer = page.getByText("To cook slowly, just below boiling.");
-	await expect(answer).toHaveCSS("opacity", "0");
-	await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-	await expect(answer).toHaveCSS("opacity", "1", { timeout: 7000 });
-	await expect(play).toBeVisible({ timeout: 5000 });
 });
 
 for (const answer of ["Cancel", "blocked"] as const) {

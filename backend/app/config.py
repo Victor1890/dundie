@@ -27,7 +27,6 @@ class DuplexConfig:
 class CallLimitsConfig:
     """Call limits (docs/specs/personaplex-integration.md section 7)."""
 
-    time_limit_s: float = 900.0
     silence_limit_s: float = 180.0
     warn_s: float = 60.0
 
@@ -58,7 +57,6 @@ def get_config() -> AppConfig:
             prompt_file=os.environ.get("DUPLEX_PROMPT_FILE", _DUPLEX_PROMPT),
         ),
         call_limits=CallLimitsConfig(
-            time_limit_s=float(os.environ.get("CALL_TIME_LIMIT_S", "900")),
             silence_limit_s=float(os.environ.get("CALL_SILENCE_LIMIT_S", "180")),
         ),
     )

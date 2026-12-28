@@ -2,93 +2,115 @@ import { useRef, useState } from "react";
 import { Button } from "@/shared/components/common/button";
 import { TextButton } from "@/shared/components/common/text-button";
 import { cn } from "@/shared/utils";
-import { ExampleConversation } from "./ExampleConversation";
+import type { CallStatus } from "../engine";
+import { Notice } from "./Notice";
 
 const IDEAS = [
-	"Hi Eimy! Can I tell you about my day?",
-	"Hi Eimy! Can we practice an interview?",
-	"Hi Eimy! Ask me about my hobbies.",
-	"Hi Eimy! Let me describe a movie.",
+	"Hi Eimy, I’m a little nervous.",
+	"Hi Eimy, today was a long day.",
+	"Hello! Can we talk about food?",
+	"I just watched a good movie.",
 ];
 
+/** What the button and the note beside it say while a call starts. */
+const STARTING = {
+	permission: { label: "Waiting for microphone…", note: "If asked, choose Allow, so Eimy can hear you." },
+	connecting: { label: "Connecting to Eimy…", note: "This takes a few seconds. Then you speak first." },
+};
+
+const LINE = "flex h-[1.72em] items-center border-rule not-first:border-t lg:h-[clamp(6.5rem,15.6vh,8.875rem)]";
+
 interface StartCallScreenProps {
-	/** The browser is opening the mic, and may be asking the learner to allow it. */
-	waiting: boolean;
+	status: CallStatus;
 	/** Why the last call did not start. */
-	notice?: string | null;
+	notice: string | null;
 	onStartCall: () => void;
 	onCancel: () => void;
 }
 
-export function StartCallScreen({ waiting, notice, onStartCall, onCancel }: StartCallScreenProps) {
+export function StartCallScreen({ status, notice, onStartCall, onCancel }: StartCallScreenProps) {
 	const [idea, setIdea] = useState(0);
 	const startRef = useRef<HTMLButtonElement>(null);
+	const starting = status === "permission" || status === "connecting" ? STARTING[status] : null;
 
 	return (
-		<div className="@container px-gutter py-[clamp(.75rem,2.6vh,1.5rem)]">
-			{/* Wide: the example fills the page, and the call button sits in the empty space under its first line. */}
-			<div className="flex flex-col lg:grid lg:grid-cols-[35cqw_1fr] lg:grid-rows-[auto_calc(3.875rem+234*100cqw/1200)_auto_1fr]">
-				<h1
-					id="start-title"
-					tabIndex={-1}
-					aria-labelledby={waiting || notice ? "start-title start-note" : undefined}
-					className="col-span-full m-0 mb-2 text-lead font-normal tracking-[-0.01em] outline-none"
-				>
-					Talk with Eimy, your AI English teacher. She fixes your English as you speak.
-				</h1>
+		// `--step` is how far each line of the heading moves right. Wide: the rest of the page starts under the third line.
+		<div className="@container relative flex min-h-full flex-col [--step:5.2cqw] lg:[--step:17cqw]">
+			<h1
+				id="start-title"
+				tabIndex={-1}
+				aria-labelledby={starting || notice ? "start-title start-note" : undefined}
+				className="m-0 text-[min(10.2vw,4rem)] leading-none font-normal tracking-display outline-none lg:text-page-title"
+			>
+				<span className={cn(LINE, "ml-gutter")}>Say it wrong.</span>{" "}
+				<span className={cn(LINE, "ml-[calc(var(--spacing-gutter)+var(--step))] text-stone")}>Eimy says it right.</span>{" "}
+				<span className={cn(LINE, "ml-[calc(var(--spacing-gutter)+var(--step)*2)] lg:box-content lg:border-b")}>
+					You keep talking.
+				</span>
+			</h1>
 
-				<ExampleConversation className="lg:col-span-full lg:row-span-3 lg:row-start-2" />
+			<p className="m-0 border-t border-rule px-gutter pt-4 text-base leading-normal lg:absolute lg:top-0 lg:right-gutter lg:flex lg:h-[clamp(6.5rem,15.6vh,8.875rem)] lg:w-105 lg:items-center lg:border-0 lg:p-0 lg:text-lead lg:leading-normal">
+				Eimy is an AI English teacher, and this works like a phone call. You talk, she answers out loud. Mistakes are
+				welcome.
+			</p>
 
-				{/* Sticky, so starting a call never scrolls out of reach on a small screen. */}
-				<div className="sticky bottom-0 z-2 -mx-1 flex flex-col items-start bg-cream px-1 pt-3 pb-2 lg:static lg:col-start-1 lg:row-start-3 lg:bg-transparent lg:pt-0">
-					<Button
-						ref={startRef}
-						size="lg"
-						aria-disabled={waiting}
-						onClick={() => {
-							if (!waiting) onStartCall();
-						}}
-						className="font-medium aria-disabled:translate-y-0 aria-disabled:cursor-default aria-disabled:border-sand aria-disabled:bg-sand aria-disabled:text-muted sm:h-16 sm:px-10 sm:text-xl sm:tracking-[-0.01em]"
+			<div className="px-gutter pt-6 lg:mt-auto lg:ml-[calc(var(--spacing-gutter)+var(--step)*2)] lg:pl-0">
+				<p className="m-0 text-base leading-normal text-muted lg:text-lead lg:leading-normal">
+					{status === "connecting" ? "Get ready to say:" : "You speak first. Try saying:"}
+				</p>
+				<div className="flex flex-wrap items-center gap-x-6 gap-y-0.5">
+					<p
+						aria-live="polite"
+						className="m-0 text-2xl leading-tight tracking-snug lg:text-subheading lg:leading-tight"
 					>
-						{waiting ? "Waiting for microphone…" : "Start call"}
-					</Button>
-					<div className="flex flex-wrap items-center gap-x-5 lg:flex-col lg:items-start">
-						<p
-							id="start-note"
-							role="status"
-							className={cn("m-0 mt-2 lg:mt-3", waiting || notice ? "text-ink" : "text-muted")}
-						>
-							{waiting
-								? "If asked, choose Allow, so Eimy can hear you."
-								: (notice ?? "Your browser may ask to use your microphone.")}
-						</p>
-						{waiting && (
-							<TextButton
-								onClick={() => {
-									onCancel();
-									startRef.current?.focus();
-								}}
-							>
-								Cancel
-							</TextButton>
-						)}
-					</div>
-				</div>
-
-				{/* `z-1` keeps it clickable: the example's empty space covers it. */}
-				<div className="flex flex-col items-start pt-4 lg:z-1 lg:col-start-1 lg:row-start-4">
-					<p className="m-0 text-muted">Not sure how to begin? Say this:</p>
-					<p aria-live="polite" className="m-0 text-[1.1875rem] tracking-[-0.015em]">
-						“{IDEAS[idea]}”
+						{IDEAS[idea]}
 					</p>
 					<TextButton onClick={() => setIdea((idea + 1) % IDEAS.length)}>Another idea</TextButton>
-					{/* shortcut: the backend's default limits, copied. Read them from the server if anyone changes CALL_*_LIMIT_S. */}
-					<p className="m-0 mt-3 text-ui text-muted">
-						A call lasts up to 15 minutes, ends after 3 minutes of silence, is not saved, and works best with headphones
-						in a quiet room.
-					</p>
 				</div>
 			</div>
+
+			{/* Sticky, so starting a call never scrolls out of reach on a small screen. */}
+			<div className="sticky bottom-0 z-1 mt-auto flex flex-wrap content-start items-center gap-x-2 gap-y-3 bg-cream px-gutter pt-6 pb-4 max-lg:[@media(height>=40rem)]:min-h-44 lg:static lg:mt-[clamp(1rem,4vh,2.5rem)] lg:mb-auto lg:ml-[calc(var(--spacing-gutter)+var(--step)*2)] lg:min-h-18 lg:flex-nowrap lg:gap-x-6 lg:py-0 lg:pl-0">
+				<Button
+					ref={startRef}
+					size="lg"
+					aria-disabled={starting !== null}
+					onClick={() => {
+						if (!starting) onStartCall();
+					}}
+					className="aria-disabled:translate-y-0 aria-disabled:cursor-default aria-disabled:border-sand aria-disabled:bg-sand aria-disabled:text-muted max-lg:grow max-lg:px-3"
+				>
+					{starting?.label ?? "Start call"}
+				</Button>
+				{starting && (
+					<Button
+						variant="light"
+						size="lg"
+						onClick={() => {
+							onCancel();
+							startRef.current?.focus();
+						}}
+						className="max-lg:px-4 lg:px-6"
+					>
+						Cancel
+					</Button>
+				)}
+				{/* The box stays while its text changes, or a screen reader may not read the new text. */}
+				<div id="start-note" role="status" className="max-lg:basis-full">
+					{!starting && notice ? (
+						<Notice className="lg:max-w-110">{notice}</Notice>
+					) : (
+						<p className="m-0 text-ui leading-normal text-muted lg:max-w-65">
+							{starting?.note ?? "Your browser may ask for your microphone. Headphones help."}
+						</p>
+					)}
+				</div>
+			</div>
+
+			{/* shortcut: the backend's default limit, copied. Read it from the server if anyone changes CALL_SILENCE_LIMIT_S. */}
+			<p className="m-0 border-t border-line px-gutter py-3.5 text-sm leading-normal text-muted lg:py-4">
+				Calls are not saved. A call ends after 3 minutes of silence.
+			</p>
 		</div>
 	);
 }

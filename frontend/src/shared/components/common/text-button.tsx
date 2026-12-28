@@ -6,7 +6,7 @@ export function TextButton({ className, ...props }: React.ComponentProps<"button
 		<button
 			type="button"
 			className={cn(
-				"min-h-11 cursor-pointer text-ui font-medium text-ink underline decoration-1 underline-offset-6 hover:text-umber focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink",
+				"min-h-11 cursor-pointer text-ui text-ink underline decoration-taupe underline-offset-5 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink",
 				className,
 			)}
 			{...props}

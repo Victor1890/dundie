@@ -10,14 +10,12 @@ const MIC_ERRORS = new Map([
 	["NoMicSupport", "This browser cannot use your microphone. Open Dundie in Chrome or Safari."],
 ]);
 
-/** The server did not answer, or failed before the call was live. */
-export const START_FAILED = "The call could not start. Try again in a moment.";
-
 export function errorText(message: string, started = false): string {
 	const mic = MIC_ERRORS.get(message);
 	if (mic) return mic;
-	if (message === "busy") return "Eimy is on another call. Try again in a moment, or try an example while you wait.";
-	return started ? "The call ended unexpectedly." : START_FAILED;
+	if (message === "busy") return "Eimy is on another call. Try again in a moment.";
+	// Not live yet: the server did not answer, or failed first.
+	return started ? "The call ended unexpectedly." : "The call could not start. Try again in a moment.";
 }
 
 export const OVERLOADED_TEXT = "Some of your words were missed. Please say that again.";

@@ -69,7 +69,6 @@ export async function startSupervisor(): Promise<Supervisor> {
 			env: {
 				...process.env,
 				DUPLEX_PORT: "4100",
-				CALL_TIME_LIMIT_S: String(next.time_limit),
 				CALL_SILENCE_LIMIT_S: String(next.silence_limit),
 				HF_HUB_OFFLINE: "1",
 				HF_HOME: hfHome, // empty: Whisper fails fast instead of downloading
@@ -110,10 +109,7 @@ export async function startSupervisor(): Promise<Supervisor> {
 		});
 
 	const isLimits = (v: unknown): v is Limits =>
-		typeof v === "object" &&
-		v !== null &&
-		typeof (v as Limits).time_limit === "number" &&
-		typeof (v as Limits).silence_limit === "number";
+		typeof v === "object" && v !== null && typeof (v as Limits).silence_limit === "number";
 
 	const fake: FakeModelServer = await startFakeModelServer({
 		onRequest(req, res) {
@@ -128,8 +124,8 @@ export async function startSupervisor(): Promise<Supervisor> {
 			else if (req.method === "POST" && req.url === "/backend") {
 				readJson(req).then(
 					(body) => {
-						if (!isLimits(body)) return send(400, { error: "need {time_limit, silence_limit}" });
-						const same = limits?.time_limit === body.time_limit && limits.silence_limit === body.silence_limit;
+						if (!isLimits(body)) return send(400, { error: "need {silence_limit}" });
+						const same = limits?.silence_limit === body.silence_limit;
 						serial(async () => {
 							const alive = same && child !== null && child.exitCode === null;
 							if (!alive) {

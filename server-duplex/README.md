@@ -16,7 +16,7 @@ One frame is 80 ms: 1,920 float32 samples at 24 kHz. For each frame the server d
 - **Start of a call:** the server reads the voice file, then the prompt wrapped in `<system>` tags. Then it answers `ready`.
 - **Memory:** the model remembers the last 750 frames (60 s) of the call, plus the voice and prompt, which are never overwritten.
 - **Long calls:** the voice and prompt move forward every 40 s. Without that, the model talks nonsense after about 5 minutes.
-- **Longest call:** the codec has room for 43 minutes. The backend ends a call at 15 by default.
+- **Longest call:** the codec has room for 43 minutes. A call that gets there ends with an error.
 
 ## Models
 

@@ -27,10 +27,9 @@ export default defineConfig<{ profile: ProfileName }>({
 	projects: [
 		{
 			name: "default",
-			testIgnore: ["**/*.time-short.spec.ts", "**/*.silence-short.spec.ts"],
+			testIgnore: "**/*.silence-short.spec.ts",
 			use: { profile: "default" },
 		},
-		{ name: "time-short", testMatch: "**/*.time-short.spec.ts", use: { profile: "time-short" } },
 		{ name: "silence-short", testMatch: "**/*.silence-short.spec.ts", use: { profile: "silence-short" } },
 	],
 	webServer: {
