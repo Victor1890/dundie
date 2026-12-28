@@ -5,9 +5,6 @@ import { ErrorPage, NotFoundPage } from "@/shared/components/message-page";
 export function getRouter() {
 	return createTanStackRouter({
 		routeTree,
-		scrollRestoration: true,
-		defaultPreload: "intent",
-		defaultPreloadStaleTime: 0,
 		defaultNotFoundComponent: NotFoundPage,
 		defaultErrorComponent: ErrorPage,
 	});

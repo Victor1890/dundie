@@ -1,7 +1,10 @@
+/** Only the last seconds are counted: a clock that ticks for a minute makes it harder to speak. */
+export const LAST_CALL_S = 10;
+
 /** The call is about to end, because we do not hear the learner. */
 export function warningText(secondsLeft: number, muted = false): string {
 	const s = Math.max(Math.round(secondsLeft), 0);
-	const when = s >= 60 ? "in 1 minute" : s === 0 ? "now" : `in ${s} ${s === 1 ? "second" : "seconds"}`;
+	const when = s > LAST_CALL_S ? "soon" : s === 0 ? "now" : `in ${s} ${s === 1 ? "second" : "seconds"}`;
 	return muted
 		? `You are muted. The call will end ${when} unless you unmute and speak.`
 		: `We cannot hear you. The call will end ${when} unless you speak.`;

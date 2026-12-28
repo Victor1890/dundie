@@ -63,7 +63,6 @@ export function Transcript({ turns, liveText = "", ended = false }: TranscriptPr
 	);
 }
 
-/** Marks the word Eimy is saying now. */
 function LiveWords({ text }: { text: string }) {
 	const at = text.trimEnd().lastIndexOf(" ") + 1;
 

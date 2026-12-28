@@ -1,7 +1,6 @@
-import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
+import viteReact from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -15,7 +14,7 @@ const config = defineConfig(({ command, mode }) => {
 		envPrefix: ["VITE_", "DD_"],
 		resolve: { tsconfigPaths: true },
 		test: { include: ["src/**/*.test.{ts,tsx}"] },
-		plugins: [tailwindcss(), tanstackStart(), viteReact(), babel({ presets: [reactCompilerPreset()] })],
+		plugins: [tailwindcss(), tanstackStart(), viteReact()],
 	};
 });
 

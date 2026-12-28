@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Sphere } from "@/shared/components/sphere";
 import { cn } from "@/shared/utils";
 import type { Activity } from "../libs/activity";
-import { dimTarget, ringAlphaTarget, targetEnergy } from "../libs/orb-motion";
+import { isSilenced, targetEnergy } from "../libs/orb-motion";
 
 interface HeroWaveCanvasProps {
 	/** Read each frame; a ref keeps mic updates from re-rendering the page. */
@@ -103,8 +103,9 @@ export function HeroWaveCanvas({ volumeRef, outputLevelRef, activity, muted, lab
 				phase += speaking ? 0.034 : 0.016;
 			}
 
-			dim += (dimTarget(current, isMuted) - dim) * 0.08;
-			ringAlpha += (ringAlphaTarget(current, isMuted) - ringAlpha) * 0.08;
+			const silenced = isSilenced(current, isMuted);
+			dim += ((silenced ? 1 : 0) - dim) * 0.08;
+			ringAlpha += ((silenced ? 0.35 : 1) - ringAlpha) * 0.08;
 
 			if (orbRef.current) {
 				orbRef.current.style.transform = `scale(${1 + (energy - 1) * 0.05})`;
@@ -183,7 +184,7 @@ export function HeroWaveCanvas({ volumeRef, outputLevelRef, activity, muted, lab
 			<canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full text-taupe" />
 
 			<div ref={orbRef} className="relative size-[62%] will-change-transform">
-				<Sphere variant="apricot" pulse className="size-full" />
+				<Sphere variant="apricot" className="size-full" />
 			</div>
 
 			<div ref={youRef} className="absolute right-[13%] bottom-[13%] size-[20%] will-change-transform">

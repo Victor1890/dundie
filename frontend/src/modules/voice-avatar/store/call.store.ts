@@ -39,7 +39,6 @@ interface CallState {
 	goLive: (now: number) => void;
 	/** The connection dropped. Keeps the transcript, and clears what belonged to the old conversation. */
 	interrupt: () => void;
-	reset: () => void;
 	end: (notice: string | null, now: number) => void;
 	addTurn: (speaker: Turn["speaker"], text: string) => void;
 	/** Adds a piece of Eimy's speech. A leading space starts a new word. */
@@ -73,10 +72,6 @@ export const useCallStore = create<CallState>((set) => ({
 	begin: () => set(INITIAL),
 	goLive: (now) => set((s) => ({ startedAt: s.startedAt ?? now })),
 	interrupt: () => set((s) => ({ turns: allTurns(s), liveText: "", speaking: false, warning: null })),
-	reset: () => {
-		clearTimeout(overloadTimer);
-		set(INITIAL);
-	},
 	end: (notice, now) => {
 		clearTimeout(overloadTimer);
 		set((s) => ({

@@ -11,7 +11,9 @@ interface MessageContext {
 }
 
 /** Applies one server message to the call store. No React, so it is tested directly. */
-export function applyMessage(message: TextMessage, ctx: MessageContext, store = useCallStore.getState()) {
+export function applyMessage(message: TextMessage, ctx: MessageContext) {
+	const store = useCallStore.getState();
+
 	switch (message.type) {
 		case "full_transcription":
 			// Arrives late, often after Eimy already answered, so it says nothing about what she is doing.
