@@ -1,13 +1,7 @@
 import type { CallStatus } from "../engine";
 
-export type Activity = "connecting" | "listening" | "speaking" | "ready";
-
-/** What Eimy is doing, from the call status and the server's `speaking` flag. */
-export function activityOf(status: CallStatus, speaking: boolean): Activity {
-	if (status === "idle" || status === "permission") return "ready";
-	if (status === "connecting") return "connecting";
-	return speaking ? "speaking" : "listening";
-}
+/** What Eimy is doing in a live call. */
+export type Activity = "listening" | "speaking";
 
 /** The system paused the call's sound, and the browser needs a tap to start it again. */
 export const SOUND_PAUSED = { status: "The sound is paused", hint: "Tap anywhere or press a key to continue." };
@@ -26,13 +20,6 @@ export function statusAnnouncement(status: CallStatus, muted: boolean): string {
 }
 
 /** What to do next, under the status. Gone once anyone has spoken: nothing decides who goes first, so we ask the learner to. */
-export function callHint(status: CallStatus, silenced: boolean, started: boolean): string | null {
-	switch (status) {
-		case "connecting":
-			return "This takes a few seconds. Then say hello.";
-		case "live":
-			return silenced || started ? null : "Say hello to start.";
-		default:
-			return null;
-	}
+export function callHint(silenced: boolean, started: boolean): string | null {
+	return silenced || started ? null : "Say hello to start.";
 }

@@ -6,7 +6,6 @@ describe("muted look", () => {
 		expect(isSilenced("listening", true)).toBe(true);
 		expect(isSilenced("listening", false)).toBe(false);
 		expect(isSilenced("speaking", true)).toBe(false);
-		expect(isSilenced("ready", true)).toBe(false);
 	});
 
 	it("dims only when silenced", () => {
@@ -15,9 +14,8 @@ describe("muted look", () => {
 		expect(dimTarget("speaking", true)).toBe(0);
 	});
 
-	it("flattens the rings when silenced and fades them while connecting", () => {
+	it("flattens the rings when silenced", () => {
 		expect(ringAlphaTarget("listening", true)).toBe(0.35);
-		expect(ringAlphaTarget("connecting", false)).toBe(0.5);
 		expect(ringAlphaTarget("speaking", false)).toBe(1);
 	});
 
@@ -28,9 +26,7 @@ describe("muted look", () => {
 });
 
 describe("targetEnergy", () => {
-	it("is lowest while connecting and rises with Eimy's voice while speaking", () => {
-		expect(targetEnergy("connecting", 0)).toBe(0.6);
-		expect(targetEnergy("ready", 0)).toBe(1);
+	it("rises with Eimy's voice while speaking", () => {
 		expect(targetEnergy("speaking", 1)).toBeGreaterThan(targetEnergy("speaking", 0));
 	});
 });

@@ -1,18 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityOf, callHint, statusAnnouncement } from "./activity";
-
-describe("activityOf", () => {
-	it("is ready when idle or waiting for the mic, and connecting until the model is ready", () => {
-		expect(activityOf("idle", true)).toBe("ready");
-		expect(activityOf("permission", false)).toBe("ready");
-		expect(activityOf("connecting", false)).toBe("connecting");
-	});
-
-	it("is speaking or listening once live", () => {
-		expect(activityOf("live", true)).toBe("speaking");
-		expect(activityOf("live", false)).toBe("listening");
-	});
-});
+import { callHint, statusAnnouncement } from "./activity";
 
 describe("statusAnnouncement", () => {
 	it("says mute only once the call is live, and nothing with no call", () => {
@@ -25,10 +12,8 @@ describe("statusAnnouncement", () => {
 
 describe("callHint", () => {
 	it("asks the learner to start, until someone has spoken or they mute", () => {
-		expect(callHint("live", false, false)).toBe("Say hello to start.");
-		expect(callHint("live", false, true)).toBeNull();
-		expect(callHint("live", true, false)).toBeNull();
-		expect(callHint("connecting", false, false)).toContain("say hello");
-		expect(callHint("idle", false, false)).toBeNull();
+		expect(callHint(false, false)).toBe("Say hello to start.");
+		expect(callHint(false, true)).toBeNull();
+		expect(callHint(true, false)).toBeNull();
 	});
 });

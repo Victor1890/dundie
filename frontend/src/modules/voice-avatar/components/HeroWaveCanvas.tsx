@@ -18,9 +18,8 @@ interface HeroWaveCanvasProps {
 }
 
 const FALLBACK_COLOR: RGB = [184, 169, 152];
-/** Rings are paper lines. Only what moves around them is apricot. */
+/** Rings are paper lines. */
 const RING_VAR = "--color-taupe";
-const LIVE_VAR = "--color-accent";
 /** Width the ring waves were tuned at. Smaller canvases scale them down. */
 const BASE_WIDTH = 360;
 const RING_STEPS = 120;
@@ -49,8 +48,8 @@ function resolveColor(variable: string): RGB {
 
 /**
  * Eimy's apricot sphere with thin rings around it, and the learner's small sage sphere,
- * which grows with the mic. Each activity moves the rings differently: listening follows
- * the mic, speaking swells them with Eimy's voice, and connecting sweeps an arc.
+ * which grows with the mic. The rings follow the mic while Eimy listens, and swell with
+ * her voice while she speaks.
  */
 export function HeroWaveCanvas({
 	volumeRef,
@@ -67,7 +66,6 @@ export function HeroWaveCanvas({
 	const activityRef = useRef(activity);
 	const mutedRef = useRef(muted);
 	const ringColorRef = useRef<RGB>(FALLBACK_COLOR);
-	const liveColorRef = useRef<RGB>(FALLBACK_COLOR);
 
 	useEffect(() => {
 		activityRef.current = activity;
@@ -76,7 +74,6 @@ export function HeroWaveCanvas({
 
 	useEffect(() => {
 		ringColorRef.current = resolveColor(RING_VAR);
-		liveColorRef.current = resolveColor(LIVE_VAR);
 	}, []);
 
 	useEffect(() => {
@@ -98,7 +95,6 @@ export function HeroWaveCanvas({
 		/* Eased 0..1 amounts, so every state fades in and out. */
 		let dim = 0;
 		let ringAlpha = 1;
-		let arcK = 0;
 
 		const resizeCanvas = () => {
 			const rect = canvas.getBoundingClientRect();
@@ -140,12 +136,11 @@ export function HeroWaveCanvas({
 			energy += (Math.min(MAX_ENERGY, target) - energy) * 0.06;
 
 			if (!reduced) {
-				phase += speaking ? 0.034 : current === "connecting" ? 0.008 : 0.016;
+				phase += speaking ? 0.034 : 0.016;
 			}
 
 			dim += (dimTarget(current, isMuted) - dim) * 0.08;
 			ringAlpha += (ringAlphaTarget(current, isMuted) - ringAlpha) * 0.08;
-			arcK += ((current === "connecting" ? 1 : 0) - arcK) * 0.08;
 
 			if (orbRef.current) {
 				orbRef.current.style.transform = `scale(${1 + (energy - 1) * 0.05})`;
@@ -157,13 +152,11 @@ export function HeroWaveCanvas({
 			}
 
 			const ringColor = ringColorRef.current.join(", ");
-			const liveColor = liveColorRef.current.join(", ");
 			/* Slow breathing swell while nobody speaks, as if Eimy hums softly. */
-			const calm = current === "listening" || current === "ready";
-			const pulse = calm && !reduced ? 1 + 0.28 * Math.sin(t * 1.8) * Math.sin(t * 0.7) : 1;
+			const pulse = !speaking && !reduced ? 1 + 0.28 * Math.sin(t * 1.8) * Math.sin(t * 0.7) : 1;
 			const cx = width / 2;
 			const cy = height / 2;
-			const listeningBoost = current === "listening" && !isMuted ? 1 + smoothedLevel * 1.5 : 1;
+			const listeningBoost = !speaking && !isMuted ? 1 + smoothedLevel * 1.5 : 1;
 
 			const k = width / BASE_WIDTH;
 
@@ -203,19 +196,6 @@ export function HeroWaveCanvas({
 				context.lineWidth = speaking ? 1.35 : 1;
 				context.stroke();
 			});
-
-			/* Connecting: an arc sweeps the middle ring while the rest stays faint. */
-			if (arcK > 0.01 && !reduced) {
-				const start = t * 3.2;
-
-				context.beginPath();
-				context.arc(cx, cy, rings[1].radius, start, start + Math.PI / 2);
-				context.strokeStyle = `rgba(${liveColor}, ${0.75 * arcK})`;
-				context.lineWidth = 2;
-				context.lineCap = "round";
-				context.stroke();
-				context.lineCap = "butt";
-			}
 
 			/* Browsers pause rAF in a hidden tab, so no extra visibility check. */
 			frame = requestAnimationFrame(draw);

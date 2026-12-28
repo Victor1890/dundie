@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { type Turn, useCallStore } from "../store/call.store";
+import { useCallStore } from "../store/call.store";
 import { GrammarLabPanel } from "./GrammarLabPanel";
 import { SidePanel } from "./SidePanel";
 import { Transcript } from "./Transcript";
-
-const NO_TURNS: Turn[] = [];
 
 type Tab = "transcript" | "insights";
 
@@ -13,8 +11,7 @@ const TAB =
 
 export function CallSidebar() {
 	const [tab, setTab] = useState<Tab>("transcript");
-	// Until this call is live, the store may still hold the last one.
-	const turns = useCallStore((s) => (s.startedAt === null ? NO_TURNS : s.turns));
+	const turns = useCallStore((s) => s.turns);
 	const liveText = useCallStore((s) => s.liveText);
 	const insights = useCallStore((s) => s.insights);
 

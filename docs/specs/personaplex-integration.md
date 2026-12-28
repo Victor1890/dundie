@@ -124,7 +124,7 @@ When Victor makes a grammar mistake, you say the sentence correctly and continue
 
 - Handles the messages in section 5 (`engine/messages.ts`).
 - Open the microphone before the socket, so an unanswered permission prompt does not hold the one call.
-- Show a connecting state until `session_ready`.
+- Stay on the start screen, with a connecting state and Cancel, until `session_ready`. A call that cannot start says why there.
 - Ask the learner to say hello until someone has spoken. Nothing tells Eimy to speak first.
 - Keep `echoCancellation` on for microphone capture (#20).
 - Restart audio that the system paused. If that needs a tap, say "The sound is paused".

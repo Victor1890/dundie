@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { activityOf, callHint, SOUND_PAUSED } from "../libs/activity";
-import { START_FAILED } from "../libs/call-errors";
+import { callHint, SOUND_PAUSED } from "../libs/activity";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallNotice } from "./CallNotice";
@@ -12,39 +11,32 @@ import { CallControls } from "./Controls";
 import { HeroWaveCanvas } from "./HeroWaveCanvas";
 
 const STATUS_TEXT = {
-	connecting: "Connecting to Eimy...",
 	listening: "Eimy is listening",
 	speaking: "Eimy is speaking",
-	ready: "",
 } as const;
 
+/** A live call. Until the model answers, the learner is on the start screen. */
 export function CallScreen() {
-	const { status, muted, audioPaused } = useCallSnapshot();
+	const { muted, audioPaused } = useCallSnapshot();
 	const speaking = useCallStore((s) => s.speaking);
 	const startedAt = useCallStore((s) => s.startedAt);
 	const started = useCallStore((s) => s.startedAt !== null && (s.speaking || s.turns.length > 0 || s.liveText !== ""));
 
-	const failed = useCallStore((s) => s.ended === START_FAILED);
-	const activity = activityOf(status, speaking);
+	const activity = speaking ? "speaking" : "listening";
 	const silenced = isSilenced(activity, muted);
-	const live = status === "live";
-	const soundPaused = live && audioPaused;
-	const hint = soundPaused ? SOUND_PAUSED.hint : callHint(status, silenced, started);
-	const statusText = failed
-		? START_FAILED
-		: soundPaused
-			? SOUND_PAUSED.status
-			: silenced
-				? "You are muted. Unmute to talk."
-				: STATUS_TEXT[activity];
+	const hint = audioPaused ? SOUND_PAUSED.hint : callHint(silenced, started);
+	const statusText = audioPaused
+		? SOUND_PAUSED.status
+		: silenced
+			? "You are muted. Unmute to talk."
+			: STATUS_TEXT[activity];
 
 	// Leaving the page ends the call for good. Let the browser ask first.
 	useEffect(() => {
-		if (!live) return;
 		const ask = (event: BeforeUnloadEvent) => event.preventDefault();
 		window.addEventListener("beforeunload", ask);
 		return () => window.removeEventListener("beforeunload", ask);
-	}, [live]);
+	}, []);
 
 	return (
 		<div className="flex min-h-full flex-col split:grid split:h-full split:grid-cols-[minmax(0,1fr)_auto] split:grid-rows-[auto_minmax(0,1fr)]">
@@ -57,7 +49,7 @@ export function CallScreen() {
 				<h1 tabIndex={-1} className="sr-only">
 					Call with Eimy
 				</h1>
-				<CallStatusHud live={live} startedAt={startedAt} />
+				<CallStatusHud startedAt={startedAt} />
 
 				<div className="my-auto flex flex-col items-center gap-[clamp(.5rem,2.4vh,1.5rem)]">
 					<HeroWaveCanvas
@@ -74,7 +66,7 @@ export function CallScreen() {
 					</div>
 				</div>
 
-				<CallControls isMuted={muted} onMute={failed ? undefined : call.toggleMute} onEndCall={() => endCall()} />
+				<CallControls isMuted={muted} onMute={call.toggleMute} onEndCall={() => endCall()} />
 			</section>
 
 			<CallSidebar />

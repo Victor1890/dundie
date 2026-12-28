@@ -13,8 +13,11 @@ test("a notice floats over the call: nothing moves when it comes and goes", asyn
 
 	const call = new CallScreen(page);
 	await call.open();
-	await call.start();
-	await expect.poll(() => server).toBeDefined(); // The screen opens before the mic and the socket.
+	// Retry the click: the dev server may serve the button before React hydrates.
+	await expect(async () => {
+		await call.startButton.click({ timeout: 1000 });
+		await expect.poll(() => server, { timeout: 2000 }).toBeDefined();
+	}).toPass({ timeout: 20_000 });
 	send({ type: "session_ready", session_id: "x", latency_ms: 1 });
 	await expect(page.getByText("Say hello to start.")).toBeVisible();
 

@@ -30,7 +30,7 @@ test("backend killed mid-call: the call ends with an unexpected-end notice and n
 	expect(sockets).toBe(opened);
 });
 
-test("backend down at start: the call screen stays and says it could not start", async ({ page }) => {
+test("backend down at start: the start screen says it could not start", async ({ page }) => {
 	await backend.kill();
 	const call = new CallScreen(page);
 	await call.open();
@@ -38,10 +38,8 @@ test("backend down at start: the call screen stays and says it could not start",
 	// Retry the click: the dev server may serve the button before React hydrates.
 	await expect(async () => {
 		await call.startButton.click({ timeout: 1000 });
-		await expect(page.getByText(START_FAILED).last()).toBeVisible({ timeout: 2000 });
+		await expect(page.getByText(START_FAILED)).toBeVisible({ timeout: 2000 });
 	}).toPass({ timeout: 20_000 });
-	await expect(call.endButton).toBeVisible();
-	await expect(call.muteButton).toBeHidden();
-	await call.endButton.click();
+	await expect(call.endButton).toBeHidden();
 	await expect(call.startButton).toBeVisible();
 });
