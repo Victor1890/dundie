@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dimTarget, isSilenced, ringAlphaTarget, speakingPulse, targetEnergy } from "./orb-motion";
+import { dimTarget, isSilenced, ringAlphaTarget, targetEnergy } from "./orb-motion";
 
 describe("muted look", () => {
 	it("applies only while listening", () => {
@@ -28,15 +28,5 @@ describe("muted look", () => {
 describe("targetEnergy", () => {
 	it("rises with Eimy's voice while speaking", () => {
 		expect(targetEnergy("speaking", 1)).toBeGreaterThan(targetEnergy("speaking", 0));
-	});
-});
-
-describe("speakingPulse", () => {
-	it("stays in a sane range", () => {
-		for (let t = 0; t < 20; t += 0.01) {
-			const p = speakingPulse(t);
-			expect(p).toBeGreaterThanOrEqual(0);
-			expect(p).toBeLessThanOrEqual(1);
-		}
 	});
 });
