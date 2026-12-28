@@ -17,10 +17,13 @@ pub const READY: u8 = 4;
 pub const TEXT: u8 = 5;
 pub const BUSY: u8 = 6;
 pub const ERROR: u8 = 7;
+/// PROTOTYPE (#181): words for Eimy to say, or /tight /spaced /timed /stop.
+pub const FORCE: u8 = 8;
 
 pub trait Engine {
     /// Prepares a conversation. May take seconds.
     fn begin(&mut self, voice: &str, prompt: &str) -> Result<()>;
+    fn force(&mut self, _command: &str) {}
     /// One 80 ms frame in. One frame and its text out, or None when no frame is ready.
     fn step(&mut self, input: &[f32]) -> Result<Option<(Vec<f32>, String)>>;
 }
@@ -76,6 +79,10 @@ fn talk(engine: &mut dyn Engine, s: &mut TcpStream) -> Result<()> {
     while let Ok((kind, payload)) = read_frame(s) {
         if kind == END {
             break;
+        }
+        if kind == FORCE {
+            engine.force(&String::from_utf8_lossy(&payload));
+            continue;
         }
         if kind != AUDIO || payload.len() != FRAME_BYTES {
             continue;

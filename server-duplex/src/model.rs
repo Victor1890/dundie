@@ -259,7 +259,7 @@ impl Depth {
         })
     }
 
-    fn sample(&self, hidden: &Tensor, text: u32, rng: &mut StdRng) -> Result<Vec<u32>> {
+    fn sample(&self, hidden: &Tensor, text: u32, how: (f32, usize), rng: &mut StdRng) -> Result<Vec<u32>> {
         let mut tokens = vec![];
         let mut last = text;
         for c in 0..self.inputs.len() {
@@ -270,7 +270,7 @@ impl Depth {
             for (layer, cache) in self.layers.iter().zip(&self.caches) {
                 x = layer.forward(&x, c, cache, c, c + 1, None)?;
             }
-            last = sample(&linear(&x, &self.outputs[c])?, AUDIO_SAMPLING, rng)?;
+            last = sample(&linear(&x, &self.outputs[c])?, how, rng)?;
             tokens.push(last);
         }
         Ok(tokens)
@@ -305,7 +305,32 @@ pub fn pick(logits: &[f32], temperature: f32, top_k: usize, random: f32) -> Resu
     Ok(*order.last().context("empty logits")?)
 }
 
+/// PROTOTYPE (#181): how forced words are spread over frames.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pace {
+    /// One token per frame.
+    Tight,
+    /// A word starts every `SPACED_FRAMES`, padding between.
+    Spaced,
+    /// The model picks when a word starts, we pick which. Starts one after `TIMED_MAX_WAIT` anyway.
+    Timed,
+}
+const SPACED_FRAMES: usize = 4;
+const TIMED_MAX_WAIT: usize = 8;
+const TIMED_MIN_WAIT: usize = 3;
+
 pub struct PersonaPlex {
+    /// PROTOTYPE: words left to say, each a list of tokens.
+    forced: std::collections::VecDeque<Vec<u32>>,
+    /// Rest of the word being said.
+    word: std::collections::VecDeque<u32>,
+    pub pace: Pace,
+    /// Audio temperature while forcing.
+    cool: f32,
+    since_word: usize,
+    /// What the model picked and what was used in the last frame.
+    pub trace: (u32, u32),
+
     device: Device,
     models: PathBuf,
     layers: Vec<Layer>,
@@ -356,6 +381,12 @@ impl PersonaPlex {
         }
         let codec = crate::codec::load(&dir.join("mimi/model.safetensors"), CODEBOOKS, device)?;
         Ok(Self {
+            forced: Default::default(),
+            word: Default::default(),
+            pace: Pace::Timed,
+            cool: AUDIO_SAMPLING.0,
+            since_word: 0,
+            trace: (0, 0),
             layers,
             caches: vec![],
             out_norm: w.norm("out_norm")?,
@@ -375,6 +406,41 @@ impl PersonaPlex {
             device: device.clone(),
             models,
         })
+    }
+
+    pub fn is_forcing(&self) -> bool {
+        !self.forced.is_empty() || !self.word.is_empty()
+    }
+
+    /// PROTOTYPE: the text token to use in place of the model's pick.
+    fn override_token(&mut self, picked: u32) -> u32 {
+        self.since_word += 1;
+        if let Some(t) = self.word.pop_front() {
+            return t;
+        }
+        if self.forced.is_empty() {
+            return picked;
+        }
+        let start = match self.pace {
+            Pace::Tight => true,
+            Pace::Spaced => self.since_word >= SPACED_FRAMES,
+            // Only a new word counts: the rest of a word would rush the next one.
+            Pace::Timed => {
+                self.since_word >= TIMED_MAX_WAIT
+                    || (self.since_word >= TIMED_MIN_WAIT && self.tokenizer.piece(picked).starts_with(' '))
+            }
+        };
+        if !start {
+            return match self.pace {
+                Pace::Spaced if self.since_word + 1 >= SPACED_FRAMES => 0, // "a word comes next"
+                Pace::Spaced => TEXT_PAD,
+                _ if is_word(picked as i32) => TEXT_PAD, // her own words must not leak in
+                _ => picked,
+            };
+        }
+        self.word = self.forced.pop_front().unwrap_or_default().into();
+        self.since_word = 0;
+        self.word.pop_front().unwrap_or(picked)
     }
 
     /// One frame through the main transformer. Returns its hidden state.
@@ -430,6 +496,10 @@ impl PersonaPlex {
     }
 
     /// A prompt frame: every token is known, so nothing is sampled.
+    pub fn reseed(&mut self, seed: u64) {
+        self.rng = StdRng::seed_from_u64(seed);
+    }
+
     fn prompt_frame(&mut self, text: u32) -> Result<()> {
         let mut frame = SILENT_FRAME;
         frame[0] = text as i32;
@@ -441,7 +511,43 @@ impl PersonaPlex {
 }
 
 impl Engine for PersonaPlex {
+    fn force(&mut self, command: &str) {
+        match command {
+            "/tight" => self.pace = Pace::Tight,
+            "/spaced" => self.pace = Pace::Spaced,
+            "/timed" => self.pace = Pace::Timed,
+            "/stop" => {
+                self.forced.clear();
+                self.word.clear();
+            }
+            c if c.starts_with("/cool ") => self.cool = c[6..].trim().parse().unwrap_or(AUDIO_SAMPLING.0),
+            // The result as a system note in the middle of the call. Blocks: one frame per token.
+            c if c.starts_with("/prime ") => {
+                let t0 = std::time::Instant::now();
+                let note = self.tokenizer.encode(&format!("<system> {} <system>", c[7..].trim()));
+                let n = note.len();
+                for t in note {
+                    self.prompt_frame(t).expect("prime");
+                }
+                self.device.synchronize().expect("prime");
+                eprintln!("primed {n} tokens in {} ms", t0.elapsed().as_millis());
+            }
+            text => {
+                for t in self.tokenizer.encode(text.trim()) {
+                    let new = self.tokenizer.piece(t).starts_with(' ');
+                    match self.forced.back_mut() {
+                        Some(w) if !new => w.push(t),
+                        _ => self.forced.push_back(vec![t]),
+                    }
+                }
+                self.since_word = TIMED_MAX_WAIT; // start now
+            }
+        }
+    }
+
     fn begin(&mut self, voice: &str, prompt: &str) -> Result<()> {
+        self.forced.clear();
+        self.word.clear();
         let file = self.models.join(format!("voices/{voice}.gguf"));
         ensure!(file.is_file(), "unknown voice: {voice}");
         let voice = load_voice(&file, WIDTH)?;
@@ -511,7 +617,11 @@ impl Engine for PersonaPlex {
         let input = self.scheduled_input();
         let hidden = self.forward(input)?;
         let text = sample(&linear(&hidden, &self.text_out)?, TEXT_SAMPLING, &mut self.rng)?;
-        let audio = self.depth.sample(&hidden, text, &mut self.rng)?;
+        let picked = text;
+        let how = if self.is_forcing() { (self.cool, AUDIO_SAMPLING.1) } else { AUDIO_SAMPLING };
+        let text = self.override_token(picked);
+        self.trace = (picked, text);
+        let audio = self.depth.sample(&hidden, text, how, &mut self.rng)?;
 
         let now = self.offset % CACHE_STEPS;
         self.schedule[now][0] = text as i32;

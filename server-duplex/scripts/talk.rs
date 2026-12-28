@@ -3,7 +3,7 @@
 //! `start.sh talk` runs it.
 use anyhow::{bail, ensure, Context, Result};
 use server_duplex::server::{
-    read_frame, write_frame, AUDIO, BUSY, END, ERROR, FRAME_BYTES, READY, START, TEXT,
+    read_frame, write_frame, AUDIO, BUSY, END, ERROR, FORCE, FRAME_BYTES, READY, START, TEXT,
 };
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const PROMPT: &str = include_str!("../../backend/app/prompts/teachers/eimy-duplex.txt");
+const RESULT: &str = "I found it. The Lisbon music festival starts on the ninth of March, and tickets cost twelve euros for one day, or thirty euros for the weekend.";
 const FRAME_MS: u64 = 80;
 const LATE_MS: u64 = 400; // an interruption lands noticeably late
 const MIC: &str = "dundie_mic";
@@ -123,17 +124,32 @@ fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker:
     println!("Connected. Talk, and interrupt it. Ctrl-C hangs up.\n");
 
     let captured = Arc::new(AtomicU64::new(0));
-    let (mut to_server, count) = (s.try_clone()?, captured.clone());
+    // PROTOTYPE (#181): type a line and Eimy says it. 1 = waiting line, 2 = a result.
+    println!("Type: 1 = waiting line, 2 = result, any text = say it, /stop, /timed /spaced /tight\n");
+    let to_server = Arc::new(std::sync::Mutex::new(s.try_clone()?));
+    let typed = to_server.clone();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            let text = match line.trim() {
+                "" => continue,
+                "1" => "Let me look that up.",
+                "2" => RESULT,
+                other => other,
+            };
+            let _ = write_frame(&mut typed.lock().unwrap(), FORCE, text.as_bytes());
+        }
+    });
+    let count = captured.clone();
     std::thread::spawn(move || {
         let mut frame = vec![0; FRAME_BYTES];
         while mic.read_exact(&mut frame).is_ok() {
             count.fetch_add(1, Ordering::SeqCst);
-            if write_frame(&mut to_server, AUDIO, &frame).is_err() {
+            if write_frame(&mut to_server.lock().unwrap(), AUDIO, &frame).is_err() {
                 std::mem::forget(mic); // closing it makes parec complain before it is stopped
                 return;
             }
         }
-        let _ = write_frame(&mut to_server, END, &[]);
+        let _ = write_frame(&mut to_server.lock().unwrap(), END, &[]);
     });
 
     let (mut answered, mut late) = (0, false);
