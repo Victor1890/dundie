@@ -33,7 +33,7 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 - **Full-duplex call** — Eimy hears and speaks at the same time, and stops when interrupted
 - **Learner transcript** — your words show on screen shortly after you say them
-- **Call limits** — time and silence limits warn one minute early and end the call with a reason
+- **Silence limit** — a call without learner speech gets a warning one minute early, then ends
 - **Microphone warnings** — the browser tells you when it hears nothing or the mic is too loud
 - **Live orb** — Eimy's avatar moves with your voice and hers
 - **Local** — the models run on your machine and no call is saved
@@ -105,7 +105,7 @@ Three programs, each installed and run from its own directory. There is no monor
 | Program | Port | Stack | Job |
 | --- | --- | --- | --- |
 | [`frontend/`](frontend/README.md) | 3000 | TanStack Start, React 19, Tailwind CSS v4, Zustand | Captures the microphone, plays Eimy, shows the call |
-| [`backend/`](backend/README.md) | 4000 | Python 3.10+, FastAPI | Relays audio both ways, transcribes the learner, enforces limits |
+| [`backend/`](backend/README.md) | 4000 | Python 3.10+, FastAPI | Relays audio both ways, transcribes the learner, ends silent calls |
 | [`server-duplex/`](server-duplex/README.md) | 4100 | Rust, Candle (CUDA or Metal) | Runs the speech model |
 
 ### A call, step by step

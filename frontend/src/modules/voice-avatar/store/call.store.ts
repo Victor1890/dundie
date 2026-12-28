@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import type { Suggestion } from "../engine/types";
-import type { CallLimitReason } from "../libs/call-limits";
 
 export interface Turn {
 	id: string;
@@ -20,7 +19,7 @@ let overloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** What the server told us during the call. Call lifecycle, mute and mic live in the engine. */
 interface CallState {
-	/** When the model was ready, so the clock matches the server's limits. */
+	/** When the model was ready. The call clock counts from here. */
 	startedAt: number | null;
 	/** Kept after the call for review, until the next one connects. */
 	turns: Turn[];
@@ -28,8 +27,8 @@ interface CallState {
 	liveText: string;
 	insights: GrammarInsight[];
 	speaking: boolean;
-	/** Heads-up before a call limit. */
-	warning: { reason: CallLimitReason; endsAt: number } | null;
+	/** We do not hear the learner, and the call ends at `endsAt`. */
+	warning: { endsAt: number } | null;
 	overload: string | null;
 	/** Why the last call ended. Null when the learner hung up. */
 	ended: string | null;

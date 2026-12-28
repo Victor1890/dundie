@@ -10,7 +10,7 @@ Browser client for the Dundie voice assistant. Talk to Eimy, your AI English tea
 - **Live avatar.** `HeroWaveCanvas` shows Eimy as an apricot sphere ringed by Canvas2D waves, and the learner as a small sage sphere. The rings and the sage sphere follow the mic while you talk; the rings swell while Eimy speaks.
 - **Live transcript.** `Transcript` lists the turns of the call (`You` and `Eimy`). Eimy's words appear as they arrive.
 - **Grammar Lab panel.** Sidebar tab with grammar and vocabulary suggestions from `grammar_insight` messages. The backend does not send them now (Grammar Lab was removed from it), so the tab stays empty.
-- **Call limits.** Warnings and end-of-call notices for the time and silence limits (`call_warning`, `call_ended`), plus a mic warning when no sound arrives.
+- **Silence limit.** A warning and an end-of-call notice when the learner is silent for too long (`call_warning`, `call_ended`), plus a mic warning when no sound arrives.
 - **Dundie design system.** Cream paper, ink type and one apricot sphere, on Tailwind CSS v4. Light theme only. Full reference in [`DESIGN.md`](DESIGN.md).
 - **React Compiler.** `babel-plugin-react-compiler` enabled via Vite plugin for automatic memoization.
 
@@ -57,9 +57,9 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
   - `call.ts`: the one `call` of the tab, with `startCall` and `endCall`.
 - **Mic first.** The socket opens only after the browser opens the mic. The backend takes one call at a time, so an unanswered permission prompt must not hold it. If the browser has to ask, the start screen says "Waiting for microphone…".
 - **Start screen until live.** The start screen stays until the model answers, and says "Connecting to Eimy…" meanwhile. Cancel stops the start. A call that cannot start says why on the same screen, beside the Start call button. The call screen only ever shows a live call.
-- **Notices.** One at a time, most urgent first: a call limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.
-- **What to expect.** The start screen says the call may ask for the mic, how long it lasts and that it is not saved. Nothing decides who speaks first, so the app asks the learner to: the start screen offers a first line to say, and the call screen says "Say hello to start." until someone has spoken. The limits shown are the backend defaults: change `CALL_TIME_LIMIT_S` or `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
-- **Call clock.** It keeps running while the learner is muted, because the server's time limit does too.
+- **Notices.** One at a time, most urgent first: the silence limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.
+- **What to expect.** The start screen says the call may ask for the mic, that it ends after a long silence, and that it is not saved. Nothing decides who speaks first, so the app asks the learner to: the start screen offers a first line to say, and the call screen says "Say hello to start." until someone has spoken. The silence limit shown is the backend default: change `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
+- **Call clock.** It keeps running while the learner is muted.
 - **Transcript scrolling.** The list follows new words, until the learner scrolls up to reread. It follows again once they are back at the end.
 - **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).

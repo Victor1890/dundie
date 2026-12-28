@@ -15,7 +15,7 @@ Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-inte
 - **Full duplex.** Eimy hears and speaks at the same time and stops when interrupted.
 - **One call at a time.** The model server holds one call. A second connection gets an `error` with `busy`.
 - **Learner transcript.** faster-whisper `small.en` on CPU cuts the learner's audio into utterances and sends their text. The model downloads on the first utterance.
-- **Call limits.** A time limit and a silence limit warn one minute early and end the call with a reason.
+- **Silence limit.** A call without learner speech gets a warning one minute early, then ends.
 - **Health.** `GET /health` reports the model server as `up`, `busy` or `down`.
 
 ## Quick start
@@ -44,9 +44,9 @@ uv run app                    # backend on http://0.0.0.0:4000
 | `assistant_text`       | `text`                                               | A piece of Eimy's words             |
 | `full_response`        | `text`, `latency_ms`                                 | Eimy finished an utterance          |
 | `full_transcription`   | `text`, `confidence`, `latency_ms`                   | A learner utterance was transcribed |
-| `call_warning`         | `reason`, `seconds_left`                             | A limit is one minute away          |
+| `call_warning`         | `seconds_left`                                       | The silence limit is a minute away  |
 | `call_warning_cleared` |                                                      | The learner spoke again             |
-| `call_ended`           | `reason`                                             | A limit ended the call              |
+| `call_ended`           |                                                      | The silence limit ended the call    |
 | `overloaded`           | `latency_ms`                                         | The relay dropped audio under load  |
 | `error`                | `code`, `message`, `retryable`, `latency_ms`         | `busy`, model server error          |
 
@@ -60,7 +60,7 @@ The models live in [`app/call/messages.py`](app/call/messages.py). The relay onl
 | Input buffer | Holds 400 ms. Older audio is dropped and the browser gets `overloaded` |
 | `UtteranceTracker` | Sends `speaking` from Eimy's loudness, and `full_response` after 1 s without new words |
 | `LearnerTranscript` | An utterance ends after 0.7 s of quiet or at 20 s. One transcription runs and one waits |
-| `CallLimits` | Only the learner's speech resets the silence limit |
+| `SilenceLimit` | Only the learner's speech resets the silence limit |
 
 - Eimy's prompt: [`app/prompts/teachers/eimy-duplex.txt`](app/prompts/teachers/eimy-duplex.txt).
 - The relay tries to connect 5 times, then waits up to 30 s for the model server to get ready.
@@ -81,7 +81,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 | ------------------ | ------------------------------------------------------------------------------ |
 | `AppConfig`        | `HOST` (`0.0.0.0`), `PORT` (`4000`)                                            |
 | `DuplexConfig`     | `DUPLEX_PROMPT_FILE`; host, port and voice: [`server-duplex/README.md`](../server-duplex/README.md) |
-| `CallLimitsConfig` | `CALL_TIME_LIMIT_S` (`900`), `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)   |
+| `CallLimitsConfig` | `CALL_SILENCE_LIMIT_S` (`180`), `warn_s` (`60`)                                |
 
 ## Layout
 
@@ -95,7 +95,7 @@ backend/
 │   │   ├── router.py         WS /ws/transcriptions, one-call lock
 │   │   ├── relay.py          relay to the model server, utterance tracker
 │   │   ├── transcript.py     learner transcript (faster-whisper, CPU)
-│   │   ├── limits.py         time and silence limits
+│   │   ├── limits.py         silence limit
 │   │   └── messages.py       WebSocket message models
 │   └── prompts/              eimy-duplex.txt
 └── tests/                    unit tests, mocked, no GPU

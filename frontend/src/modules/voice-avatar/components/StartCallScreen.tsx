@@ -107,9 +107,9 @@ export function StartCallScreen({ status, notice, onStartCall, onCancel }: Start
 				</div>
 			</div>
 
-			{/* shortcut: the backend's default limits, copied. Read them from the server if anyone changes CALL_*_LIMIT_S. */}
+			{/* shortcut: the backend's default limit, copied. Read it from the server if anyone changes CALL_SILENCE_LIMIT_S. */}
 			<p className="m-0 border-t border-line px-gutter py-3.5 text-sm leading-normal text-muted lg:py-4">
-				Calls are not saved. A call lasts up to 15 minutes and ends after 3 minutes of silence.
+				Calls are not saved. A call ends after 3 minutes of silence.
 			</p>
 		</div>
 	);

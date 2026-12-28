@@ -37,7 +37,7 @@ test("backend busy: the learner is told Eimy is on another call", async ({ page 
 	await expect(call.startButton).toBeVisible();
 });
 
-test("the call clock keeps running while muted, like the server limit", async ({ page }) => {
+test("the call clock keeps running while muted", async ({ page }) => {
 	const call = new CallScreen(page);
 	await call.open();
 	await call.start();

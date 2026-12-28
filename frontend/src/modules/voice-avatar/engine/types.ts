@@ -23,9 +23,9 @@ export type ServerMessage =
 	| { type: "speaking"; speaking: boolean }
 	| { type: "overloaded"; latency_ms: number }
 	| { type: "error"; code: string; message: string; retryable: boolean }
-	| { type: "call_warning"; reason: "time_limit" | "silence"; seconds_left: number }
+	| { type: "call_warning"; seconds_left: number }
 	| { type: "call_warning_cleared" }
-	| { type: "call_ended"; reason: "time_limit" | "silence" }
+	| { type: "call_ended" }
 	| { type: "session_ready"; session_id: string; latency_ms: number };
 
 export type TextMessage = Exclude<ServerMessage, { type: "audio" }>;

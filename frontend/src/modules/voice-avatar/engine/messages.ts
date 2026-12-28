@@ -1,5 +1,5 @@
 import { errorText, OVERLOADED_TEXT } from "../libs/call-errors";
-import { endedText } from "../libs/call-limits";
+import { ENDED_TEXT } from "../libs/call-limits";
 import { useCallStore } from "../store/call.store";
 import type { TextMessage } from "./types";
 
@@ -34,13 +34,13 @@ export function applyMessage(message: TextMessage, ctx: MessageContext, store = 
 			store.flashOverload(OVERLOADED_TEXT);
 			break;
 		case "call_warning":
-			store.setWarning({ reason: message.reason, endsAt: Date.now() + message.seconds_left * 1000 });
+			store.setWarning({ endsAt: Date.now() + message.seconds_left * 1000 });
 			break;
 		case "call_warning_cleared":
 			store.setWarning(null);
 			break;
 		case "call_ended":
-			ctx.endCall(endedText(message.reason));
+			ctx.endCall(ENDED_TEXT);
 			break;
 		case "error":
 			ctx.endCall(errorText(message.message, ctx.wasLive()));

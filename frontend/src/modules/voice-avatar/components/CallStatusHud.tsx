@@ -5,7 +5,7 @@ interface CallStatusHudProps {
 	startedAt: number | null;
 }
 
-/** The call clock. It runs while muted too, like the server's call limit. */
+/** The call clock. It runs while muted too. */
 export function CallStatusHud({ startedAt }: CallStatusHudProps) {
 	const seconds = useSecondsSince(startedAt);
 

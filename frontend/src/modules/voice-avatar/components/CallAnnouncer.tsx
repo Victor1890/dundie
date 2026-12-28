@@ -4,7 +4,7 @@ import { useCallStore } from "../store/call.store";
 
 /**
  * Tells screen readers what changed in a call. Always on the page: a live region that is added together
- * with its text is often not read. A call limit has its own alert, in `CallLimitNotice`.
+ * with its text is often not read. The silence warning has its own alert, in `CallLimitNotice`.
  */
 export function CallAnnouncer() {
 	const { status, muted, micWarning, audioPaused } = useCallSnapshot();

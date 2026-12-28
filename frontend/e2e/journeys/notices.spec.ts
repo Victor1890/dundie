@@ -26,7 +26,7 @@ test("a notice floats over the call: nothing moves when it comes and goes", asyn
 	const notice = page.getByRole("timer");
 	const before = await place();
 
-	send({ type: "call_warning", reason: "silence", seconds_left: 30 });
+	send({ type: "call_warning", seconds_left: 30 });
 	await expect(notice).toBeVisible();
 	expect(await place()).toEqual(before);
 

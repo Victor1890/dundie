@@ -17,7 +17,7 @@ backend/app/
     ├── router.py       WS /ws/transcriptions, one-call lock
     ├── relay.py        DuplexRelay, UtteranceTracker, probe_model_server
     ├── transcript.py   learner transcript (faster-whisper on CPU)
-    ├── limits.py       time and silence limits
+    ├── limits.py       silence limit
     └── messages.py     WebSocket Pydantic models and ErrorCode
 backend/tests/          flat, files renamed to match the modules
 ```
