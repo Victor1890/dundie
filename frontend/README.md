@@ -12,7 +12,6 @@ Browser client for the Dundie voice assistant. Talk to Eimy, your AI English tea
 - **Grammar Lab panel.** Sidebar tab with grammar and vocabulary suggestions from `grammar_insight` messages. The backend does not send them now (Grammar Lab was removed from it), so the tab stays empty.
 - **Silence limit.** A warning and an end-of-call notice when the learner is silent for too long (`call_warning`, `call_ended`), plus a mic warning when no sound arrives.
 - **Dundie design system.** Cream paper, ink type and one apricot sphere, on Tailwind CSS v4. Light theme only. Full reference in [`DESIGN.md`](DESIGN.md).
-- **React Compiler.** `babel-plugin-react-compiler` enabled via Vite plugin for automatic memoization.
 
 ## Quick Start
 

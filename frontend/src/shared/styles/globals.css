@@ -154,6 +154,9 @@
 
 /* App additions. Everything above matches "Theme CSS" in DESIGN.md, except the font import. */
 
+/* The docs name classes the app does not use. Without this, Tailwind adds them to the CSS. */
+@source not "../../../**/*.md";
+
 /* Room for two columns: a wide window, or a landscape one such as a phone on its side or a zoomed laptop. */
 @custom-variant split {
   @media (width >= 64rem), (width >= 40rem) and (orientation: landscape) {
