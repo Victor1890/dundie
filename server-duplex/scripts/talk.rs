@@ -103,18 +103,6 @@ fn audio(program: &str, device: &str) -> Command {
     c
 }
 
-/// When the speaker will have played everything sent to it.
-struct Playback(Instant);
-
-impl Playback {
-    /// Adds one frame. Returns the milliseconds of sound waiting before it.
-    fn add(&mut self, now: Instant) -> u64 {
-        let waiting = self.0.saturating_duration_since(now);
-        self.0 = now + waiting + Duration::from_millis(FRAME_MS);
-        waiting.as_millis() as u64
-    }
-}
-
 /// Runs a call on a connected socket until either side closes it.
 fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker: Option<&str>) -> Result<()> {
     s.set_nodelay(true)?;
@@ -148,7 +136,8 @@ fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker:
         let _ = write_frame(&mut to_server, END, &[]);
     });
 
-    let (mut answered, mut late, mut playback) = (0, false, Playback(Instant::now()));
+    let (mut answered, mut late) = (0, false);
+    let mut played = Instant::now(); // when the speaker will have played everything sent to it
     loop {
         let (kind, payload) = match read_frame(&mut s) {
             Ok(frame) => frame,
@@ -158,7 +147,10 @@ fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker:
             AUDIO => {
                 answered += 1;
                 speaker.write_all(&payload).context("the speaker stopped")?;
-                let waiting = playback.add(Instant::now());
+                let now = Instant::now();
+                let waiting = played.saturating_duration_since(now);
+                played = now + waiting + Duration::from_millis(FRAME_MS);
+                let waiting = waiting.as_millis() as u64;
                 let model = captured.load(Ordering::SeqCst).saturating_sub(answered) * FRAME_MS;
                 if (model + waiting >= LATE_MS) != late {
                     late = !late;
