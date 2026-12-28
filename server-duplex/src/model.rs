@@ -334,15 +334,9 @@ pub struct PersonaPlex {
     schedule: [[i32; CACHE_STREAMS]; CACHE_STEPS],
 }
 
-pub struct Options {
-    pub models: PathBuf,
-    pub codec: PathBuf,
-    pub seed: u64,
-}
-
 impl PersonaPlex {
-    pub fn load(o: &Options, device: &Device) -> Result<Self> {
-        let models = o.models.join(MODEL);
+    pub fn load(dir: &Path, seed: u64, device: &Device) -> Result<Self> {
+        let models = dir.join(MODEL);
         let mut w = Weights::open(&models.join("model-q4_k.gguf"), device)?;
         let mut layers = vec![];
         for l in 0..LAYERS {
@@ -362,7 +356,7 @@ impl PersonaPlex {
         for c in 0..16 {
             embeddings.push(w.embedding(&format!("emb.{c}"))?);
         }
-        let codec = crate::codec::load(&o.codec, CODEBOOKS, device)?;
+        let codec = crate::codec::load(&dir.join("mimi/model.safetensors"), CODEBOOKS, device)?;
         Ok(Self {
             layers,
             caches: vec![],
@@ -372,8 +366,8 @@ impl PersonaPlex {
             depth: Depth::load(&mut w)?,
             codec: codec.clone(),
             unused_codec: codec,
-            tokenizer: Tokenizer::load(&o.models.join("moshi-common/tokenizer_spm_32k_3.model"))?,
-            rng: StdRng::seed_from_u64(o.seed),
+            tokenizer: Tokenizer::load(&dir.join("moshi-common/tokenizer_spm_32k_3.model"))?,
+            rng: StdRng::seed_from_u64(seed),
             capacity: 0,
             pinned: 0,
             prompt_keys: vec![],

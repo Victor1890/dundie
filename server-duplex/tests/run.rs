@@ -38,7 +38,7 @@ fn run_reads_the_env_file_and_the_shell_wins() {
     let (ok, out, err) = s.bash(&[&run, "--seed", "7"], &[]);
     assert!(ok, "{err}");
     assert!(
-        out.starts_with(&format!("--model-dir {home}/models --codec ")),
+        out.starts_with(&format!("--model-dir {home}/models --port ")),
         "{out}"
     );
     assert!(out.ends_with("--port 4123 --seed 7\n"), "{out}");

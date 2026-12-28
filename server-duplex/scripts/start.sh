@@ -11,7 +11,6 @@ source "$SERVER_DIR/scripts/load-env.sh"
 load_env_file "${DUNDIE_ENV_FILE:-$SERVER_DIR/.env}"
 MODELS="${DUPLEX_HOME:-$SERVER_DIR/.cache}/models"
 SERVER="${CARGO_TARGET_DIR:-$SERVER_DIR/target}/release/server-duplex"
-CODEC="$MODELS/mimi/model.safetensors"
 VOICE="${DUPLEX_VOICE:-VARF0}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -21,12 +20,12 @@ if [[ "$(uname)" == Darwin ]]; then
 else
     command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 || die "no NVIDIA GPU found. The model server needs one."
 fi
-for f in "$SERVER" "$CODEC" "$MODELS/personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf" \
+for f in "$SERVER" "$MODELS/mimi/model.safetensors" "$MODELS/personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf" \
     "$MODELS/personaplex-7b-v1-q4_k-GGUF/voices/$VOICE.gguf" "$MODELS/moshi-common/tokenizer_spm_32k_3.model"; do
     [[ -f "$f" ]] || die "$f is missing. Run server-duplex/scripts/setup.sh first."
 done
 
-args=(--model-dir "$MODELS" --codec "$CODEC" --port "${DUPLEX_PORT:-4100}")
+args=(--model-dir "$MODELS" --port "${DUPLEX_PORT:-4100}")
 if [[ "${1:-}" == talk ]]; then
     shift
     TALK="$(dirname "$SERVER")/talk"

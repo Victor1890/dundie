@@ -19,8 +19,8 @@ const LATE_MS: u64 = 400; // an interruption lands noticeably late
 const MIC: &str = "dundie_mic";
 const SPEAKER: &str = "dundie_speaker";
 const USAGE: &str = "usage: talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
-[--mic SOURCE] [--speaker SINK] [--model-dir DIR --codec FILE]
-The last two start a model server when none is up.";
+[--mic SOURCE] [--speaker SINK] [--model-dir DIR]
+The last one starts a model server when none is up.";
 
 /// A helper process that ends with this value. Its own group, so Ctrl-C reaches only us.
 struct Process(Child);
@@ -210,7 +210,7 @@ fn main() -> Result<()> {
             "--prompt" => prompt = value,
             "--mic" => mic = Some(value),
             "--speaker" => speaker = Some(value),
-            "--model-dir" | "--codec" => model.extend([flag, value]),
+            "--model-dir" => model.extend([flag, value]),
             _ => bail!("unknown option {flag}\n{USAGE}"),
         }
     }
