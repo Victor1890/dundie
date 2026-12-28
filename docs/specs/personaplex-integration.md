@@ -41,7 +41,7 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 |---|---|
 | `Codes4Fun/personaplex-7b-v1-q4_k-GGUF` | `1685c702` |
 | `Codes4Fun/moshi-common` | `a39d6430` |
-| `kp-forks/personaplex-7b-v1` (audio codec) | `be1404e0` |
+| `kyutai/mimi` (audio codec) | `89091b3e` |
 
 - It prints the NVIDIA Open Model License notice and link before downloading.
 - Weights are never redistributed.

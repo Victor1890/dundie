@@ -71,7 +71,7 @@ export HF_TOKEN=hf_...   # create one at https://huggingface.co/settings/tokens
 server-duplex/scripts/setup.sh
 ```
 
-Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from the ungated mirror `kp-forks/personaplex-7b-v1`. No Mac or GPU here? See [`server-duplex/README.md`](server-duplex/README.md) for a remote model server.
+Weights come from pinned `Codes4Fun` GGUF repos, and the audio codec from `kyutai/mimi`. No Mac or GPU here? See [`server-duplex/README.md`](server-duplex/README.md) for a remote model server.
 
 ### Run
 

@@ -86,7 +86,7 @@ impl Sandbox {
         executable(&self.path("target/release/server-duplex"), "echo \"$@\"");
         executable(&self.path("target/release/talk"), "echo \"talk $@\"");
         for f in [
-            "personaplex-7b-v1/tokenizer-e351c8d8-checkpoint125.safetensors",
+            "mimi/model.safetensors",
             "personaplex-7b-v1-q4_k-GGUF/model-q4_k.gguf",
             "personaplex-7b-v1-q4_k-GGUF/voices/VARF0.gguf",
             "moshi-common/tokenizer_spm_32k_3.model",

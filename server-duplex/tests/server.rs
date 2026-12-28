@@ -12,7 +12,6 @@ use std::time::Duration;
 #[derive(Default)]
 struct Log {
     began: Vec<(String, String)>,
-    ended: usize,
     threads: Vec<ThreadId>,
 }
 struct Fake(Arc<Mutex<Log>>);
@@ -30,9 +29,6 @@ impl Engine for Fake {
     fn step(&mut self, input: &[f32]) -> Result<Option<(Vec<f32>, String)>> {
         let word = if input[0] == 0.0 { "" } else { "hi" };
         Ok(Some((input.iter().map(|v| v * 2.0).collect(), word.into())))
-    }
-    fn end(&mut self) {
-        self.0.lock().unwrap().ended += 1;
     }
 }
 
@@ -88,7 +84,6 @@ fn a_call_gets_ready_audio_and_text() {
     }
     write_frame(&mut s, END, &[]).unwrap();
     assert!(read_frame(&mut s).is_err()); // closed
-    assert_eq!(log.lock().unwrap().ended, 1);
     assert_eq!(start(addr, CALL).1, READY);
 }
 
@@ -116,7 +111,7 @@ fn an_idle_probe_hears_nothing_and_frees_the_server() {
     let (_call, kind, _) = start(addr, CALL);
     assert_eq!(kind, READY);
     let log = log.lock().unwrap();
-    assert_eq!((log.began.len(), log.ended), (1, 0)); // the probe never reached the engine
+    assert_eq!(log.began.len(), 1); // the probe never reached the engine
 }
 
 #[test]
@@ -142,11 +137,10 @@ fn a_second_client_gets_busy() {
 
 #[test]
 fn a_disconnect_frees_the_server() {
-    let (addr, log) = server();
+    let (addr, _) = server();
     drop(start(addr, CALL));
     let (_second, kind, _) = start(addr, CALL);
     assert_eq!(kind, READY);
-    assert_eq!(log.lock().unwrap().ended, 1);
 }
 
 /// CUDA fails with "invalid device context" when a later call runs on another thread.
@@ -162,7 +156,7 @@ fn all_calls_run_on_one_thread() {
 
 #[test]
 fn refusals_leave_the_server_usable() {
-    let (addr, log) = server();
+    let (addr, _) = server();
     for bad in [
         r#"{"voice": "../etc/passwd", "prompt": ""}"#,
         r#"{"voice": "VARF0"}"#,
@@ -173,6 +167,5 @@ fn refusals_leave_the_server_usable() {
     }
     let (_, kind, message) = start(addr, r#"{"voice": "BAD", "prompt": ""}"#);
     assert_eq!((kind, message), (ERROR, b"unknown voice: BAD".to_vec()));
-    assert_eq!(log.lock().unwrap().ended, 0); // nothing began, so nothing to end
     assert_eq!(start(addr, CALL).1, READY);
 }

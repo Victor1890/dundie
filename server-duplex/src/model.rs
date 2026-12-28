@@ -6,7 +6,7 @@ use crate::tokenizer::Tokenizer;
 use anyhow::{bail, ensure, Context, Result};
 use candle_core::quantized::{gguf_file, GgmlDType, QTensor};
 use candle_core::{DType, Device, StreamTensor, Tensor};
-use candle_nn::ops::{rms_norm, silu, softmax_last_dim};
+use candle_nn::ops::{rms_norm, softmax_last_dim, swiglu};
 use candle_nn::rotary_emb::rope_i;
 use candle_transformers::models::mimi::encodec::Encodec;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -24,9 +24,10 @@ const HEADS: usize = 32;
 const DEPTH_WIDTH: usize = 1024;
 const DEPTH_LAYERS: usize = 6;
 const DEPTH_HEADS: usize = 16;
-const DEPTH_CONTEXT: usize = 8;
 /// Codebooks per voice. The weights can generate 16, but only Eimy's own 8 are ever used.
 const CODEBOOKS: usize = 8;
+/// Frames of the call the model remembers: 60 s. The voice and prompt come on top.
+const CONTEXT: usize = 750;
 const NORM_EPS: f32 = 1e-8;
 const TEXT_START: i32 = 32000;
 const AUDIO_START: i32 = 2048;
@@ -169,14 +170,14 @@ fn linear(x: &Tensor, w: &QTensor) -> Result<Tensor> {
 }
 
 impl Layer {
-    /// One frame through the layer. Writes `slot`, then attends to slots `from..to`.
+    /// One frame through the layer. Writes `slot`, then attends to the first `filled` slots.
     pub fn forward(
         &self,
         x: &Tensor,
         block: usize,
         cache: &Cache,
         slot: usize,
-        (from, to): (usize, usize),
+        filled: usize,
         rope: Option<&(Tensor, Tensor)>,
     ) -> Result<Tensor> {
         let b = &self.blocks[block];
@@ -195,17 +196,15 @@ impl Layer {
             .slice_set(&v.to_dtype(DType::F16)?.contiguous()?, 2, slot)?;
         // Scale before the product so half precision cannot overflow.
         let q = (q * (head as f64).powf(-0.5))?.to_dtype(DType::F16)?;
-        let keys = cache.k.narrow(2, from, to - from)?;
+        let keys = cache.k.narrow(2, 0, filled)?;
         let scores = q.matmul(&keys.transpose(2, 3)?)?.to_dtype(DType::F32)?;
         let weights = softmax_last_dim(&scores)?.to_dtype(DType::F16)?;
-        let y = weights.matmul(&cache.v.narrow(2, from, to - from)?)?;
+        let y = weights.matmul(&cache.v.narrow(2, 0, filled)?)?;
         let y = y.to_dtype(DType::F32)?.reshape((1, 1, heads * head))?;
         let x = (x + linear(&y, &b.out)?)?;
 
         let g = linear(&rms_norm(&x, &self.norm2, NORM_EPS)?, &b.gate_in)?;
-        let half = g.dim(2)? / 2;
-        let g = (silu(&g.narrow(2, 0, half)?.contiguous()?)? * g.narrow(2, half, half)?)?;
-        Ok((x + linear(&g, &b.gate_out)?)?)
+        Ok((x + linear(&swiglu(&g)?, &b.gate_out)?)?)
     }
 }
 
@@ -268,9 +267,8 @@ impl Depth {
             self.embeddings[c].add_row(last as i32, &mut row);
             let row = Tensor::from_vec(row, (1, 1, DEPTH_WIDTH), hidden.device())?;
             let mut x = (linear(hidden, &self.inputs[c])? + row)?;
-            let window = ((c + 1).saturating_sub(DEPTH_CONTEXT), c + 1);
             for (layer, cache) in self.layers.iter().zip(&self.caches) {
-                x = layer.forward(&x, c, cache, c, window, None)?;
+                x = layer.forward(&x, c, cache, c, c + 1, None)?;
             }
             last = sample(&linear(&x, &self.outputs[c])?, AUDIO_SAMPLING, rng)?;
             tokens.push(last);
@@ -323,9 +321,7 @@ pub struct PersonaPlex {
     unused_codec: Encodec,
     tokenizer: Tokenizer,
     rng: StdRng,
-    /// Frames of the call the model remembers. The voice and prompt come on top.
-    context: usize,
-    /// Slots in `caches`: this call's voice and prompt, plus `context`.
+    /// Slots in `caches`: this call's voice and prompt, plus `CONTEXT`.
     capacity: usize,
     pinned: usize,
     /// Keys of the voice and prompt as first computed, so moving them never adds up rounding errors.
@@ -336,16 +332,9 @@ pub struct PersonaPlex {
     schedule: [[i32; CACHE_STREAMS]; CACHE_STEPS],
 }
 
-pub struct Options {
-    pub models: PathBuf,
-    pub codec: PathBuf,
-    pub context: usize,
-    pub seed: u64,
-}
-
 impl PersonaPlex {
-    pub fn load(o: &Options, device: &Device) -> Result<Self> {
-        let models = o.models.join(MODEL);
+    pub fn load(dir: &Path, seed: u64, device: &Device) -> Result<Self> {
+        let models = dir.join(MODEL);
         let mut w = Weights::open(&models.join("model-q4_k.gguf"), device)?;
         let mut layers = vec![];
         for l in 0..LAYERS {
@@ -365,7 +354,7 @@ impl PersonaPlex {
         for c in 0..16 {
             embeddings.push(w.embedding(&format!("emb.{c}"))?);
         }
-        let codec = crate::codec::load(&o.codec, CODEBOOKS, device)?;
+        let codec = crate::codec::load(&dir.join("mimi/model.safetensors"), CODEBOOKS, device)?;
         Ok(Self {
             layers,
             caches: vec![],
@@ -375,9 +364,8 @@ impl PersonaPlex {
             depth: Depth::load(&mut w)?,
             codec: codec.clone(),
             unused_codec: codec,
-            tokenizer: Tokenizer::load(&o.models.join("moshi-common/tokenizer_spm_32k_3.model"))?,
-            rng: StdRng::seed_from_u64(o.seed),
-            context: o.context,
+            tokenizer: Tokenizer::load(&dir.join("moshi-common/tokenizer_spm_32k_3.model"))?,
+            rng: StdRng::seed_from_u64(seed),
             capacity: 0,
             pinned: 0,
             prompt_keys: vec![],
@@ -393,13 +381,11 @@ impl PersonaPlex {
     fn forward(&mut self, input: Vec<f32>) -> Result<Tensor> {
         let mut x = Tensor::from_vec(input, (1, 1, WIDTH), &self.device)?;
         let rope = rope_at(self.offset, 1, WIDTH / HEADS, &self.device)?;
-        if self.pinned > 0 {
-            self.move_prompt(prompt_shift(self.offset, self.capacity))?;
-        }
+        self.move_prompt(prompt_shift(self.offset, self.capacity))?;
         let slot = ring_slot(self.offset, self.capacity, self.pinned);
         let filled = (self.offset + 1).min(self.capacity);
         for (layer, cache) in self.layers.iter().zip(&self.caches) {
-            x = layer.forward(&x, 0, cache, slot, (0, filled), Some(&rope))?;
+            x = layer.forward(&x, 0, cache, slot, filled, Some(&rope))?;
         }
         self.offset += 1;
         Ok(rms_norm(&x, &self.out_norm, NORM_EPS)?)
@@ -465,18 +451,17 @@ impl Engine for PersonaPlex {
         };
         let frames = voice.embeddings.len() + text.len() + 2 * PROMPT_SILENCE_FRAMES;
         ensure!(
-            frames < self.context,
-            "the prompt is too long: {frames} of {} frames",
-            self.context
+            frames < CONTEXT,
+            "the prompt is too long: {frames} of {CONTEXT} frames"
         );
 
-        if self.capacity != frames + self.context {
+        if self.capacity != frames + CONTEXT {
             self.capacity = 0;
             self.caches.clear(); // free the old ones first: GPU memory is tight
             self.caches = (0..LAYERS)
-                .map(|_| Cache::new(HEADS, frames + self.context, WIDTH / HEADS, &self.device))
+                .map(|_| Cache::new(HEADS, frames + CONTEXT, WIDTH / HEADS, &self.device))
                 .collect::<Result<_>>()?;
-            self.capacity = frames + self.context;
+            self.capacity = frames + CONTEXT;
         }
         self.codec = self.unused_codec.clone();
         (self.offset, self.pinned, self.prompt_shift) = (0, 0, 0);
@@ -549,6 +534,4 @@ impl Engine for PersonaPlex {
         };
         Ok(Some((pcm.flatten_all()?.to_vec1::<f32>()?, text)))
     }
-
-    fn end(&mut self) {}
 }

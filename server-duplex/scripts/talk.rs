@@ -19,8 +19,8 @@ const LATE_MS: u64 = 400; // an interruption lands noticeably late
 const MIC: &str = "dundie_mic";
 const SPEAKER: &str = "dundie_speaker";
 const USAGE: &str = "usage: talk [--port 4100] [--voice VARF0] [--prompt TEXT] \
-[--mic SOURCE] [--speaker SINK] [--model-dir DIR --codec FILE]
-The last two start a model server when none is up.";
+[--mic SOURCE] [--speaker SINK] [--model-dir DIR]
+The last one starts a model server when none is up.";
 
 /// A helper process that ends with this value. Its own group, so Ctrl-C reaches only us.
 struct Process(Child);
@@ -103,26 +103,8 @@ fn audio(program: &str, device: &str) -> Command {
     c
 }
 
-/// When the speaker will have played everything sent to it.
-struct Playback(Instant);
-
-impl Playback {
-    /// Adds one frame. Returns the milliseconds of sound waiting before it.
-    fn add(&mut self, now: Instant) -> u64 {
-        let waiting = self.0.saturating_duration_since(now);
-        self.0 = now + waiting + Duration::from_millis(FRAME_MS);
-        waiting.as_millis() as u64
-    }
-}
-
-/// Runs a call on a connected socket until either side closes it. `open` gives the microphone and the
-/// speaker once the model is ready: sound recorded earlier would delay the whole call.
-fn call<M: Read + Send + 'static, S: Write>(
-    mut s: TcpStream,
-    (voice, prompt): (&str, &str),
-    open: impl FnOnce() -> Result<(M, S)>,
-    mut screen: impl Write,
-) -> Result<()> {
+/// Runs a call on a connected socket until either side closes it.
+fn call(mut s: TcpStream, voice: &str, prompt: &str, mic: Option<&str>, speaker: Option<&str>) -> Result<()> {
     s.set_nodelay(true)?;
     let start = serde_json::json!({ "voice": voice, "prompt": prompt }).to_string();
     write_frame(&mut s, START, start.as_bytes())?;
@@ -131,8 +113,14 @@ fn call<M: Read + Send + 'static, S: Write>(
         (BUSY, _) => bail!("the model server is in another call"),
         (_, message) => bail!("the model server refused: {}", String::from_utf8_lossy(&message)),
     }
-    let (mut mic, mut speaker) = open()?;
-    writeln!(screen, "Connected. Talk, and interrupt it. Ctrl-C hangs up.\n")?;
+    // Only now: loading it removes the devices of any other talk, and sound recorded before the model
+    // is ready would delay the whole call. Declared first, so dropped after the helpers that use it.
+    let _echo = EchoCancel::load(mic, speaker)?;
+    let mut recorder = Process::start(audio("parec", MIC).stdout(Stdio::piped()))?;
+    let mut player = Process::start(audio("pacat", SPEAKER).stdin(Stdio::piped()))?;
+    let mut mic = recorder.0.stdout.take().context("no microphone stream")?;
+    let mut speaker = player.0.stdin.take().context("no speaker stream")?;
+    println!("Connected. Talk, and interrupt it. Ctrl-C hangs up.\n");
 
     let captured = Arc::new(AtomicU64::new(0));
     let (mut to_server, count) = (s.try_clone()?, captured.clone());
@@ -148,7 +136,8 @@ fn call<M: Read + Send + 'static, S: Write>(
         let _ = write_frame(&mut to_server, END, &[]);
     });
 
-    let (mut answered, mut late, mut playback) = (0, false, Playback(Instant::now()));
+    let (mut answered, mut late) = (0, false);
+    let mut played = Instant::now(); // when the speaker will have played everything sent to it
     loop {
         let (kind, payload) = match read_frame(&mut s) {
             Ok(frame) => frame,
@@ -158,21 +147,24 @@ fn call<M: Read + Send + 'static, S: Write>(
             AUDIO => {
                 answered += 1;
                 speaker.write_all(&payload).context("the speaker stopped")?;
-                let waiting = playback.add(Instant::now());
+                let now = Instant::now();
+                let waiting = played.saturating_duration_since(now);
+                played = now + waiting + Duration::from_millis(FRAME_MS);
+                let waiting = waiting.as_millis() as u64;
                 let model = captured.load(Ordering::SeqCst).saturating_sub(answered) * FRAME_MS;
                 if (model + waiting >= LATE_MS) != late {
                     late = !late;
                     match late {
-                        true => writeln!(screen, "\n[late: model {model} ms, playback {waiting} ms]")?,
-                        false => writeln!(screen, "\n[caught up]")?,
+                        true => println!("\n[late: model {model} ms, playback {waiting} ms]"),
+                        false => println!("\n[caught up]"),
                     }
                 }
             }
-            TEXT => write!(screen, "{}", String::from_utf8_lossy(&payload))?,
+            TEXT => print!("{}", String::from_utf8_lossy(&payload)),
             ERROR => bail!("the model server failed: {}", String::from_utf8_lossy(&payload)),
             _ => {}
         }
-        screen.flush()?;
+        std::io::stdout().flush()?;
     }
 }
 
@@ -218,7 +210,7 @@ fn main() -> Result<()> {
             "--prompt" => prompt = value,
             "--mic" => mic = Some(value),
             "--speaker" => speaker = Some(value),
-            "--model-dir" | "--codec" => model.extend([flag, value]),
+            "--model-dir" => model.extend([flag, value]),
             _ => bail!("unknown option {flag}\n{USAGE}"),
         }
     }
@@ -235,19 +227,7 @@ fn main() -> Result<()> {
     let (socket, _server) = connect(port, &model, &stop)?;
     tell.send(socket.try_clone()?)?;
     println!("Loading the voice and prompt...");
-    let mut echo = None; // dropped after the helpers that use its devices
-    let mut helpers = vec![];
-    let open = || {
-        // Only once the call is ours: loading it removes the devices of any other talk.
-        echo = Some(EchoCancel::load(mic.as_deref(), speaker.as_deref())?);
-        let mut recorder = Process::start(audio("parec", MIC).stdout(Stdio::piped()))?;
-        let mut player = Process::start(audio("pacat", SPEAKER).stdin(Stdio::piped()))?;
-        let mic = recorder.0.stdout.take().context("no microphone stream")?;
-        let speaker = player.0.stdin.take().context("no speaker stream")?;
-        helpers.extend([recorder, player]);
-        Ok((mic, speaker))
-    };
-    let result = call(socket, (&voice, &prompt), open, std::io::stdout());
+    let result = call(socket, &voice, &prompt, mic.as_deref(), speaker.as_deref());
     if stop.load(Ordering::SeqCst) {
         println!("\nCall ended.");
         return Ok(());
