@@ -6,7 +6,7 @@ use crate::tokenizer::Tokenizer;
 use anyhow::{bail, ensure, Context, Result};
 use candle_core::quantized::{gguf_file, GgmlDType, QTensor};
 use candle_core::{DType, Device, StreamTensor, Tensor};
-use candle_nn::ops::{rms_norm, silu, softmax_last_dim};
+use candle_nn::ops::{rms_norm, softmax_last_dim, swiglu};
 use candle_nn::rotary_emb::rope_i;
 use candle_transformers::models::mimi::encodec::Encodec;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -204,9 +204,7 @@ impl Layer {
         let x = (x + linear(&y, &b.out)?)?;
 
         let g = linear(&rms_norm(&x, &self.norm2, NORM_EPS)?, &b.gate_in)?;
-        let half = g.dim(2)? / 2;
-        let g = (silu(&g.narrow(2, 0, half)?.contiguous()?)? * g.narrow(2, half, half)?)?;
-        Ok((x + linear(&g, &b.gate_out)?)?)
+        Ok((x + linear(&swiglu(&g)?, &b.gate_out)?)?)
     }
 }
 
@@ -383,9 +381,7 @@ impl PersonaPlex {
     fn forward(&mut self, input: Vec<f32>) -> Result<Tensor> {
         let mut x = Tensor::from_vec(input, (1, 1, WIDTH), &self.device)?;
         let rope = rope_at(self.offset, 1, WIDTH / HEADS, &self.device)?;
-        if self.pinned > 0 {
-            self.move_prompt(prompt_shift(self.offset, self.capacity))?;
-        }
+        self.move_prompt(prompt_shift(self.offset, self.capacity))?;
         let slot = ring_slot(self.offset, self.capacity, self.pinned);
         let filled = (self.offset + 1).min(self.capacity);
         for (layer, cache) in self.layers.iter().zip(&self.caches) {
