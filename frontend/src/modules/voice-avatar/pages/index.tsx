@@ -14,7 +14,8 @@ export function VoiceAvatarPage() {
 	const turns = useCallStore((s) => s.turns);
 
 	// The start screen stays until the model answers, so a call that cannot start is one click from a retry.
-	const screen = status === "live" ? "call" : status !== "idle" || endedAfter === null ? "start" : "ended";
+	const inCall = status === "live" || status === "reconnecting";
+	const screen = inCall ? "call" : status !== "idle" || endedAfter === null ? "start" : "ended";
 
 	const screenRef = useRef<HTMLDivElement>(null);
 	const lastScreen = useRef(screen);

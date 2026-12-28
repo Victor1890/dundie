@@ -19,7 +19,7 @@ let overloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** What the server told us during the call. Call lifecycle, mute and mic live in the engine. */
 interface CallState {
-	/** When the model was ready. The call length counts from here. */
+	/** When the model was first ready. The call length counts from here, reconnects included. */
 	startedAt: number | null;
 	/** Kept after the call for review, until the next one connects. */
 	turns: Turn[];
@@ -36,7 +36,9 @@ interface CallState {
 	endedAfter: number | null;
 
 	begin: () => void;
-	goLive: (startedAt: number) => void;
+	goLive: (now: number) => void;
+	/** The connection dropped. Keeps the transcript, and clears what belonged to the old conversation. */
+	interrupt: () => void;
 	reset: () => void;
 	end: (notice: string | null, now: number) => void;
 	addTurn: (speaker: Turn["speaker"], text: string) => void;
@@ -61,11 +63,16 @@ const INITIAL = {
 	endedAfter: null,
 } satisfies Partial<CallState>;
 
+/** The transcript, with the reply in progress as its last turn. */
+const allTurns = ({ turns, liveText }: CallState): Turn[] =>
+	liveText ? [...turns, { id: crypto.randomUUID(), speaker: "eimy", text: liveText }] : turns;
+
 export const useCallStore = create<CallState>((set) => ({
 	...INITIAL,
 
 	begin: () => set(INITIAL),
-	goLive: (startedAt) => set({ startedAt }),
+	goLive: (now) => set((s) => ({ startedAt: s.startedAt ?? now })),
+	interrupt: () => set((s) => ({ turns: allTurns(s), liveText: "", speaking: false, warning: null })),
 	reset: () => {
 		clearTimeout(overloadTimer);
 		set(INITIAL);
@@ -74,7 +81,7 @@ export const useCallStore = create<CallState>((set) => ({
 		clearTimeout(overloadTimer);
 		set((s) => ({
 			...INITIAL,
-			turns: s.liveText ? [...s.turns, { id: crypto.randomUUID(), speaker: "eimy", text: s.liveText }] : s.turns,
+			turns: allTurns(s),
 			ended: notice,
 			endedAfter: s.startedAt === null ? s.endedAfter : Math.max(0, Math.floor((now - s.startedAt) / 1000)),
 		}));

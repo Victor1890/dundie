@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { call, endCall } from "../engine";
 import { useCallSnapshot } from "../hooks/useCall";
-import { callHint, SOUND_PAUSED } from "../libs/activity";
+import { callHint, RECONNECTING, SOUND_PAUSED } from "../libs/activity";
 import { isSilenced } from "../libs/orb-motion";
 import { useCallStore } from "../store/call.store";
 import { CallNotice } from "./CallNotice";
@@ -16,18 +16,15 @@ const STATUS_TEXT = {
 
 /** A live call. Until the model answers, the learner is on the start screen. */
 export function CallScreen() {
-	const { muted, audioPaused } = useCallSnapshot();
+	const { status, muted, audioPaused } = useCallSnapshot();
 	const speaking = useCallStore((s) => s.speaking);
 	const started = useCallStore((s) => s.speaking || s.turns.length > 0 || s.liveText !== "");
 
 	const activity = speaking ? "speaking" : "listening";
 	const silenced = isSilenced(activity, muted);
-	const hint = audioPaused ? SOUND_PAUSED.hint : callHint(silenced, started);
-	const statusText = audioPaused
-		? SOUND_PAUSED.status
-		: silenced
-			? "You are muted. Unmute to talk."
-			: STATUS_TEXT[activity];
+	const interruption = status === "reconnecting" ? RECONNECTING : audioPaused ? SOUND_PAUSED : null;
+	const hint = interruption ? interruption.hint : callHint(silenced, started);
+	const statusText = interruption?.status ?? (silenced ? "You are muted. Unmute to talk." : STATUS_TEXT[activity]);
 
 	// Leaving the page ends the call for good. Let the browser ask first.
 	useEffect(() => {

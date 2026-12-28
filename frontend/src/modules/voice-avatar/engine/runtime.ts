@@ -21,6 +21,7 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 			handlers.onError(error.message);
 		},
 		onStateChange: ({ state }) => {
+			if (state === "reconnecting") handlers.onReconnecting();
 			if (state === "closed" || state === "failed") handlers.onClose();
 		},
 	});
@@ -28,7 +29,7 @@ function openSocket(handlers: SocketHandlers): SocketPort {
 		key: KEY,
 		url: `${appConfig.wsUrl}/transcriptions`,
 		serializeMessage: (data) => data as unknown as string,
-		reconnect: { enabled: false },
+		reconnect: { enabled: true },
 		parseMessage,
 		onMessage: handlers.onMessage,
 	});

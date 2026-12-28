@@ -111,4 +111,36 @@ describe("WebSocketConnectionManager", () => {
 		expect(onStateChange).toHaveBeenCalledWith({ key: "t", state: "failed" });
 		expect(FakeSocket.instances).toHaveLength(1);
 	});
+
+	it("reopens after an unexpected close, not after a normal one, and gives up after maxAttempts", () => {
+		vi.useFakeTimers();
+		const onError = vi.fn();
+		const m = new WebSocketConnectionManager({ baseUrl: "ws://h/ws", onError });
+		m.registerEndpoint({ key: "t", path: "a", reconnect: { enabled: true, maxAttempts: 2 }, ...passthrough });
+		m.connectAll();
+		const close = (code: number) => {
+			FakeSocket.instances.at(-1)?.onclose?.({ code, reason: "" });
+			vi.advanceTimersByTime(60_000);
+		};
+		FakeSocket.instances[0].open();
+		close(1006);
+		expect(FakeSocket.instances).toHaveLength(2);
+		expect(m.getConnectionState("t")).toBe("reconnecting");
+		FakeSocket.instances[1].open();
+		expect(m.getConnectionState("t")).toBe("open");
+
+		close(1006);
+		close(1006);
+		expect(onError).not.toHaveBeenCalled();
+		close(1006);
+		expect(FakeSocket.instances).toHaveLength(4);
+		expect(onError).toHaveBeenCalledTimes(1);
+		expect(m.getConnectionState("t")).toBe("failed");
+
+		m.connectAll();
+		FakeSocket.instances[4].open();
+		close(1000);
+		expect(FakeSocket.instances).toHaveLength(5);
+		vi.useRealTimers();
+	});
 });

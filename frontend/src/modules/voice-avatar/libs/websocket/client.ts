@@ -100,10 +100,7 @@ export class WebSocketEndpointClient<TInboundMessage = unknown, TOutboundMessage
 			void this._handleInboundMessage(event.data);
 		};
 
-		socket.onerror = () => {
-			this._emitError(new Error(`WebSocket error on endpoint '${this._config.key}'.`));
-		};
-
+		// No `onerror`: the browser always sends `close` after it, and that decides between a retry and `failed`.
 		socket.onclose = (event: CloseEvent) => {
 			this._socket = null;
 			this._config.onClose?.(event);

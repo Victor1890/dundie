@@ -6,7 +6,7 @@ Browser client for the Dundie voice assistant. Talk to Eimy, your AI English tea
 
 - **Real-time bidirectional audio.** Mic captured at 24 kHz float32 via `AudioWorklet`, sent as binary WS frames. Eimy's audio arrives as binary frames and plays through `AudioPlaybackService` with gapless scheduling.
 - **Call engine.** `engine/` owns the call lifecycle (socket, mic, player) as plain TypeScript behind ports, so it is tested without a browser. React reads it through `useCallSnapshot`.
-- **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, an outbound queue and pluggable parsers. Reconnect is available but off for the call: a dropped call ends and the learner starts a new one.
+- **Typed WebSocket layer.** `WebSocketConnectionManager` + `WebSocketEndpointClient` with per-endpoint config, an outbound queue and pluggable parsers. A dropped call reconnects by itself, as a new conversation.
 - **Live avatar.** `HeroWaveCanvas` shows Eimy as an apricot sphere ringed by Canvas2D waves, and the learner as a small sage sphere. The rings and the sage sphere follow the mic while you talk; the rings swell while Eimy speaks.
 - **Live transcript.** `Transcript` lists the turns of the call (`You` and `Eimy`). Eimy's words appear as they arrive.
 - **Grammar Lab panel.** Sidebar tab with grammar and vocabulary suggestions from `grammar_insight` messages. The backend does not send them now (Grammar Lab was removed from it), so the tab stays empty.
@@ -59,7 +59,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 - **Start screen until live.** The start screen stays until the model answers, and says "Connecting to Eimy…" meanwhile. Cancel stops the start. A call that cannot start says why on the same screen, beside the Start call button. The call screen only ever shows a live call.
 - **Notices.** One at a time, most urgent first: the silence limit (with a live countdown), then the mic warning, then the overload notice. `CallNotice` floats them over the call, so nothing moves when one comes or goes.
 - **What to expect.** The start screen says the call may ask for the mic, that it ends after a long silence, and that it is not saved. Nothing decides who speaks first, so the app asks the learner to: the start screen offers a first line to say, and the call screen says "Say hello to start." until someone has spoken. The silence limit shown is the backend default: change `CALL_SILENCE_LIMIT_S` and update `StartCallScreen.tsx`.
-- **Call length.** Shown once the call is over. It includes time spent muted.
+- **Call length.** Shown once the call is over. It includes time spent muted or reconnecting.
 - **Transcript scrolling.** The list follows new words, until the learner scrolls up to reread. It follows again once they are back at the end.
 - **Screen readers.** Focus moves to the heading when the screen changes, and the heading's name includes the notice. `CallAnnouncer` says when the call connects, is muted or has a mic problem. The transcript is not a live region: a screen reader would talk over Eimy.
 - **Mic capture.** `runtime.ts` asks for the mic with echo cancellation and noise suppression (auto gain off), creates a 24 kHz `AudioContext`, loads `/worklets/audio-processor.js`, and forwards 4096-sample float32 chunks as binary frames (skipped when muted).
@@ -74,7 +74,7 @@ All variables are read once in `src/shared/config.ts`. Dev falls back to the def
 `WebSocketConnectionManager` (`libs/websocket/manager.ts`) registers named endpoints, resolves URLs, and fans out state/error events. `WebSocketEndpointClient` (`client.ts`) is the per-transport wrapper:
 
 - States: `idle → connecting → open → reconnecting → closing → closed | failed`
-- Reconnect: exponential backoff with optional jitter, stops on codes `1000` / `1008` or after `maxAttempts`. The call endpoint sets `reconnect: { enabled: false }`.
+- Reconnect: exponential backoff with optional jitter, stops on codes `1000` / `1008` or after `maxAttempts`. The call endpoint uses the defaults: up to 10 tries, in under a minute. `session.ts` ends the call instead when it was never live, or when it drops again before `session_ready`.
 - Outbound queue: up to 200 messages buffered while disconnected, `oldest`-drop on overflow by default.
 - Message parsing: pluggable `parseMessage` / `serializeMessage` per endpoint. The call endpoint branches on `ArrayBuffer` (audio) vs `Blob`/`string` (JSON).
 
@@ -152,6 +152,7 @@ Shared with the Dundie website. Rules, tokens and components are in [`DESIGN.md`
 
 ## Known Limitations
 
-- The call does not reconnect. If the socket drops, the call ends and the learner starts a new one.
+- A reconnected call is a new conversation: Eimy forgets what was said. The transcript stays on screen.
+- If the backend has not noticed the drop yet, the new connection gets `busy` and the call ends.
 - The backend allows one call at a time. A second connection gets a `busy` error.
 - No rate limiting or frame-size cap on the backend yet. See [`../backend/README.md`](../backend/README.md).

@@ -20,7 +20,7 @@ Three programs, started separately:
 6. Separately, the backend transcribes the learner on the CPU. This never slows the audio.
 
 - One call at a time. A second one gets `busy`.
-- Nothing is saved. There is no database and no reconnect: a dropped call is over.
+- Nothing is saved, and there is no database. A dropped call reconnects as a new conversation.
 - Eimy has no separate speech-to-text, LLM or text-to-speech step. PersonaPlex does all three.
 
 ## Models

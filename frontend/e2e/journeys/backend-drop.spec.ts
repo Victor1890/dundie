@@ -4,7 +4,6 @@ import { resetFake } from "../support/scenario";
 import { expect, test } from "../support/test";
 
 const START_FAILED = "The call could not start. Try again in a moment.";
-const DROPPED = "The call ended unexpectedly.";
 
 test.beforeEach(resetFake);
 test.afterEach(async () => {
@@ -13,21 +12,38 @@ test.afterEach(async () => {
 	await backend.use("default");
 });
 
-test("backend killed mid-call: the call ends with an unexpected-end notice and never reconnects", async ({ page }) => {
-	let sockets = 0;
-	page.on("websocket", () => sockets++);
+test("backend killed mid-call: the call reconnects, keeps the transcript and starts a new conversation", async ({
+	page,
+}) => {
 	const call = new CallScreen(page);
 	await call.open();
 	await call.start();
 	await expect(call.turn("Eimy")).toContainText("Hello I am Eimy", { timeout: 20_000 });
-	const opened = sockets;
+	const reconnecting = page.getByRole("region", { name: "Call" }).getByText("Reconnecting to Eimy…", { exact: true });
 
 	await backend.kill();
+	await expect(reconnecting).toBeVisible();
+	await expect(call.turn("Eimy")).toHaveCount(1);
 
-	await expect(page.getByText(DROPPED)).toBeVisible({ timeout: 5000 });
+	await backend.use("default");
+	await expect(reconnecting).toBeHidden({ timeout: 10_000 });
+	await expect(call.endButton).toBeVisible();
+	await expect(call.turn("Eimy")).toHaveCount(2, { timeout: 10_000 });
+});
+
+test("backend killed mid-call: the learner can hang up while it reconnects", async ({ page }) => {
+	const call = new CallScreen(page);
+	await call.open();
+	await call.start();
+
+	await backend.kill();
+	await expect(page.getByText("You will start a new conversation.", { exact: true })).toBeVisible();
+	await call.endButton.click();
 	await expect(call.startButton).toBeVisible();
-	await page.waitForTimeout(3000); // a reconnect would open a new socket in this window
-	expect(sockets).toBe(opened);
+	let sockets = 0;
+	page.on("websocket", () => sockets++);
+	await page.waitForTimeout(3000); // a retry would open a new socket in this window
+	expect(sockets).toBe(0);
 });
 
 test("backend down at start: the start screen says it could not start", async ({ page }) => {
