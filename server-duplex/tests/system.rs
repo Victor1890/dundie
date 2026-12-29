@@ -6,19 +6,19 @@ use server_duplex::{model::MODEL, system::gpu_reader, system::live, system::repo
 fn report_reads_the_machine_and_survives_a_missing_gpu() {
     let report = report(&Device::Cpu);
     let lines: Vec<_> = report.lines().collect();
-    assert_eq!(lines.len(), 7, "{report}");
+    // A build without a GPU has no line for its memory.
+    let gpu = usize::from(cfg!(any(feature = "cuda", feature = "metal")));
+    assert_eq!(lines.len(), 6 + gpu, "{report}");
     assert!(
         lines[0].starts_with("OS ") && !lines[0].contains("unknown"),
         "{report}"
     );
     assert!(lines[1].starts_with("GPU "), "{report}");
-    assert_eq!(lines[2].matches("unknown").count(), 2, "{report}");
-    assert!(
-        lines[3].starts_with("Memory ") && !lines[3].contains("unknown"),
-        "{report}"
-    );
-    assert!(!lines[3].contains(", 0.0 GB"), "{report}");
-    assert!(lines[4].ends_with(MODEL), "{report}");
+    assert_eq!(report.matches("unknown").count(), 3 * gpu, "{report}");
+    let memory = lines[2 + gpu];
+    assert!(memory.starts_with("Memory "), "{report}");
+    assert!(!memory.contains(", 0.0 GB"), "{report}");
+    assert!(lines[3 + gpu].ends_with(MODEL), "{report}");
 }
 
 #[test]

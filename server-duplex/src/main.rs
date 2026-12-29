@@ -23,10 +23,12 @@ fn main() -> Result<()> {
     }
     let models = models.context(USAGE)?;
     let listener = TcpListener::bind((host.as_str(), port)).with_context(|| format!("{host}:{port}"))?;
-    let device = if cfg!(target_os = "macos") {
+    let device = if cfg!(feature = "cuda") {
+        Device::new_cuda(0)?
+    } else if cfg!(feature = "metal") {
         Device::new_metal(0)?
     } else {
-        Device::new_cuda(0)?
+        Device::Cpu
     };
 
     let engine = model::PersonaPlex::load(&models, seed, &device)?;

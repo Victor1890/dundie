@@ -128,7 +128,12 @@ fn gpu(device: &Device) -> String {
     )
 }
 
-#[cfg(not(feature = "cuda"))]
+#[cfg(not(any(feature = "cuda", feature = "metal")))]
+fn gpu(_: &Device) -> String {
+    "GPU      none, the model runs on the CPU".into()
+}
+
+#[cfg(all(feature = "metal", not(feature = "cuda")))]
 fn gpu(device: &Device) -> String {
     let memory = gpu_reader(device)();
     format!(
