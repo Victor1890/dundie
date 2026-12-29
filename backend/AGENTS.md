@@ -28,6 +28,8 @@ uv run ruff check . && uv run ruff format .
 uv run mypy app
 ```
 
+The `Dockerfile` starts the backend with `uv run --no-sync app`. NEVER start it with `python`.
+
 ## Architecture notes
 
 - One call at a time. `_call_active` in `router.py` and the model server both enforce it. A second connection gets `error` with `busy`.

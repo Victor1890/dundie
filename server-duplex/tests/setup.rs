@@ -153,3 +153,22 @@ fn a_finished_setup_starts_and_downloads_nothing_again() {
     assert!(ok && !out.contains("curl "), "{out}{err}");
     assert_eq!(out.matches("already downloaded").count(), 4);
 }
+
+/// compose.yaml downloads in a container that has no GPU, no cargo and no nvcc.
+#[test]
+fn setup_models_downloads_without_building() {
+    let s = Sandbox::new("models-only");
+    for tool in ["nvidia-smi", "nvcc", "cargo", "uname"] {
+        s.without(tool);
+    }
+    let home = s.path("home");
+    let (ok, out, err) = s.bash(
+        &[&script("setup.sh"), "models"],
+        &[("DUPLEX_HOME", home.to_str().unwrap())],
+    );
+    assert!(
+        !ok && out.contains("get model-q4_k.gguf") && err.contains("download failed"),
+        "{out}{err}"
+    );
+    assert!(out.contains("NVIDIA Open Model License"), "{out}");
+}

@@ -1,0 +1,62 @@
+# Linux with an NVIDIA GPU: docker compose up --build. Setup and limits: README.md, "Run with Docker".
+name: dundie
+
+services:
+  # Downloads missing model files, checks every file, then exits.
+  server-duplex-setup:
+    build: server-duplex
+    image: dundie-server-duplex
+    command: ["scripts/setup.sh", "models"]
+    environment:
+      - HF_TOKEN
+    volumes:
+      - ${DUPLEX_HOME:-./server-duplex/.cache}:/models
+
+  duplex:
+    image: dundie-server-duplex
+    pull_policy: never # built by `server-duplex-setup`
+    init: true
+    devices:
+      - nvidia.com/gpu=all
+    volumes:
+      - ${DUPLEX_HOME:-./server-duplex/.cache}:/models:ro
+    depends_on:
+      server-duplex-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      # The port opens before the model loads. This sends `end` and waits for the server to hang up,
+      # which it does only once loaded, so the check never holds the one call slot.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4100 && printf '\\3\\0\\0\\0\\0' >&3 && cat <&3 >/dev/null"]
+      interval: 30s
+      timeout: 120s
+      start_period: 120s
+      start_interval: 1s
+
+  backend:
+    build: backend
+    init: true
+    environment:
+      DUPLEX_HOST: duplex
+    volumes:
+      - whisper:/root/.cache/huggingface
+    depends_on:
+      duplex:
+        condition: service_healthy
+    healthcheck:
+      # Healthy only when the model server answers too.
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import json, urllib.request as r; assert json.load(r.urlopen('http://127.0.0.1:4000/health'))['status'] == 'ok'"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+
+  # The only published port. Caddy serves the pages and passes /ws to the backend.
+  frontend:
+    build: frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  whisper:

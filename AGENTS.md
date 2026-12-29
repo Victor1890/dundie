@@ -4,7 +4,7 @@ Dundie: a real-time voice assistant. A learner practises English by talking to E
 
 ## How a call works
 
-Three programs, started separately:
+Three programs, started separately or together with Docker:
 
 | Program | Port | Job |
 |---|---|---|
@@ -12,7 +12,7 @@ Three programs, started separately:
 | `backend/` | 4000 | FastAPI relay: audio both ways, learner transcript, silence limit. Stateless |
 | `server-duplex/` | 4100 | Rust model server: runs PersonaPlex, hears and speaks at the same time |
 
-1. The browser opens `ws://localhost:4000/ws/transcriptions` after the microphone is allowed.
+1. The browser opens `ws://localhost:4000/ws/transcriptions` after the microphone is allowed. In Docker it uses the page's own address, and Caddy passes `/ws` on.
 2. The backend connects to the model server over TCP and sends the voice and Eimy's prompt.
 3. The model server loads them and answers `ready`. The browser gets `session_ready`, the call is live, and the browser starts to stream the microphone as float32 PCM, 24 kHz, mono.
 4. Every 80 ms the backend sends one frame of 1,920 samples. The model server returns one frame of Eimy's audio, plus text when she says a word.
@@ -27,8 +27,8 @@ Three programs, started separately:
 
 | Model | Runs in | Job |
 |---|---|---|
-| PersonaPlex 7B (`q4_k` GGUF) | `server-duplex/`, GPU | Eimy: listens, thinks and speaks |
-| Mimi codec | `server-duplex/`, GPU | Turns audio into tokens and back |
+| PersonaPlex 7B (`q4_k` GGUF) | `server-duplex/`, GPU (CPU in Docker on a Mac) | Eimy: listens, thinks and speaks |
+| Mimi codec | `server-duplex/`, with PersonaPlex | Turns audio into tokens and back |
 | faster-whisper `small.en` (int8) | `backend/`, CPU | Writes down what the learner said |
 
 Sources, sampling values and measured speed: `server-duplex/README.md`.
@@ -37,6 +37,8 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 | Task | Command |
 |---|---|
+| Run everything in Docker (Linux, NVIDIA) | `docker compose up --build` |
+| Run everything in Docker (macOS, Apple Silicon) | `docker compose -f compose.mac.yaml up --build` |
 | Backend setup | `cd backend && uv sync --python 3.10` |
 | Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
@@ -59,9 +61,12 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 
 | Path | What |
 |---|---|
+| `compose.yaml` | all three programs in Docker; only the frontend port is published |
+| `compose.mac.yaml` | the same for a Mac; extends `compose.yaml`, with the model server on the CPU |
+| `server-duplex/Dockerfile` | model server image with CUDA; `Dockerfile.mac` is the one without a GPU |
 | `backend/app/` | relay server |
 | `backend/AGENTS.md` | backend rules; READ before backend work |
-| `server-duplex/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS) |
+| `server-duplex/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS, CPU without either feature) |
 | `server-duplex/README.md` | model server: models, protocol, settings; READ before Rust server work |
 | `frontend/src/` | browser client |
 | `frontend/README.md` | client internals: call engine, WebSocket layer, state |
@@ -74,13 +79,17 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 ## Conventions
 
 - No monorepo tooling. Run each app from its own directory.
-- Python runs through `uv run`: `uv run app`, `uv run pytest`. NEVER `python -m app`. Activating the venv is optional. JS via `pnpm`.
+- Docker setup, settings and limits: `README.md`, "Run with Docker".
+- The compose files publish the frontend port only. NEVER publish the backend or the model server.
+- `compose.mac.yaml` takes every service from `compose.yaml`. After a change to `compose.yaml`, check both with `docker compose config`.
+- Python runs through `uv run`, in containers too: `uv run app`, `uv run pytest`. NEVER `python -m app`. Activating the venv is optional. JS via `pnpm`.
 - Frontend: a `className` that depends on a condition goes through `cn()` from `@/shared/utils`. NEVER a bare ternary, template literal or string concat: `className={cn(paused ? "text-muted-foreground" : "text-foreground")}`.
 - Changed documented behaviour? Update its doc in the same change.
 
 ### Model server rules
 
 - The server and `backend/app/call/relay.py` speak one TCP protocol. Change both together.
+- The `duplex` health check in `compose.yaml` sends that protocol's `end` message. Keep it in step.
 - Keep `Cargo.lock`, every model revision and every file sha256 pinned.
 - Run all model work on the thread that loaded the model. A CUDA context belongs to one thread.
 - Keep the voice and prompt close behind the call (`prompt_shift`). Too far away, the model talks nonsense.

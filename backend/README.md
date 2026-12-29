@@ -28,9 +28,16 @@ uv sync --python 3.10         # venv and Python dependencies (no PyTorch)
 uv run app                    # backend on http://0.0.0.0:4000
 ```
 
+In Docker: [Run with Docker](../README.md#run-with-docker).
+
+- The image runs `uv run --no-sync app`. The packages are installed when it is built.
+- Port 4000 is not published. Only the other containers reach it.
+- The transcript model stays in the `whisper` volume.
+- The container is healthy only when `/health` says `ok`, so the model server must answer too.
+
 ## Call flow
 
-1. The client opens `ws://localhost:4000/ws/transcriptions`. The backend generates the `session_id`.
+1. The client opens `ws://localhost:4000/ws/transcriptions`, or the same path on the frontend's address in Docker. The backend generates the `session_id`.
 2. The backend connects to the model server. If it is busy, the client gets `error` (`busy`).
 3. The backend sends `session_ready` with the `session_id` once the model is ready (a few seconds).
 4. The client sends binary frames: `float32` PCM, 24 kHz, mono. Audio sent before `session_ready` waits and then arrives late. The backend sends Eimy's audio as binary frames and everything else as JSON.
@@ -75,7 +82,7 @@ The models live in [`app/call/messages.py`](app/call/messages.py). The relay onl
 
 ## Configuration
 
-Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads environment variables (dotenv files work).
+Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads environment variables (dotenv files work). In Docker, set them under `environment` in `compose.yaml`, for Linux and Mac.
 
 | Group              | Settings                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
@@ -87,6 +94,7 @@ Frozen dataclasses in [`app/config.py`](app/config.py). `get_config()` reads env
 
 ```
 backend/
+├── Dockerfile
 ├── app/
 │   ├── main.py               FastAPI app, router wiring
 │   ├── config.py             frozen config tree
