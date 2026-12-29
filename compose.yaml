@@ -3,7 +3,7 @@ name: dundie
 
 services:
   # Downloads missing model files, checks every file, then exits.
-  models:
+  server-duplex-setup:
     build: server-duplex
     image: dundie-server-duplex
     command: ["scripts/setup.sh", "models"]
@@ -12,16 +12,16 @@ services:
     volumes:
       - ${DUPLEX_HOME:-./server-duplex/.cache}:/models
 
-  server-duplex:
+  duplex:
     image: dundie-server-duplex
-    pull_policy: never # built by `models`
+    pull_policy: never # built by `server-duplex-setup`
     init: true
     devices:
       - nvidia.com/gpu=all
     volumes:
       - ${DUPLEX_HOME:-./server-duplex/.cache}:/models:ro
     depends_on:
-      models:
+      server-duplex-setup:
         condition: service_completed_successfully
     healthcheck:
       # The port opens before the model loads. This sends `end` and waits for the server to hang up,
@@ -36,11 +36,11 @@ services:
     build: backend
     init: true
     environment:
-      DUPLEX_HOST: server-duplex
+      DUPLEX_HOST: duplex
     volumes:
       - whisper:/root/.cache/huggingface
     depends_on:
-      server-duplex:
+      duplex:
         condition: service_healthy
     healthcheck:
       # Healthy only when the model server answers too.
