@@ -15,7 +15,7 @@ How a call works and which models run: `AGENTS.md`. Call behaviour: `docs/specs/
 ## Test notes
 
 - PersonaPlex needs Linux with a 6 GB NVIDIA GPU and CUDA, or an Apple Silicon Mac.
-- Docker: `compose.yaml` on Linux, `compose.mac.yaml` on a Mac. On a Mac it uses the CPU, so do not judge call speed there.
+- Docker: `compose.yaml` on Linux, `compose.mac.yaml` on a Mac. On a Mac the model server runs outside Docker: start `server-duplex/scripts/start.sh` first.
 - Unit tests in all three apps need no GPU and no model files.
 - Models live in `server-duplex/.cache/`, or in `DUPLEX_HOME` when set. The build goes to `server-duplex/target/`.
 - Live-model QA needs the GPU free. Run one model server at a time, in Docker or outside it.

@@ -95,7 +95,7 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 | Machine | Compose file | Model server runs on |
 | --- | --- | --- |
 | Linux with an NVIDIA GPU (RTX 30 or newer, 6 GB) | `compose.yaml` | the GPU |
-| Apple Silicon Mac | `compose.mac.yaml` | the CPU: containers there cannot use the Apple GPU |
+| Apple Silicon Mac | `compose.mac.yaml` | the Apple GPU, outside Docker |
 
 #### Linux
 
@@ -111,16 +111,16 @@ docker compose up --build    # Ctrl-C stops it; add -d to run in the background
 #### macOS
 
 ```bash
-docker compose -f compose.mac.yaml up --build    # Ctrl-C stops it; add -d to run in the background
+server-duplex/scripts/setup.sh    # once: builds the model server and downloads about 5 GB of model files
+server-duplex/scripts/start.sh    # terminal 1: keep it running
+
+docker compose -f compose.mac.yaml up --build    # terminal 2: Ctrl-C stops it; add -d to run in the background
 ```
 
-- Needs Docker Desktop only. No Rust, Node, Python or Xcode tools.
-- Give Docker 12 GB of memory: Settings, Resources, Memory. The model server needs about 10 GB on a CPU.
-- The first start downloads about 5 GB of model files to `server-duplex/.cache`.
-- Speech needs a frame every 80 ms. A CPU that is slower than that makes Eimy's voice break up.
-- For the Apple GPU (36 ms per frame), run the model server without Docker: [Run](#run).
-- This setup has not run on a real Mac yet.
-- A `duplex` container that exits with code 137 ran out of memory. Give Docker more.
+- Needs Docker Desktop and Rust 1.89+. No Node or Python.
+- The model server runs outside Docker, because containers on a Mac cannot use the Apple GPU.
+- The backend container reaches it at `host.docker.internal:4100`.
+- `dundie-backend-1 is unhealthy` after 2 minutes means the model server is off. Start it, run `docker compose -f compose.mac.yaml down`, then `up` again.
 
 #### On both
 
@@ -133,16 +133,16 @@ What starts, in this order:
 
 | Service | Job | Ready when |
 | --- | --- | --- |
-| `server-duplex-setup` | Downloads missing model files and checks every file's sha256 | it exits |
-| `duplex` | The model server | the model is loaded |
+| `server-duplex-setup` (Linux) | Downloads missing model files and checks every file's sha256 | it exits |
+| `duplex` (Linux) | The model server | the model is loaded |
 | `backend` | The relay and the learner's transcript | it reaches the model server |
 | `frontend` | Caddy: serves the page and passes `/ws` to the backend | it runs |
 
 Settings:
 
 - Docker does not read the `.env` files of the three programs.
-- Backend settings go under `environment` in `compose.yaml`. The Mac file takes them from there.
-- `DUPLEX_HOME` (model folder) and `HF_TOKEN` come from your shell.
+- Backend settings go under `environment` in `compose.yaml`. The Mac file takes them from there, except `DUPLEX_HOST`.
+- Linux: `DUPLEX_HOME` (model folder) and `HF_TOKEN` come from your shell.
 - There is no hot reload. After a code change, rebuild.
 
 On a Mac, write `docker compose -f compose.mac.yaml` in place of `docker compose`:
@@ -150,11 +150,13 @@ On a Mac, write `docker compose -f compose.mac.yaml` in place of `docker compose
 | Task | Command |
 | --- | --- |
 | Start in the background | `docker compose up --build -d` |
-| Rebuild one program | `docker compose up --build -d backend` (or `duplex`, `frontend`) |
+| Rebuild one program | `docker compose up --build -d backend` (or `frontend`; on Linux also `duplex`) |
 | State and health | `docker compose ps -a` |
 | Logs of one service | `docker compose logs -f backend` (or any service above) |
-| Stop, and free the GPU or memory | `docker compose down` |
+| Stop, and free the GPU on Linux | `docker compose down` |
 | Also delete the transcript model | `docker compose down -v` |
+
+On a Mac, Ctrl-C in the terminal of `start.sh` stops the model server.
 
 `down` keeps the 5 GB of model files. They are in `server-duplex/.cache`, not in Docker.
 
