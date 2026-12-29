@@ -44,7 +44,7 @@ services:
         condition: service_healthy
     healthcheck:
       # Healthy only when the model server answers too.
-      test: ["CMD", "python", "-c", "import json, urllib.request as r; assert json.load(r.urlopen('http://127.0.0.1:4000/health'))['status'] == 'ok'"]
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import json, urllib.request as r; assert json.load(r.urlopen('http://127.0.0.1:4000/health'))['status'] == 'ok'"]
       interval: 30s
       start_period: 60s
       start_interval: 2s
