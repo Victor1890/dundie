@@ -37,6 +37,7 @@ Sources, sampling values and measured speed: `server-duplex/README.md`.
 
 | Task | Command |
 |---|---|
+| Run everything in Docker (Linux, NVIDIA) | `docker compose up --build` |
 | Backend setup | `cd backend && uv sync --python 3.10` |
 | Backend run (:4000) | `cd backend && uv run app` |
 | Backend test | `cd backend && uv run pytest` |
@@ -59,6 +60,7 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 
 | Path | What |
 |---|---|
+| `compose.yaml` | all three programs in Docker; only the frontend port is published |
 | `backend/app/` | relay server |
 | `backend/AGENTS.md` | backend rules; READ before backend work |
 | `server-duplex/` | PersonaPlex model server (Rust; CUDA on Linux, Metal on macOS) |

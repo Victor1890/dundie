@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build the Rust model server (CUDA on Linux, Metal on macOS) and download the pinned PersonaPlex model files.
+#   setup.sh          build and download
+#   setup.sh models   download only; needs no GPU, cargo or nvcc (used by compose.yaml)
 # The build goes to target/, the models to $DUPLEX_HOME (default: .cache).
 # Spec: docs/specs/personaplex-integration.md section 3. Runs under macOS's /bin/bash 3.2.
 set -euo pipefail
@@ -118,6 +120,11 @@ download_models() {
 }
 
 main() {
+    if [[ "${1:-}" == models ]]; then
+        print_license_notice
+        download_models
+        return
+    fi
     check_tools
     check_platform
     print_license_notice

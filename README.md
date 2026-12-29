@@ -88,7 +88,30 @@ cd frontend && pnpm dev
 
 Open `http://localhost:3000`, click **Start Call**, allow microphone access, and speak to Eimy.
 
+### Run with Docker
+
+One command starts all three programs, on Linux with an NVIDIA GPU (RTX 30 or newer, 6 GB):
+
+```bash
+docker compose up --build    # Ctrl-C stops it; add -d to run in the background
+```
+
+- Needs Docker with Compose, the NVIDIA driver and `nvidia-container-toolkit` (Arch: `sudo pacman -S nvidia-container-toolkit`).
+- `nvidia-ctk cdi list` must show `nvidia.com/gpu=all`.
+- Open `http://localhost:3000`. It is the only published port, and only on this machine.
+- The backend and the model server are reachable only from the other containers.
+- The first build downloads about 1 GB of CUDA packages.
+- The first start downloads about 5 GB of model files to `server-duplex/.cache`, the folder that `setup.sh` uses.
+- Every start checks the model files against their sha256.
+- Your own words appear on screen after the first call has downloaded the transcript model (about 480 MB).
+- After a code change, run the same command again. There is no hot reload.
+- Stop `pnpm dev` first: it uses the same port.
+- On a Mac, run the programs natively: Docker there cannot use the GPU.
+
 ### Access Points
+
+Without Docker:
+
 
 | Service         | URL                                |
 | --------------- | ---------------------------------- |

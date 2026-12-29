@@ -13,8 +13,15 @@ const config = defineConfig(({ command, mode }) => {
 	return {
 		envPrefix: ["VITE_", "DD_"],
 		resolve: { tsconfigPaths: true },
+		// The build opens this server to write the static page. In a container, `localhost` may not reach it.
+		preview: { host: "127.0.0.1" },
 		test: { include: ["src/**/*.test.{ts,tsx}"] },
-		plugins: [tailwindcss(), tanstackStart(), viteReact()],
+		plugins: [
+			tailwindcss(),
+			// One static page for every route, so any file server can host the build.
+			tanstackStart({ spa: { enabled: true, prerender: { outputPath: "/index" } } }),
+			viteReact(),
+		],
 	};
 });
 

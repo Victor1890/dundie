@@ -78,6 +78,8 @@ scripts/setup.sh
 ```
 
 - It checks the machine and builds the server into `target/`, with CUDA on Linux or Metal on macOS.
+- `scripts/setup.sh models` only downloads. It needs no GPU, Rust or CUDA toolkit.
+- To run everything in containers instead: [Run with Docker](../README.md#run-with-docker).
 - It downloads about 5 GB of pinned model files and checks each against a pinned sha256.
 - The PersonaPlex weights are under the NVIDIA Open Model License, the Mimi codec under CC BY 4.0. This repo does not redistribute them.
 - On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
@@ -139,7 +141,8 @@ scripts/start.sh talk
 - The backend reads `backend/.env`. A changed port or voice goes in both files.
 - `HF_TOKEN` goes to `curl` on stdin, never as an argument.
 - Setup downloads the `VARF0` voice only.
-- The server listens on `127.0.0.1` only. From another machine, forward the port:
+- The server listens on `127.0.0.1` unless `--host` names another address. [`compose.yaml`](../compose.yaml) uses it inside the private Docker network.
+- The server has no login, so do not open it to a real network. From another machine, forward the port:
 
 ```bash
 # on the backend machine; DUPLEX_HOST stays unset

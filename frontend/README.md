@@ -37,10 +37,10 @@ Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts` `envPrefix`). C
 
 | Variable             | Default                        | Description                                                                 |
 | -------------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin; the WebSocket base derives from it |
+| `DD_BACKEND_URL`     | `http://localhost:4000`        | Backend origin; the WebSocket base derives from it. `/` means the page's own address |
 | `DD_WS_BASE_URL`     | `DD_BACKEND_URL` as `ws://…/ws` | Optional WebSocket base override                                            |
 
-All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build fails without `DD_BACKEND_URL`. Do not set `NODE_ENV` in an env file: it turns the build into a development one.
+All variables are read once in `src/shared/config.ts`. Dev falls back to the defaults above. A production build fails without `DD_BACKEND_URL`. The build is static: `dist/client/index.html` serves every route. Do not set `NODE_ENV` in an env file: it turns the build into a development one.
 
 ## Architecture Overview
 
