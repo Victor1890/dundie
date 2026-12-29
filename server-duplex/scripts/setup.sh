@@ -3,7 +3,7 @@
 #   setup.sh          build and download
 #   setup.sh models   download only; needs no GPU, cargo or nvcc (used by compose.yaml)
 # The build goes to target/, the models to $DUPLEX_HOME (default: .cache).
-# Spec: docs/specs/personaplex-integration.md section 3. Runs under macOS's /bin/bash 3.2.
+# Runs under macOS's /bin/bash 3.2.
 set -euo pipefail
 
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

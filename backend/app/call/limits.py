@@ -1,4 +1,4 @@
-"""Ends a call when the learner is silent for too long (spec section 7).
+"""Ends a call when the learner is silent for too long.
 
 The clock starts when `start()` is called (at `session_ready`), runs on learner speech
 only (`speech()`), and is never reset by Eimy. It warns `warn_s` before it ends the call.

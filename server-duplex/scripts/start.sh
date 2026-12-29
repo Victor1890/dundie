@@ -2,7 +2,6 @@
 # Start the model server on 127.0.0.1:$DUPLEX_PORT (default 4100). Run setup.sh first.
 #   start.sh        the server
 #   start.sh talk   a call from the terminal; starts a server when none is up (Linux only)
-# Spec: docs/specs/personaplex-integration.md section 4.
 set -euo pipefail
 
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

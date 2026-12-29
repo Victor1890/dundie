@@ -1,28 +1,16 @@
-# Mac with Apple Silicon: docker compose -f compose.mac.yaml up --build
-# Builds, downloads and runs everything in containers. Setup and limits: README.md, "Run with Docker".
+# Mac with Apple Silicon: start server-duplex/scripts/start.sh first, then
+# docker compose -f compose.mac.yaml up --build. Setup and limits: README.md, "Run with Docker".
 name: dundie
 
 services:
-  server-duplex-setup:
-    extends:
-      file: compose.yaml
-      service: server-duplex-setup
-    build:
-      dockerfile: Dockerfile.mac
-    image: dundie-server-duplex-mac
-
-  # On the CPU: containers on a Mac cannot use the Apple GPU.
-  duplex:
-    extends:
-      file: compose.yaml
-      service: duplex
-    image: dundie-server-duplex-mac
-    devices: !reset []
-
+  # The model server runs outside Docker, because containers on a Mac cannot use the Apple GPU.
   backend:
     extends:
       file: compose.yaml
       service: backend
+    environment:
+      DUPLEX_HOST: host.docker.internal
+    depends_on: !reset {}
 
   frontend:
     extends:
