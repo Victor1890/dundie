@@ -72,7 +72,6 @@ Checks that already fail on `main`. Do not blame your change for them, and add n
 | `frontend/README.md` | client internals: call engine, WebSocket layer, state |
 | `frontend/docs/architecture.md` | frontend module rules |
 | `frontend/DESIGN.md` | design system; READ before UI work |
-| `docs/specs/personaplex-integration.md` | call behaviour: relay, transcript, silence limit, warnings |
 | `docs/adr/` | why it is built this way |
 | `docs/super-board/PROJECT.md` | project overview |
 

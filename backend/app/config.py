@@ -12,7 +12,7 @@ _DUPLEX_PROMPT = str(Path(__file__).resolve().parent / "prompts/teachers/eimy-du
 
 @dataclass(frozen=True)
 class DuplexConfig:
-    """Model server relay settings (docs/specs/personaplex-integration.md section 5)."""
+    """Model server relay settings."""
 
     host: str = "127.0.0.1"
     port: int = 4100
@@ -25,7 +25,7 @@ class DuplexConfig:
 
 @dataclass(frozen=True)
 class CallLimitsConfig:
-    """Call limits (docs/specs/personaplex-integration.md section 7)."""
+    """Call limits."""
 
     silence_limit_s: float = 180.0
     warn_s: float = 60.0

@@ -2,7 +2,7 @@
 
 Real-time voice assistant for learning English. The learner speaks to Eimy, an AI teacher, who answers by voice. Status: prototype.
 
-How a call works and which models run: `AGENTS.md`. Call behaviour: `docs/specs/personaplex-integration.md`.
+How a call works and which models run: `AGENTS.md`.
 
 ## Apps
 

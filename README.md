@@ -217,7 +217,6 @@ Files, sampling values and measured speed: [`server-duplex/README.md`](server-du
 | Backend: messages, settings, tests | [`backend/README.md`](backend/README.md) |
 | Model server: models, protocol, settings | [`server-duplex/README.md`](server-duplex/README.md) |
 | Client: call engine, state, scripts | [`frontend/README.md`](frontend/README.md) |
-| Call behaviour in detail | [`docs/specs/personaplex-integration.md`](docs/specs/personaplex-integration.md) |
 | Design decisions | [`docs/adr/`](docs/adr/) |
 | Project terms | [`GLOSSARY.md`](GLOSSARY.md) |
 | Rules for coding agents | [`AGENTS.md`](AGENTS.md) |

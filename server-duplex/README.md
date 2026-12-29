@@ -193,4 +193,4 @@ Two tests need a real model file and skip without it:
 
 `tests/tokenizer_cases.json` holds the token ids that Google's SentencePiece gives for sample texts.
 
-The wire protocol is in [the spec](../docs/specs/personaplex-integration.md), section 4.
+The wire protocol is in [Protocol](#protocol).

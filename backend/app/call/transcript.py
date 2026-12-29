@@ -1,4 +1,4 @@
-"""Learner transcript (spec section 6): volume-detected utterances, faster-whisper on CPU.
+"""Learner transcript: volume-detected utterances, faster-whisper on CPU.
 
 Input is the browser's float32 24 kHz audio. Time is counted in samples, so detection
 does not depend on when chunks arrive. Transcription runs in a thread and never blocks

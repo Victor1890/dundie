@@ -1,6 +1,6 @@
 """Relay between one browser call and the PersonaPlex model server.
 
-Wire format (spec section 4): 1 byte type, 4 bytes big-endian length, payload.
+Wire format (server-duplex/README.md, Protocol): 1 byte type, 4 bytes big-endian length, payload.
 Browser audio is float32 24 kHz; it is re-sliced into 1920-sample (80 ms) frames
 on an 80 ms clock, with silence when no microphone frame is ready.
 """

@@ -8,7 +8,7 @@ Browser mic ──float32 PCM @24kHz──▶  WebSocket (:4000)  ──▶  rel
    └──────────── Eimy's audio (binary) + JSON control messages ◀────────────────┘
 ```
 
-Design: [`docs/specs/personaplex-integration.md`](../docs/specs/personaplex-integration.md) and [ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md).
+Design: [ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md).
 
 ## Features
 

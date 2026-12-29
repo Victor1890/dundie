@@ -8,7 +8,7 @@ Context for AI coding agents working in `backend/`. Verify against the code: thi
 
 browser mic → WebSocket `/ws/transcriptions` → `DuplexRelay` → model server (:4100) → Eimy's audio and words back to the browser.
 
-Design: `docs/specs/personaplex-integration.md`, `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and `docs/adr/0004-rust-model-server-on-linux.md`.
+Design: `docs/adr/0001-personaplex-through-patched-moshi-cpp.md` and `docs/adr/0004-rust-model-server-on-linux.md`.
 
 Model server rules: root `AGENTS.md`. Its setup, models, protocol and the env/port/voice contract: `server-duplex/README.md`.
 
