@@ -8,6 +8,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 
 ## 0.8.0 - 2026-12-29
 
+Run Dundie with Docker.
+
 ### Added
 
 - Run all three programs with Docker Compose, on Linux with an NVIDIA GPU ([#189](https://github.com/Victor1890/dundie/pull/189))
@@ -18,6 +20,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 - The PersonaPlex integration spec ([#190](https://github.com/Victor1890/dundie/pull/190))
 
 ## 0.7.0 - 2026-12-28
+
+A calmer, more honest call.
 
 ### Added
 
@@ -49,6 +53,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 
 ## 0.6.0 - 2026-12-25
 
+A new Rust model server for Linux and Mac.
+
 ### Added
 
 - A model server written in Rust, for Linux (CUDA) and macOS (Metal), in `server-duplex/`
@@ -69,6 +75,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 - The patched C++ model server
 
 ## 0.5.0 - 2026-12-21
+
+Meet Eimy: she hears you while she speaks.
 
 ### Added
 
@@ -91,6 +99,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 
 ## 0.4.0 - 2026-09-15
 
+Grammar Lab arrives, and accounts go.
+
 ### Added
 
 - Grammar Lab: grammar corrections and vocabulary suggestions during the conversation ([#12](https://github.com/Victor1890/dundie/pull/12))
@@ -108,6 +118,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 
 ## 0.3.0 - 2026-08-02
 
+A new look, from the landing page to the call.
+
 ### Added
 
 - A new landing page ([#9](https://github.com/Victor1890/dundie/pull/9), [#10](https://github.com/Victor1890/dundie/pull/10))
@@ -118,6 +130,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 - New design for colours, type, layout and the call screen ([#8](https://github.com/Victor1890/dundie/pull/8))
 
 ## 0.2.0 - 2026-07-24
+
+Accounts arrive, and conversations are saved.
 
 ### Added
 
@@ -131,6 +145,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 - The backend is organised by feature, in `backend/app/` ([#6](https://github.com/Victor1890/dundie/pull/6))
 
 ## 0.1.0 - 2026-07-08
+
+A sturdier pipeline that survives reconnects.
 
 ### Added
 
@@ -152,6 +168,8 @@ Versions up to 0.8.0 were rebuilt from the git history.
 - RMS voice detection and the fallback text-to-speech engine ([#2](https://github.com/Victor1890/dundie/pull/2))
 
 ## 0.0.1 - 2026-07-05
+
+The first voice assistant: you speak, it answers out loud.
 
 ### Added
 
