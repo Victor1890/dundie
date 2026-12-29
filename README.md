@@ -42,11 +42,13 @@ Browser mic ──AudioWorklet──▶  WebSocket  ──▶  relay  ──▶ 
 
 ### Prerequisites
 
+For Docker, skip to [Run with Docker](#run-with-docker). Without it:
+
 - **Python** 3.10+ and **[uv](https://docs.astral.sh/uv/)**
 - **Node.js** 22+ and **pnpm** 11.1.2+
 - **Model server host** — one of:
-  - Linux with an NVIDIA GPU (6 GB), `nvcc` and [Rust](https://rustup.rs) 1.88+
-  - Apple Silicon Mac (arm64) with Rust 1.88+
+  - Linux with an NVIDIA GPU (6 GB), `nvcc` and [Rust](https://rustup.rs) 1.89+
+  - Apple Silicon Mac (arm64) with Rust 1.89+
 
 ### Two-Command Setup
 
@@ -90,7 +92,12 @@ Open `http://localhost:3000`, click **Start Call**, allow microphone access, and
 
 ### Run with Docker
 
-One command starts all three programs, on Linux with an NVIDIA GPU (RTX 30 or newer, 6 GB):
+| Machine | Compose file | Model server runs on |
+| --- | --- | --- |
+| Linux with an NVIDIA GPU (RTX 30 or newer, 6 GB) | `compose.yaml` | the GPU |
+| Apple Silicon Mac | `compose.mac.yaml` | the CPU: containers there cannot use the Apple GPU |
+
+#### Linux
 
 ```bash
 docker compose up --build    # Ctrl-C stops it; add -d to run in the background
@@ -98,20 +105,62 @@ docker compose up --build    # Ctrl-C stops it; add -d to run in the background
 
 - Needs Docker with Compose, the NVIDIA driver and `nvidia-container-toolkit` (Arch: `sudo pacman -S nvidia-container-toolkit`).
 - `nvidia-ctk cdi list` must show `nvidia.com/gpu=all`.
-- Open `http://localhost:3000`. It is the only published port, and only on this machine.
-- The backend and the model server are reachable only from the other containers.
 - The first build downloads about 1 GB of CUDA packages.
 - The first start downloads about 5 GB of model files to `server-duplex/.cache`, the folder that `setup.sh` uses.
-- Every start checks the model files against their sha256.
-- Your own words appear on screen after the first call has downloaded the transcript model (about 480 MB).
-- After a code change, run the same command again. There is no hot reload.
+
+#### macOS
+
+```bash
+docker compose -f compose.mac.yaml up --build    # Ctrl-C stops it; add -d to run in the background
+```
+
+- Needs Docker Desktop only. No Rust, Node, Python or Xcode tools.
+- Give Docker 12 GB of memory: Settings, Resources, Memory. The model server needs about 10 GB on a CPU.
+- The first start downloads about 5 GB of model files to `server-duplex/.cache`.
+- Speech needs a frame every 80 ms. A CPU that is slower than that makes Eimy's voice break up.
+- For the Apple GPU (36 ms per frame), run the model server without Docker: [Run](#run).
+- This setup has not run on a real Mac yet.
+- A `duplex` container that exits with code 137 ran out of memory. Give Docker more.
+
+#### On both
+
+- Open `http://localhost:3000`. It is the only published port, and only on this machine.
+- The page opens once the model is loaded.
 - Stop `pnpm dev` first: it uses the same port.
-- On a Mac, run the programs natively: Docker there cannot use the GPU.
+- Your own words appear on screen after the first call has downloaded the transcript model (about 480 MB).
+
+What starts, in this order:
+
+| Service | Job | Ready when |
+| --- | --- | --- |
+| `server-duplex-setup` | Downloads missing model files and checks every file's sha256 | it exits |
+| `duplex` | The model server | the model is loaded |
+| `backend` | The relay and the learner's transcript | it reaches the model server |
+| `frontend` | Caddy: serves the page and passes `/ws` to the backend | it runs |
+
+Settings:
+
+- Docker does not read the `.env` files of the three programs.
+- Backend settings go under `environment` in `compose.yaml`. The Mac file takes them from there.
+- `DUPLEX_HOME` (model folder) and `HF_TOKEN` come from your shell.
+- There is no hot reload. After a code change, rebuild.
+
+On a Mac, write `docker compose -f compose.mac.yaml` in place of `docker compose`:
+
+| Task | Command |
+| --- | --- |
+| Start in the background | `docker compose up --build -d` |
+| Rebuild one program | `docker compose up --build -d backend` (or `duplex`, `frontend`) |
+| State and health | `docker compose ps -a` |
+| Logs of one service | `docker compose logs -f backend` (or any service above) |
+| Stop, and free the GPU or memory | `docker compose down` |
+| Also delete the transcript model | `docker compose down -v` |
+
+`down` keeps the 5 GB of model files. They are in `server-duplex/.cache`, not in Docker.
 
 ### Access Points
 
-Without Docker:
-
+With Docker, only the frontend address works. Without it:
 
 | Service         | URL                                |
 | --------------- | ---------------------------------- |
@@ -123,17 +172,17 @@ Without Docker:
 
 ## Architecture
 
-Three programs, each installed and run from its own directory. There is no monorepo tooling.
+Three programs, each with its own directory and `Dockerfile`. There is no monorepo tooling.
 
 | Program | Port | Stack | Job |
 | --- | --- | --- | --- |
 | [`frontend/`](frontend/README.md) | 3000 | TanStack Start, React 19, Tailwind CSS v4, Zustand | Captures the microphone, plays Eimy, shows the call |
 | [`backend/`](backend/README.md) | 4000 | Python 3.10+, FastAPI | Relays audio both ways, transcribes the learner, ends silent calls |
-| [`server-duplex/`](server-duplex/README.md) | 4100 | Rust, Candle (CUDA or Metal) | Runs the speech model |
+| [`server-duplex/`](server-duplex/README.md) | 4100 | Rust, Candle (CUDA, Metal or CPU) | Runs the speech model |
 
 ### A call, step by step
 
-1. You click **Start Call**. The browser opens a WebSocket to the backend.
+1. You click **Start Call**. The browser opens a WebSocket to the backend, through Caddy in Docker.
 2. The backend sends Eimy's voice and prompt to the model server, which gets ready in a few seconds.
 3. Your microphone streams to the backend, which passes it on in 80 ms frames.
 4. For each frame the model server returns 80 ms of Eimy's audio, and her words as text.
@@ -144,8 +193,8 @@ Three programs, each installed and run from its own directory. There is no monor
 
 | Model | Where | Job |
 | --- | --- | --- |
-| PersonaPlex 7B, 4-bit | model server, GPU | Listens, thinks and speaks as Eimy |
-| Mimi codec | model server, GPU | Turns audio into tokens and back |
+| PersonaPlex 7B, 4-bit | model server, GPU (CPU in Docker on a Mac) | Listens, thinks and speaks as Eimy |
+| Mimi codec | model server, with PersonaPlex | Turns audio into tokens and back |
 | faster-whisper `small.en` | backend, CPU | Writes down what the learner said |
 
 Files, sampling values and measured speed: [`server-duplex/README.md`](server-duplex/README.md#models).

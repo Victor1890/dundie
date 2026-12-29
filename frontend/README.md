@@ -31,6 +31,14 @@ pnpm dev                         # vite dev server on http://localhost:3000
 
 Open `http://localhost:3000`, click **Start Call**, allow mic access, and speak.
 
+### Docker
+
+Start it with the rest: [Run with Docker](../README.md#run-with-docker).
+
+- `Dockerfile` builds the static pages with `DD_BACKEND_URL=/`. The final image holds Caddy and `dist/client`, without Node.
+- `Caddyfile` passes `/ws/*` to `backend:4000`. It serves `index.html` for every path that is not a file.
+- The image does not use `.env.local`. A changed `DD_` variable needs a new build.
+
 ### Environment variables
 
 Loaded by Vite. Prefix is `VITE_` or `DD_` (see `vite.config.ts` `envPrefix`). Copy from [`.env.example`](.env.example):

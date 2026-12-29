@@ -13,7 +13,7 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 | In | Out |
 |---|---|
 | Linux with NVIDIA, 6 GB GPU | Windows |
-| Apple Silicon Mac, with Metal | |
+| Apple Silicon Mac, with Metal (CPU in Docker) | |
 | Full-duplex call with Eimy | Grammar Lab engine |
 | Learner transcript, on screen only | Cloud GPU |
 | Silence limit and microphone warnings | Mic test screen, temperature guard |
@@ -26,6 +26,7 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 | Relay | `backend/app/` | browser WebSocket to model server |
 | Transcript | `backend/app/` | faster-whisper on CPU |
 | Scripts | `server-duplex/scripts/setup.sh`, `start.sh` | build and start |
+| Containers | `compose.yaml`, `compose.mac.yaml`, one `Dockerfile` per program, `server-duplex/Dockerfile.mac` | start it all together |
 | Client | `frontend/src/modules/voice-avatar/` | microphone, playback, call screen, warnings |
 
 ## 3. Build and setup (#19)
@@ -48,13 +49,16 @@ The code cites sections 3 to 7 by number. Do not renumber them.
 - `setup.sh` reads an optional `HF_TOKEN` on both platforms and sends it through `hf_curl` on curl stdin. It is never required: both platforms download from ungated repos.
 - Setup fails early with a clear message when `cargo` is missing, and on Linux when `nvcc` or a 6 GB NVIDIA GPU is.
 - Without a local model server, set `DUPLEX_HOST` to a Linux NVIDIA box that runs one.
+- In Docker, `setup.sh models` downloads the same pinned files without building. The image never holds them.
 - The backend installs no PyTorch, TorchAudio, Transformers or ONNX Runtime.
 
 ## 4. Model server (#17)
 
 - Loads the model once. Runs one conversation at a time.
 - FastAPI is its client. FastAPI does not start it.
-- `start.sh` starts it.
+- `start.sh` starts it. The Mac image starts the program directly.
+- It listens on `127.0.0.1`. In Docker it listens on the private network, and its port is not published.
+- With `compose.mac.yaml` it runs on the CPU, because containers on a Mac cannot use Metal.
 
 Wire format, models and speed: `server-duplex/README.md`.
 
@@ -143,6 +147,8 @@ Microphone warnings (#25), detected in the browser only, never ending a call:
 ## 9. Acceptance criteria
 
 - [ ] On a clean Linux NVIDIA machine, `setup.sh` builds and `start.sh` starts the server.
+- [ ] On a clean Linux NVIDIA machine, `docker compose up --build` downloads the models and a call works.
+- [ ] On an Apple Silicon Mac with only Docker Desktop, `docker compose -f compose.mac.yaml up --build` starts everything and a call works.
 - [ ] A missing GPU, `nvcc` or `cargo` gives a clear message and a non-zero exit.
 - [ ] Relay tests pass against a fake model server: framing, busy, overload, disconnect.
 - [ ] A live call: Eimy hears the learner, answers, and stops when interrupted, through the browser.

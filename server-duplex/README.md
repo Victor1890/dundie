@@ -3,6 +3,7 @@
 PersonaPlex, full duplex, on `127.0.0.1:4100`. The [backend](../backend/README.md) relays each call to it.
 
 - It is a Rust program on Candle, with CUDA on Linux ([ADR 0004](../docs/adr/0004-rust-model-server-on-linux.md)) and Metal on macOS.
+- Built without either feature, it runs on the CPU. Only the [Mac image](#docker) does that.
 
 ## How it works
 
@@ -43,6 +44,8 @@ Measured speed. A frame must take less than 80 ms:
 | Apple M4 Pro, Metal | 36 ms | 3.2 s | 6.0 GB, shared by CPU and GPU |
 | RTX 3060 Laptop, CUDA | ~30 ms | 2.3 s | 4.8 GB on the GPU |
 
+A CPU is not measured yet with the full model. Expect about 10 GB of memory.
+
 ## Protocol
 
 Plain TCP. Each message is 1 byte type, 4 bytes big-endian length, then the payload (64 KB at most).
@@ -63,7 +66,7 @@ Plain TCP. Each message is 1 byte type, 4 bytes big-endian length, then the payl
 
 ## Requirements
 
-- Rust 1.88 or newer ([rustup](https://rustup.rs))
+- Rust 1.89 or newer ([rustup](https://rustup.rs))
 - `curl`, `sha256sum`
 - Linux: NVIDIA GPU with 6 GB and a driver, and the CUDA toolkit (`nvcc` on `PATH`)
 - Linux, for `talk` only: PipeWire with `pactl`, `parec` and `pacat`
@@ -79,7 +82,6 @@ scripts/setup.sh
 
 - It checks the machine and builds the server into `target/`, with CUDA on Linux or Metal on macOS.
 - `scripts/setup.sh models` only downloads. It needs no GPU, Rust or CUDA toolkit.
-- To run everything in containers instead: [Run with Docker](../README.md#run-with-docker).
 - It downloads about 5 GB of pinned model files and checks each against a pinned sha256.
 - The PersonaPlex weights are under the NVIDIA Open Model License, the Mimi codec under CC BY 4.0. This repo does not redistribute them.
 - On Linux the build uses the CUDA 13.4 driver bindings, tested with CUDA 13.5. Set `CUDARC_CUDA_VERSION` for another version.
@@ -119,8 +121,30 @@ Once the model is loaded, it prints the OS, the GPU, the memory in use and the m
 - `VRAM` (NVIDIA): memory in use on the whole card, other programs included. It comes from `nvidia-smi`.
 - `Unified` (macOS): the part of `Memory` that the GPU uses. Do not add the two: Apple Silicon has no separate VRAM.
 - `Now`: the last line updates every 2 s with the server's memory and the GPU memory (`VRAM` or `Unified` above). It shows in a terminal only, never in a log file.
+- On a CPU the GPU line says `none`, and there is no `VRAM` or `Unified` line.
 - A value that cannot be read shows as `unknown`.
 - `Text` and `Audio`: how the model picks its words and its voice. The values are constants in `src/model.rs`.
+
+## Docker
+
+Commands: [Run with Docker](../README.md#run-with-docker).
+
+| | Linux with NVIDIA | Mac |
+| --- | --- | --- |
+| Compose file | `compose.yaml` | `compose.mac.yaml` |
+| Built from | `Dockerfile` | `Dockerfile.mac` |
+| Image | `dundie-server-duplex` | `dundie-server-duplex-mac` |
+| Runs on | GPU, with CUDA 13.5 | CPU |
+| Starts with | `start.sh --host 0.0.0.0` | the program itself, because `start.sh` needs a GPU on Linux |
+
+- Two services use the image: `server-duplex-setup` runs `setup.sh models` and exits, `duplex` runs the server.
+- The server listens on the private Docker network only.
+- The image holds no model files. They stay in `DUPLEX_HOME`, or `.cache` in this folder, mounted read-only for the server.
+- The health check sends `end` and waits for the server to hang up, which it does only once the model is loaded.
+- Both images are built with Rust 1.101.0. `talk` is not in them.
+- Linux: an image build sees no GPU. `CUDA_COMPUTE_CAP` in the `Dockerfile` names the oldest supported one: `80` is RTX 30.
+- Mac: containers cannot use the Apple GPU. The build leaves out CUDA and Metal with `--no-default-features`.
+- Mac: the server needs about 10 GB, because Candle keeps a second copy of the weights, arranged for the CPU.
 
 ## Talk to it without the backend (Linux)
 
@@ -136,12 +160,12 @@ scripts/start.sh talk
 
 ## Settings
 
-- The scripts read `.env` in this folder. The file is parsed, never executed.
+- The scripts read `.env` in this folder. The file is parsed, never executed. The Docker image does not hold it.
 - A variable set in your shell wins over the file.
 - The backend reads `backend/.env`. A changed port or voice goes in both files.
 - `HF_TOKEN` goes to `curl` on stdin, never as an argument.
 - Setup downloads the `VARF0` voice only.
-- The server listens on `127.0.0.1` unless `--host` names another address. [`compose.yaml`](../compose.yaml) uses it inside the private Docker network.
+- The server listens on `127.0.0.1` unless `--host` names another address.
 - The server has no login, so do not open it to a real network. From another machine, forward the port:
 
 ```bash
@@ -155,9 +179,9 @@ This table is the only copy of the contract between the server and the backend:
 | --- | --- | --- | --- |
 | `DUPLEX_PORT` | backend, `start.sh` | `4100` | Server port. Same value on both sides |
 | `DUPLEX_VOICE` | backend, `start.sh` | `VARF0` | Voice name. The backend sends it when a call starts |
-| `DUPLEX_HOST` | backend | `127.0.0.1` | Address the backend connects to |
-| `DUPLEX_HOME` | `setup.sh`, `start.sh` | `.cache` in this folder | Model files |
-| `HF_TOKEN` | `setup.sh` | unset | Optional. Helps with Hugging Face rate limits |
+| `DUPLEX_HOST` | backend | `127.0.0.1` | Address the backend connects to. `compose.yaml` sets it in Docker |
+| `DUPLEX_HOME` | `setup.sh`, `start.sh`, both compose files | `.cache` in this folder | Model files |
+| `HF_TOKEN` | `setup.sh`, both compose files | unset | Optional. Helps with Hugging Face rate limits |
 | `DUNDIE_ENV_FILE` | `setup.sh`, `start.sh` | `.env` in this folder | Env file to load |
 
 ## Test
