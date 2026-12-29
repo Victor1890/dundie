@@ -14,7 +14,9 @@ fn report_reads_the_machine_and_survives_a_missing_gpu() {
         "{report}"
     );
     assert!(lines[1].starts_with("GPU "), "{report}");
-    assert_eq!(report.matches("unknown").count(), 3 * gpu, "{report}");
+    // Without a device: both memory values, and the name too on CUDA. A Mac reads the name from the system.
+    let unknown = 2 * gpu + usize::from(cfg!(feature = "cuda"));
+    assert_eq!(report.matches("unknown").count(), unknown, "{report}");
     let memory = lines[2 + gpu];
     assert!(memory.starts_with("Memory "), "{report}");
     assert!(!memory.contains(", 0.0 GB"), "{report}");
