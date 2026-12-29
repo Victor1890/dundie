@@ -1,6 +1,6 @@
 [package]
 name = "server-duplex"
-version = "0.1.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.89"
 description = "PersonaPlex model server for Linux (CUDA) and macOS (Metal)"
